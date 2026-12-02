@@ -1,5 +1,11 @@
 # Current Status
 
+## Issue #78 — implementation reviewed, merge/integration pending
+
+2026-12-02: Added independent notification/AI-consent preference columns (five opt-ins default/reset false), strict settings DTOs, explicit stored-only/unsupported capability metadata, notification/privacy helper contracts, mobile adapter types and avatar control-character rejection. Preserved existing auth/session core and defaults. Node 24.23.0 checks passed: workspace typecheck, Prisma validation, backend build, 37 unit tests, Android export and 123 real HTTP checks on isolated PostgreSQL 17.11, including historical-row migration and real backend restart. No real demo DB was migrated.
+
+This is a local branch change, not merged/shipped acceptance: new notification delivery belongs to #81, LLM consent enforcement to #82, final export review to #83, migration coordination to #84, and FE/device/visual acceptance to #67/#76/#77/#85. No screen parity or actual external inference is claimed. Command Code/DeepSeek produced the initial code but stopped with insufficient credits; Codex completed the review corrections, tests and documentation.
+
 ## Completed
 
 - 2026-12-02 Issue #66 BlueStacks/API 28 follow-up: BlueStacks 5.22.296.1002 runs Android 9/API 28 at 540×960 px physical (360×640 dp); the comparison override is 585×1266 px (390×844 dp). Expo Go 58.0.6 opened through ADB. Six app captures, six raw captures, and footer-only overlays are linked in the manifest; full-row acceptance remains pending. Runtime smoke confirmed five tabs, Tutor keyboard show/dismiss and footer return, lesson Android Back exit confirmation, Profile retry/recovery, actual 360 dp, and Profile text wrapping at font scale 1.3. Profile statistic tiles now expand with wrapped text. Offline no-cache answer remained unsubmitted/ungraded; cached offline practice was not verified. Workspace typecheck, Android export, backend build, Prisma validation, and 48/48 unit checks pass on this candidate. Figma prototype payloads missing for 809 reactions remain unresolved and assigned to owning issues. The native Figma version UUID remains unavailable; the content-addressed snapshot is not represented as a native version ID. See [release baseline](qa/2026-12-01-release-acceptance-contract.md) and [BlueStacks smoke record](qa/issue-66-bluestacks-smoke.md).

@@ -102,6 +102,11 @@ model UserSettings {
   notifyFriendRequests   Boolean   @default(true)
   notifyRewards          Boolean   @default(true)
   notifyReminders        Boolean   @default(true)
+  notifyFriendActivity   Boolean   @default(false)
+  notifyPromotionalNews  Boolean   @default(false)
+  notifyWeeklySummaryEmail Boolean @default(false)
+  useChatsForPersonalization Boolean @default(false)
+  includePersonalDetails Boolean   @default(false)
   floCompanion           String?
   progressVisibility     String    @default("friends")
   discoverable           Boolean   @default(true)

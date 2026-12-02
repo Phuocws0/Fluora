@@ -27,6 +27,14 @@ User
 
 Every user-owned model uses `onDelete: Cascade` to `User`, so account deletion removes only that learner's records. Password hashes, token hashes, and `googleSubject` must never appear in API responses or data exports.
 
+### Issue #78 additive preference migration
+
+`20261202000000_identity_preferences` adds five `BOOLEAN NOT NULL DEFAULT false` columns to `user_settings`: `notifyFriendActivity`, `notifyPromotionalNews`, `notifyWeeklySummaryEmail`, `useChatsForPersonalization`, `includePersonalDetails`. The SQL backfills existing rows without changing existing preferences, reminders, onboarding or account/session records. No seed refresh, drop, reset, volume removal or separate privacy table is required. Apply through the normal `npm run db:deploy` after taking the usual environment-specific backup; regenerate Prisma/build before starting the updated backend. Older clients remain compatible with the additive response fields.
+
+The first three columns are independent notification preferences for #81; the last two are opt-ins for #82. Their defaults/reset are false; persistence does not establish delivery or prompt enforcement. Existing `notifyFriendRequests`, `notifyRewards`, `notifyReminders`, `discoverable`, `progressVisibility` and `saveTutorHistory` keep their current defaults and behavior. The settings notification/privacy helpers expose the distinct fields to server consumers. See [API.md](API.md#release-identity-contract-map-78) for the Store/Share matrix and unsupported raw voice/transcript paths.
+
+The disposable identity suite applies the historical schema and this exact migration to an existing row, checks preservation/defaults, then separately runs fresh Prisma migrations and HTTP tests with two accounts and a stopped/restarted backend. Export uses the existing owned settings relation; deletion uses the existing `User` cascade. No real demo database was migrated during this implementation.
+
 ## Curated learning content
 
 ```text

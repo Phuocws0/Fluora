@@ -43,6 +43,11 @@ export type LearnerSettings = {
   notifyFriendRequests: boolean;
   notifyRewards: boolean;
   notifyReminders: boolean;
+  notifyFriendActivity: boolean;
+  notifyPromotionalNews: boolean;
+  notifyWeeklySummaryEmail: boolean;
+  useChatsForPersonalization: boolean;
+  includePersonalDetails: boolean;
   floCompanion: string | null;
   progressVisibility: "public" | "friends" | "private";
   discoverable: boolean;
