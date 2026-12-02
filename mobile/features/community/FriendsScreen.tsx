@@ -41,7 +41,7 @@ export default function FriendsScreen() {
   const profile = (userId: string) =>
     router.push({ pathname: "/community/users/[userId]", params: { userId } });
   return (
-    <Page title="Friends" back>
+    <Page activeTab="League" title="Friends" back>
       <Copy>Find someone to grow with.</Copy>
       <TextInput
         accessibilityLabel="Find friends"
@@ -206,7 +206,7 @@ export function FriendProfileScreen({ userId }: { userId: string }) {
   const a = useAction();
   const u = r.data?.user;
   return (
-    <Page title="Learner profile" back>
+    <Page activeTab="League" title="Learner profile" back>
       <ResourceState resource={r} />
       <ActionState action={a} />
       {u && (

@@ -29,7 +29,7 @@ export default function NotificationsScreen() {
   }, [r.data]);
   const items = [...(r.data?.notifications ?? []), ...older];
   return (
-    <Page title="Notifications" back>
+    <Page activeTab="League" title="Notifications" back>
       <ResourceState resource={r} />
       <ActionState action={a} />
       {r.data && (

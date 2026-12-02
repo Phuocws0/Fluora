@@ -28,7 +28,7 @@ export default function GroupsScreen() {
   );
   const a = useAction();
   return (
-    <Page title="Study groups" back>
+    <Page activeTab="League" title="Study groups" back>
       <Copy>Share a goal. Make progress together.</Copy>
       <TextInput
         accessibilityLabel="Search groups"

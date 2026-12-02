@@ -40,6 +40,8 @@
 
 ## In Progress
 
+- Issue #66 shares Garden navigation and CTA primitives across the tab shell and applicable detail screens. Profile now offers retry and device Downloads after a transport failure. The Figma acceptance manifest indexes 117 primary frames, 209 references, and seven component variants. The shared controls have explicit contracts and six Figma captures. Domain contracts, immutable Figma version ID, native Android screenshots/overlays, text scaling and standalone APK acceptance are pending. See the [Figma release baseline](qa/2026-12-01-release-acceptance-contract.md).
+
 - Issue #24 Android demo QA: minimum account → onboarding → lesson → progress → Practice flow passed on an Android 15/API 35 emulator; API/database smoke and restart-persistence checks passed. Report and screenshots: [Android demo QA](qa/2026-11-03-android-demo.md). The selected Page 09 screens have documented composition differences; this pass does not claim pixel parity.
 
 - Issue #11 physical-device acceptance remains: native file picker/audio quality, airplane-mode cold start and playback, interrupted transfer recovery, pending reading sync, and account isolation on a real device. The core Android emulator flow is covered under #24; see [PRACTICE_HANDOFF.md](PRACTICE_HANDOFF.md).

@@ -138,7 +138,7 @@ export default function GroupScreen({ groupId }: { groupId: string }) {
       },
     });
   return (
-    <Page title={g?.name ?? "Study group"} translateTitle={!g?.name} back>
+    <Page activeTab="League" title={g?.name ?? "Study group"} translateTitle={!g?.name} back>
       <ResourceState resource={r} />
       <ActionState action={a} />
       {g && (
