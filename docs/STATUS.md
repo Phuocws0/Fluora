@@ -4,7 +4,7 @@
 
 2026-12-03: Added owner-scoped course/path enrollments with atomic selection and Home fallback, per-path weekly syllabi, UTC 91-day activity calendar and skill source/denominator/no-data metadata. Added versioned curated tool content, owner-scoped practice/comprehension results, optimistic writing drafts/immutable versions and reviews, server-side full-sentence dictation and explicit reading evidence validation. Export v4 includes the new models and all consent fields in a consistent PostgreSQL snapshot; help supports search and ticket mutations enforce open status atomically. Additive migrations preserve existing data. Showcase is a fifth public local-only fixture; a pinned mapping supplies setup for 117 primary + 209 reference + 7 variant scenarios, all pending native review.
 
-Verification so far: workspace typecheck, Prisma validation, backend build, 37 unit tests and 273 HTTP checks on both fresh and upgraded disposable PostgreSQL databases, including two seeds/preservation, concurrency, two-account ownership, backend restart and deletion/ownership transfer. Native APK build and dedicated PostgreSQL restart verification are tracked in the accompanying QA report. A separate run also verified data after restarting the dedicated PostgreSQL cluster. Backend/raw acceptance connections pin UTC so timestamp defaults and expiry agree across server time zones. The configured project database was not reset or migrated.
+Verification so far: workspace typecheck, Prisma validation, backend build, 37 unit tests and 273 HTTP checks on both fresh and upgraded disposable PostgreSQL databases, including two seeds/preservation, concurrency, two-account ownership, backend restart and deletion/ownership transfer. Android/iOS exports, an arm64 bundled APK build and 123 identity HTTP regressions also passed. Native emulator smoke and artifact metadata are tracked in the accompanying QA report. A separate run also verified data after restarting the dedicated PostgreSQL cluster. Backend/raw acceptance connections pin UTC so timestamp defaults and expiry agree across server time zones. The configured project database was not reset or migrated.
 
 Remaining: FE #68–#74 must consume these contracts; automatic free-text writing/pronunciation evaluation remains a capability blocker. Final export/fixture integration waits for #81/#82 and later schema changes. #85 needs a single release candidate, physical Samsung visual/functional evidence, all 333 mapped states and non-author review; #65 cannot close before that gate. No implementation presence, fixture mapping or passing API suite marks native/visual acceptance PASS.
 
@@ -93,7 +93,7 @@ Merged to main in PR #87; downstream feature acceptance remains pending: new not
 
 ## Blocked
 
-- None.
+- Release #65/#85: remaining FE/domain dependencies, physical Samsung acceptance, full same-candidate visual/functional evidence and non-author review. #83/#84 final integration awaits #81/#82; the current PR implements preparation and checks for models already present. Automatic free-text writing/pronunciation claims remain blocked until their evaluator capability is implemented.
 
 ## Next Recommended Tasks
 

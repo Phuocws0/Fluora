@@ -241,6 +241,18 @@ All routes below require a bearer session and enforce owner scope (`401`/`404`);
 
 Writing reviews are immutable and bound to exact text/version. Guided annotations apply only to the exact published sample; other text returns `409 SAMPLE_MISMATCH`. Free writing can be stored/revised and explicitly self-assessed. An automatic free-text writing evaluator and automatic pronunciation assessment remain capability blockers for designs claiming those features; guided samples do not waive that requirement. Existing device drafts are not silently uploaded or migrated. Server drafts require explicit FE integration (#73).
 
+Capability/storage matrix for the current contracts (FE integration and visual acceptance remain pending):
+
+| Tool / modes | Content and audio source | Result and storage | Capability still blocking automatic claims |
+| --- | --- | --- | --- |
+| Listening pairs / dictation / gap / conversation | Version 1 transcript, phoneme pair and speaker text; installed device TTS, replay/rate/captions on device | Server curated comparison or ungraded playback; account sessions | Real recorded soundscape/forced alignment is not supplied |
+| Pronunciation sounds / rhythm / studio | Curated mouth guidance, phrase and stress pattern; device TTS and local microphone | Explicit self-assessment; text/score may be stored, raw voice remains device-only | Automatic phoneme/transcription/pronunciation measurement |
+| Writing canvas / annotated / comparison / rubric | Version 1 prompt, exact sample offsets/rewrite and rubric | Server-owned drafts, immutable text versions/review, guided or self-assessed source; legacy device drafts remain local | Automatic free-text writing evaluator |
+| Grammar reference / verbs | Curated tense matrix and subject/verb forms | Reference reads or validated answer session | No external grading provider required for these finite checks |
+| Word map / sorting / collocation / family | Curated relations, categories and combinations | Reference or finite comparison session | Broader dictionary/word graph content beyond the published set |
+| City / café / transit | Curated diagram, menu/currency and one outbound timetable | Derived directions/order total/journey stored in account sessions | Live map/location/transit data is outside these curated exercises |
+| Reader tree / article / dialogue | Seeded paragraphs/questions plus private assessment keys and published content version | Validated answer/evidence session; explicit reading PUT/DELETE sync | FE must submit actual selection/evidence; paragraph-link selection alone is not a correctness check |
+
 Public story snapshots include `contentVersion`/`updatedAt` and comprehension questions, excluding private assessment keys. Curated assessments validate the selected evidence paragraph as well as answer choice. `409 CONTENT_UNAVAILABLE` means the content owner has not published an assessment. Offline content remains readable, but session grading and XP require online requests; pending reading position still uses explicit existing PUT/DELETE sync (last successfully applied write wins). Content owners must bump `contentVersion` when changing assessment semantics.
 
 ## League, rewards, community, and notifications

@@ -56,7 +56,7 @@ npm run demo:setup
 
 The backend applies checked-in Prisma migrations on startup and listens inside Docker on port `4000`; it is published at `http://localhost:4000` by default. Set `PORT` in `.env` to change the host-published backend port. Its database-backed health endpoint is `GET /health`. PostgreSQL is published on port `5433` by default to avoid conflicting with a local PostgreSQL server.
 
-The checked-in seed provides four email/password accounts, three courses, 12 lessons/22 exercises, personal practice/progress, groups/rooms/polls, rewards and Tutor history. Demo accounts share the deliberately public local test password `FluoraDemo123!` (optional first-seed override: `DEMO_PASSWORD`). See [demo accounts, repeat-seed behavior, import files and walkthrough](docs/DEMO.md).
+The checked-in seed provides five email/password accounts (including Showcase), three courses, 12 lessons/22 exercises, personal practice/progress, groups/rooms/polls, rewards and Tutor history. Demo accounts share the deliberately public local test password `FluoraDemo123!` (optional first-seed override: `DEMO_PASSWORD`). See [demo accounts, repeat-seed behavior, import files and walkthrough](docs/DEMO.md).
 
 To refresh an existing runtime after pulling seed changes:
 
@@ -167,6 +167,6 @@ adb install -r artifacts/demo/fluora-demo.apk
 adb reverse tcp:4000 tcp:4000
 ```
 
-This local demo release variant embeds JS/assets and uses the generated demo/debug signing key; it does not require Metro or a production signing service. The default ABI is `arm64-v8a`; set `ANDROID_ABIS=x86_64` for a typical Linux Android emulator, or `ANDROID_ABIS=arm64-v8a,x86_64` for both. Generated native folders and APKs remain ignored. Output includes SHA256, source commit and backend URL; build from a clean reviewed candidate when collecting final acceptance evidence.
+This local demo release variant embeds JS/assets and uses the generated demo/debug signing key; it does not require Metro or a production signing service. The default ABI is `arm64-v8a`; set `ANDROID_ABIS=x86_64` for a typical Linux Android emulator, or `ANDROID_ABIS=arm64-v8a,x86_64` for both. The local Expo config plugin enables Android HTTP traffic when the chosen API URL uses HTTP and disables it for HTTPS builds. Generated native folders and APKs remain ignored. Output includes SHA256, source commit and backend URL; build from a clean reviewed candidate when collecting final acceptance evidence.
 
 The loopback example reaches the backend through USB reverse port 4000. To unplug USB, rebuild with an API address reachable over the phone's LAN/hotspot instead and keep that backend running. Bundled JS removes the Metro dependency; it does not make API-backed features work without network access. Expo Go still needs Metro. Installing/building an APK is separate from #85 physical-device, visual and feature sign-off.
