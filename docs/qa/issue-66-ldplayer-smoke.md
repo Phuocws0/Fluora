@@ -15,7 +15,7 @@ Date: 2026-12-02 (Asia/Saigon)
 - ADB connected and Expo Go opened the Fluora bundle.
 - Demo sign-in and Learning Home loaded from the API. Learn, Practice, Tutor, League, and Profile tab destinations rendered.
 - Starting the first A1 lesson rendered the exercise and answer choices.
-- With the API stopped, the exercise displayed the offline notice. The notice now places reconnect guidance on its own line below the message; the reconnect action has a 44dp minimum height. Screenshot: [offline lesson](assets/issue-66/ldplayer-api28-offline-lesson.png).
+- With the API stopped, the exercise displayed the offline notice. The notice now places reconnect guidance on its own line below the message; the reconnect action has a 44dp minimum height. Screenshot: [offline lesson](assets/issue-66-ldplayer/ldplayer-api28-offline-lesson.png).
 - Basic Android system Back behavior from Downloads had previously returned to the originating Profile error state, and the screen back action returned to Learn.
 
 ## Caveats and follow-up
