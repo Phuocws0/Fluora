@@ -25,6 +25,8 @@ const { parse } = require("dotenv");
 
 const local = existsSync(join(root, ".env")) ? parse(readFileSync(join(root, ".env"))) : {};
 const original = new URL(process.env.DATABASE_URL || local.DATABASE_URL || "postgresql://localhost:5432/fluora");
+// Prisma timestamp columns represent UTC, including PostgreSQL-generated defaults.
+original.searchParams.set("options", "-c timezone=UTC");
 assert(["localhost", "127.0.0.1"].includes(original.hostname), "This acceptance test creates a disposable DB and only runs against a local PostgreSQL server.");
 
 const database = `fluora_identity_test_${process.pid}_${Date.now()}`;

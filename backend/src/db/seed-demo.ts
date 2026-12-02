@@ -1,3 +1,4 @@
+import { WRITING_SAMPLE, TOOL_CONTENT_VERSION } from "../features/practice/tool-content.js";
 import { REFERENCE_VOCABULARY } from "../features/practice/reference-vocabulary.js";
 import { createHash } from "node:crypto";
 import type { Prisma } from "../generated/prisma/client.js";
@@ -14,6 +15,7 @@ export const DEMO_USERS = [
   { key: "minh", email: "demo.minh@fluora.local", name: "Minh (demo)", level: "A1", completions: 2 },
   { key: "an", email: "demo.an@fluora.local", name: "An (demo)", level: "B1", completions: Infinity },
   { key: "new", email: "demo.new@fluora.local", name: "New learner (demo)", level: "A1", completions: 0 },
+  { key: "showcase", email: "demo.showcase@fluora.local", name: "Showcase (demo)", level: "A2", completions: 6 },
 ] as const;
 
 /** Stable UUIDs keep fixture rows separate from ordinary learner-created rows and make reruns non-duplicating. */
@@ -172,7 +174,7 @@ async function seedCommunity(users: DemoUser[]) {
   ].entries()) {
     const id = demoId(`group:${index}`);
     const group = await prisma.studyGroup.upsert({ where: { id }, create: { id, name: definition.name, goal: definition.goal, topic: definition.topic, visibility: definition.visibility, meetupAt: dateAt(1), meetupNote: "Local demo meetup — no external meeting service is required." }, update: {} });
-    const members = index === 2 ? [minh, an] : users.slice(0, 3);
+    const members = index === 2 ? [minh, an] : users.filter(user => user.key !== "new");
     const currentOwner = await prisma.groupMembership.findFirst({ where: { groupId: id, role: "owner" } });
     for (const user of members) {
       const role = user.id === (currentOwner?.userId ?? definition.owner.id) ? "owner" : "member";
@@ -278,6 +280,15 @@ export async function seedFullDemo() {
   for (const user of users.filter(user => user.key !== "new")) { await seedLearningState(user); await seedPracticeAndProfile(user); await seedTutorHistory(user); }
   await seedCommunity(users);
   await seedWallet(users[2]);
+  const showcase = users.find(user => user.key === "showcase")!;
+  const path = await prisma.learningPath.findFirstOrThrow({ where: { course: { slug: "everyday-conversations" }, isPublished: true } });
+  // Dedicated fixture keys; never alter an existing selection or edited writing version on re-seed.
+  const existingEnrollment = await prisma.enrollment.findFirst({ where: { userId: showcase.id } });
+  if (!existingEnrollment) await prisma.enrollment.create({ data: { id: demoId("showcase:enrollment"), userId: showcase.id, courseId: path.courseId, pathId: path.id } });
+  const draftId = demoId("showcase:writing");
+  await prisma.writingDraft.upsert({ where: { id: draftId }, create: { id: draftId, userId: showcase.id, title: "A trip to the market", versions: { create: { version: 1, text: WRITING_SAMPLE.text, review: { source: "guided_sample", version: 1, contentVersion: TOOL_CONTENT_VERSION, annotations: WRITING_SAMPLE.annotations, revision: WRITING_SAMPLE.revision } } } }, update: {} });
+  const sessionId = demoId("showcase:dictation");
+  await prisma.practiceSession.upsert({ where: { id: sessionId }, create: { id: sessionId, userId: showcase.id, toolId: "listening", contentVersion: TOOL_CONTENT_VERSION, input: { mode: "dictation", text: "I usually take the train to work." }, result: { source: "curated_comparison", correct: true, score: 100, expected: "I usually take the train to work." } }, update: {} });
   for (const user of users.slice(0, 3)) await listAchievements(user.id);
-  console.log("Full local demo fixtures ready: four sign-in accounts, learning/review/planner, groups/rooms/polls, wallet, profile/support and Tutor history. Existing non-demo users are untouched.");
+  console.log("Full local demo fixtures ready: five sign-in accounts, learning/review/planner, groups/rooms/polls, wallet, profile/support and Tutor history. Existing non-demo users are untouched.");
 }

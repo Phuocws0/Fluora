@@ -4,9 +4,11 @@ This document separates the current Prisma model from the conceptual model for t
 
 ## Current implementation
 
-The schema contains `User`; identity models (`Session`, `AuthToken`, `UserSettings`, `PlacementAttempt`); curated learning content (`Course`, `Unit`, `Lesson`, `Exercise`, `ExerciseOption`, `LearningPath`); support/export and practice models; learner activity models (`UserAnswer`, `LessonCompletion`, `PlannerEntry`, `CanDoGoal`, `LearningEvidence`, `Mission`, `MissionCompletion`, `MisconceptionState`); and community, League, and rewards models (listed under "Community, rewards, and help"); and Flo Tutor models (`TutorScenario`, `TutorConversation`, `TutorMessage`, `TutorNote`). Checked-in migrations cover these models. The source-controlled seed creates three English courses (six units, 12 lessons, 22 exercises/seven modes), four learning paths, five story/article/dialogue reads, four can-do goals, three missions, four daily quests, six achievements, four rewards, two peer-review samples, three tutor scenarios, and four sign-in demo accounts. Dedicated fixtures cover personal practice/progress/planning, community/rooms/polls, rewards, support/export and Tutor history. See [DEMO.md](DEMO.md) for exact starting states and additive refresh behavior. Original A1 course IDs/content and its four lessons/52 XP remain stable. No schema change was needed for the expanded fixtures.
+The schema contains `User`; identity models (`Session`, `AuthToken`, `UserSettings`, `PlacementAttempt`); curated learning content (`Course`, `Unit`, `Lesson`, `Exercise`, `ExerciseOption`, `LearningPath`); support/export and practice models; learner activity models (`UserAnswer`, `LessonCompletion`, `PlannerEntry`, `CanDoGoal`, `LearningEvidence`, `Mission`, `MissionCompletion`, `MisconceptionState`); and community, League, and rewards models (listed under "Community, rewards, and help"); and Flo Tutor models (`TutorScenario`, `TutorConversation`, `TutorMessage`, `TutorNote`). Checked-in migrations cover these models. The source-controlled seed creates three English courses (six units, 12 lessons, 22 exercises/seven modes), four learning paths, five story/article/dialogue reads, four can-do goals, three missions, four daily quests, six achievements, four rewards, two peer-review samples, three tutor scenarios, and five sign-in demo accounts, including Showcase. Dedicated fixtures cover personal practice/progress/planning, community/rooms/polls, rewards, support/export and Tutor history. See [DEMO.md](DEMO.md) for exact starting states and additive refresh behavior. Original A1 course IDs/content and its four lessons/52 XP remain stable. The December backend additions use additive migrations for enrollments, path syllabi, versioned story assessments, writing drafts/versions, and practice sessions.
 
 Scrypt password hashes, bearer sessions, settings, placement attempts, and single-use verification/reset tokens are implemented. Exercise answers and lesson completions are persisted; progress, analytics, League tiers, quest progress, achievements, and the gem balance are derived from source records.
+
+Prisma timestamps represent UTC. Backend pool connections explicitly set PostgreSQL `timezone=UTC`, so generated timestamp defaults agree with JavaScript Date, expiry checks and UTC activity boundaries even when the host/server uses another time zone. Existing timestamp values are not rewritten.
 
 ## Account and preferences
 
@@ -15,7 +17,7 @@ Scrypt password hashes, bearer sessions, settings, placement attempts, and singl
 - **sessions:** Active device sign-ins with a SHA-256 token hash, device name, user agent, last use, and expiry. Learners can review and revoke them.
 - **auth_tokens:** Single-use email-verification and password-reset tokens (`purpose`), stored only as SHA-256 hashes with expiry and use time.
 - **placement_attempts:** Submitted placement answers, question-set version, suggested level, and skill baseline.
-- **data_export_requests:** Owner, request time, status, and expiry for user-initiated export previews/downloads. The local demo assembles JSON from current owned records on download instead of copying those records into an export table.
+- **data_export_requests:** Owner, request time and status (retained until cancellation/account deletion; no automatic expiry) for user-initiated export previews/downloads. The local demo assembles JSON from current owned records on download instead of copying those records into an export table.
 
 ```text
 User
@@ -51,17 +53,17 @@ LearningPath
 - **courses:** Curated course title, language, level, and estimated workload.
 - **units:** Ordered course sections.
 - **lessons:** Learning sessions in a unit.
-- **learning_paths:** Curated path metadata, career goal, estimated workload, level, outcomes, and linked course. Multiple paths can point to the same course while presenting different goals for comparison.
+- **learning_paths:** Curated path metadata, career goal, estimated workload, level, outcomes, ordered JSON syllabus weeks/deliverables/lesson slugs, and linked course. Multiple paths can point to the same course while presenting different goals for comparison.
 - **exercises:** Ordered lesson prompts. A shared `type` and JSON content/answer key support modes such as sentence tiles, transcript gaps, speaking, and matching without a table per exercise frame.
 - **exercise_options:** Ordered choices for supported choice exercises. Correctness flags and exercise answer keys are excluded from learner-facing lesson reads.
-- **stories:** Curated story/article/dialogue content, comprehension structures, and story challenges.
+- **stories:** Curated story/article/dialogue content, comprehension structures, story challenges and `contentVersion`; private `assessment` JSON stores explicit option/evidence keys and explanations and is excluded from public reads.
 - **Study-tool and dictionary content:** Keep reference material and tool configuration with curated lesson/content data where practical; a separate table is not implied by each tool screen.
 
 The learner UI reads these definitions; content-management CRUD is outside the learner app scope.
 
 ## Learner progress and planning
 
-- **enrollments:** Courses/paths selected by a learner.
+- **enrollments:** Implemented course enrollments, optional matching path, and `selected` flag; unique user/course plus a partial unique selected-user index. Selection writes lock the user row. Course deletion cascades enrollment, path deletion clears its path link, and account deletion cascades only that user’s rows.
 - **placement_attempts:** Placement answers and the resulting suggested starting level/skill baseline.
 - **user_answers:** Submitted exercise results and feedback-relevant data.
 - **user_progress:** Lesson/course completion, XP, and current progress.
@@ -82,6 +84,12 @@ User
  ├── LearningEvidence
  └── Streak
 ```
+
+## New practice persistence (#80)
+
+- **writing_drafts / writing_versions:** Owner-scoped draft metadata and optimistic current version; each immutable text version is unique within its draft. A version can have one immutable JSON review (exact guided sample annotations or explicit self-assessment rubric). Deleting the draft cascades versions; deleting the owner cascades drafts. No raw audio or automatic free-text assessment is stored.
+- **practice_sessions:** Owner, tool/story reference, content version, validated input and source-labelled result. Results are computed before insertion; they do not change lesson XP. Recordings and offline queues remain device-local. Version 4 exports include all owned drafts/versions/reviews, sessions, enrollments and consent fields in a repeatable-read snapshot.
+- All additions are additive migrations after `20261202000000_identity_preferences`. No existing columns/tables are dropped. Fresh and upgrade acceptance seed twice and preserve historical user/settings rows and edited cards.
 
 ## Practice data
 

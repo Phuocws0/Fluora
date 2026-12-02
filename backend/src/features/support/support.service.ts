@@ -1,3 +1,4 @@
+import { Prisma } from "../../generated/prisma/client.js";
 import { prisma } from "../../db/prisma.js";
 
 export type DeviceDetails = Record<string, string>;
@@ -10,8 +11,9 @@ const articles = [
   { id: "account", category: "account", title: "Account help", body: "Open Profile to update your settings or contact support." },
 ];
 
-export function listArticles(category?: string) {
-  return { articles: category ? articles.filter((article) => article.category === category) : articles };
+export function listArticles(category?: string, query?: string) {
+  const normalize = (value: string) => value.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
+  return { articles: articles.filter(article => (!category || article.category === category) && (!query || normalize(`${article.title} ${article.body}`).includes(normalize(query)))) };
 }
 
 export async function listRequests(userId: string) {
@@ -26,14 +28,17 @@ export async function updateRequest(userId: string, id: string, input: { message
   const existing = await prisma.supportRequest.findFirst({ where: { id, userId } });
   if (!existing) return null;
   if (existing.status !== "open") throw new SupportConflictError("Only open requests can be edited.");
-  return { request: await prisma.supportRequest.update({ where: { id }, data: input }) };
+  const result = await prisma.supportRequest.updateMany({ where: { id, userId, status: "open" }, data: input });
+  if (!result.count) throw new SupportConflictError("The request is no longer open.");
+  return { request: await prisma.supportRequest.findFirst({ where: { id, userId } }) };
 }
 
 export async function deleteRequest(userId: string, id: string) {
   const existing = await prisma.supportRequest.findFirst({ where: { id, userId } });
   if (!existing) return null;
   if (existing.status !== "open") throw new SupportConflictError("Only open requests can be cancelled.");
-  await prisma.supportRequest.delete({ where: { id } });
+  const result = await prisma.supportRequest.deleteMany({ where: { id, userId, status: "open" } });
+  if (!result.count) throw new SupportConflictError("The request is no longer open.");
   return { deleted: true };
 }
 
@@ -57,127 +62,133 @@ export async function deleteExport(userId: string, id: string) {
 }
 
 export async function downloadExport(userId: string, id: string) {
-  const job = await prisma.dataExportRequest.findFirst({ where: { id, userId } });
-  if (!job) return null;
-  if (job.status !== "ready") throw new SupportConflictError("The export is not ready.");
-  const user = await prisma.user.findUnique({
-    where: { id: userId },
-    select: {
-      id: true,
-      email: true,
-      displayName: true,
-      bio: true,
-      avatarUrl: true,
-      emailVerifiedAt: true,
-      createdAt: true,
-      updatedAt: true,
-      settings: true,
-      placementAttempts: { orderBy: { createdAt: "asc" } },
-      supportRequests: { orderBy: { createdAt: "asc" } },
-      vocabularySets: {
-        orderBy: { createdAt: "asc" },
-        include: { cards: { orderBy: { createdAt: "asc" } } },
-      },
-      bookmarks: { orderBy: { createdAt: "asc" } },
-      readingProgress: { orderBy: { createdAt: "asc" } },
-      reviewItems: {
-        orderBy: { createdAt: "asc" },
-        include: { outcomes: { orderBy: { createdAt: "asc" } } },
-      },
-      answers: { orderBy: { createdAt: "asc" } },
-      lessonCompletions: { orderBy: { completedAt: "asc" } },
-      plannerEntries: { orderBy: { createdAt: "asc" } },
-      learningEvidence: {
-        orderBy: { createdAt: "asc" },
-        include: { goal: { select: { slug: true, title: true, skill: true, description: true } } },
-      },
-      missionCompletions: {
-        orderBy: { completedAt: "asc" },
-        include: { mission: { select: { slug: true, title: true, description: true } } },
-      },
-      misconceptionStates: true,
-      sentFriendRequests: { orderBy: { createdAt: "asc" } },
-      receivedFriendRequests: { orderBy: { createdAt: "asc" } },
-      notifications: { orderBy: { createdAt: "asc" } },
-      groupMemberships: {
-        orderBy: { joinedAt: "asc" },
-        include: { group: { select: { id: true, name: true, goal: true, topic: true, visibility: true, createdAt: true } } },
-      },
-      groupPosts: {
-        orderBy: { createdAt: "asc" },
-        include: { group: { select: { id: true, name: true } } },
-      },
-      groupComments: { orderBy: { createdAt: "asc" } },
-      challengeParticipations: {
-        orderBy: { joinedAt: "asc" },
-        include: { challenge: { select: { id: true, title: true, metric: true, target: true, startsAt: true, endsAt: true } } },
-      },
-      hostedRooms: {
-        orderBy: { createdAt: "asc" },
-        include: {
-          group: { select: { id: true, name: true } },
-          polls: {
-            orderBy: { createdAt: "asc" },
-            include: { choices: { orderBy: { order: "asc" } } },
+  return prisma.$transaction(async tx => {
+    const job = await tx.dataExportRequest.findFirst({ where: { id, userId } });
+    if (!job) return null;
+    if (job.status !== "ready") throw new SupportConflictError("The export is not ready.");
+    const user = await tx.user.findUnique({
+      where: { id: userId },
+      select: {
+        id: true,
+        email: true,
+        displayName: true,
+        bio: true,
+        avatarUrl: true,
+        emailVerifiedAt: true,
+        createdAt: true,
+        updatedAt: true,
+        settings: true,
+        dataExportRequests: { orderBy: { createdAt: "asc" } },
+        enrollments: { orderBy: { createdAt: "asc" } },
+        writingDrafts: { orderBy: { createdAt: "asc" }, include: { versions: { orderBy: { version: "asc" } } } },
+        practiceSessions: { orderBy: { createdAt: "asc" } },
+        placementAttempts: { orderBy: { createdAt: "asc" } },
+        supportRequests: { orderBy: { createdAt: "asc" } },
+        vocabularySets: {
+          orderBy: { createdAt: "asc" },
+          include: { cards: { orderBy: { createdAt: "asc" } } },
+        },
+        bookmarks: { orderBy: { createdAt: "asc" } },
+        readingProgress: { orderBy: { createdAt: "asc" } },
+        reviewItems: {
+          orderBy: { createdAt: "asc" },
+          include: { outcomes: { orderBy: { createdAt: "asc" } } },
+        },
+        answers: { orderBy: { createdAt: "asc" } },
+        lessonCompletions: { orderBy: { completedAt: "asc" } },
+        plannerEntries: { orderBy: { createdAt: "asc" } },
+        learningEvidence: {
+          orderBy: { createdAt: "asc" },
+          include: { goal: { select: { slug: true, title: true, skill: true, description: true } } },
+        },
+        missionCompletions: {
+          orderBy: { completedAt: "asc" },
+          include: { mission: { select: { slug: true, title: true, description: true } } },
+        },
+        misconceptionStates: true,
+        sentFriendRequests: { orderBy: { createdAt: "asc" } },
+        receivedFriendRequests: { orderBy: { createdAt: "asc" } },
+        notifications: { orderBy: { createdAt: "asc" } },
+        groupMemberships: {
+          orderBy: { joinedAt: "asc" },
+          include: { group: { select: { id: true, name: true, goal: true, topic: true, visibility: true, createdAt: true } } },
+        },
+        groupPosts: {
+          orderBy: { createdAt: "asc" },
+          include: { group: { select: { id: true, name: true } } },
+        },
+        groupComments: { orderBy: { createdAt: "asc" } },
+        challengeParticipations: {
+          orderBy: { joinedAt: "asc" },
+          include: { challenge: { select: { id: true, title: true, metric: true, target: true, startsAt: true, endsAt: true } } },
+        },
+        hostedRooms: {
+          orderBy: { createdAt: "asc" },
+          include: {
+            group: { select: { id: true, name: true } },
+            polls: {
+              orderBy: { createdAt: "asc" },
+              include: { choices: { orderBy: { order: "asc" } } },
+            },
           },
         },
-      },
-      roomParticipations: { orderBy: { joinedAt: "asc" } },
-      roomMessages: { orderBy: { createdAt: "asc" } },
-      pollVotes: {
-        orderBy: { createdAt: "asc" },
-        include: {
-          poll: { select: { id: true, question: true } },
-          choice: { select: { id: true, label: true, order: true } },
-        },
-      },
-      peerReviewComments: {
-        orderBy: { createdAt: "asc" },
-        include: { submission: { select: { id: true, slug: true, title: true } } },
-      },
-      planTasks: {
-        orderBy: { createdAt: "asc" },
-        include: { group: { select: { id: true, name: true } } },
-      },
-      whiteboardNotes: {
-        orderBy: { createdAt: "asc" },
-        include: { group: { select: { id: true, name: true } } },
-      },
-      questClaims: {
-        orderBy: { claimedAt: "asc" },
-        include: { quest: { select: { slug: true, title: true, metric: true, target: true, rewardGems: true } } },
-      },
-      achievements: {
-        orderBy: { earnedAt: "asc" },
-        include: { achievement: { select: { slug: true, title: true, description: true, metric: true, target: true } } },
-      },
-      redemptions: {
-        orderBy: { createdAt: "asc" },
-        include: { reward: { select: { slug: true, name: true, description: true, kind: true, fulfillment: true } } },
-      },
-      walletTransactions: { orderBy: { createdAt: "asc" } },
-      tutorConversations: {
-        orderBy: { createdAt: "asc" },
-        select: {
-          id: true,
-          kind: true,
-          title: true,
-          saved: true,
-          status: true,
-          currentTurnKey: true,
-          lastActivityAt: true,
-          createdAt: true,
-          updatedAt: true,
-          scenario: { select: { slug: true, title: true } },
-          messages: {
-            orderBy: { createdAt: "asc" },
-            select: { id: true, role: true, body: true, context: true, feedback: true, turnKey: true, replyToId: true, editedAt: true, createdAt: true },
+        roomParticipations: { orderBy: { joinedAt: "asc" } },
+        roomMessages: { orderBy: { createdAt: "asc" } },
+        pollVotes: {
+          orderBy: { createdAt: "asc" },
+          include: {
+            poll: { select: { id: true, question: true } },
+            choice: { select: { id: true, label: true, order: true } },
           },
         },
+        peerReviewComments: {
+          orderBy: { createdAt: "asc" },
+          include: { submission: { select: { id: true, slug: true, title: true } } },
+        },
+        planTasks: {
+          orderBy: { createdAt: "asc" },
+          include: { group: { select: { id: true, name: true } } },
+        },
+        whiteboardNotes: {
+          orderBy: { createdAt: "asc" },
+          include: { group: { select: { id: true, name: true } } },
+        },
+        questClaims: {
+          orderBy: { claimedAt: "asc" },
+          include: { quest: { select: { slug: true, title: true, metric: true, target: true, rewardGems: true } } },
+        },
+        achievements: {
+          orderBy: { earnedAt: "asc" },
+          include: { achievement: { select: { slug: true, title: true, description: true, metric: true, target: true } } },
+        },
+        redemptions: {
+          orderBy: { createdAt: "asc" },
+          include: { reward: { select: { slug: true, name: true, description: true, kind: true, fulfillment: true } } },
+        },
+        walletTransactions: { orderBy: { createdAt: "asc" } },
+        tutorConversations: {
+          orderBy: { createdAt: "asc" },
+          select: {
+            id: true,
+            kind: true,
+            title: true,
+            saved: true,
+            status: true,
+            currentTurnKey: true,
+            lastActivityAt: true,
+            createdAt: true,
+            updatedAt: true,
+            scenario: { select: { slug: true, title: true } },
+            messages: {
+              orderBy: { createdAt: "asc" },
+              select: { id: true, role: true, body: true, context: true, feedback: true, turnKey: true, replyToId: true, editedAt: true, createdAt: true },
+            },
+          },
+        },
+        tutorNotes: { orderBy: { createdAt: "asc" } },
       },
-      tutorNotes: { orderBy: { createdAt: "asc" } },
-    },
-  });
-  if (!user) return null;
-  return { version: 3, generatedAt: new Date().toISOString(), user };
+    });
+    if (!user) return null;
+    return { version: 4, generatedAt: new Date().toISOString(), semantics: { snapshot: "download_time", recordings: "device_only", retention: "until_cancelled_or_account_deleted" }, user };
+  }, { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead });
 }

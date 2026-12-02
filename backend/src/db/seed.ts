@@ -282,8 +282,8 @@ async function seedLearningContent() {
   for (const pathSeed of learningPathSeeds) {
     await prisma.learningPath.upsert({
       where: { slug: pathSeed.slug },
-      create: { ...pathSeed, courseId: course.id },
-      update: { ...pathSeed, courseId: course.id },
+      create: { ...pathSeed, courseId: course.id, syllabus: unitSeeds.map((unit, index) => ({ week: index + 1, title: unit.title, deliverable: pathSeed.outcomes[index] ?? unit.title, lessonSlugs: unit.lessons.map(lesson => lesson.slug) })) },
+      update: { ...pathSeed, courseId: course.id, syllabus: unitSeeds.map((unit, index) => ({ week: index + 1, title: unit.title, deliverable: pathSeed.outcomes[index] ?? unit.title, lessonSlugs: unit.lessons.map(lesson => lesson.slug) })) },
     });
   }
 
@@ -309,7 +309,7 @@ async function seedLearningContent() {
       { speaker: "Mia", text: "Nice to meet you, Leo." },
     ],
     challenge: { lessonId: storyLesson.id, exerciseId: storyChallenge.id, prompt: storyChallenge.prompt, options: storyChallenge.options },
-    comprehension: [{ question: storyChallenge.prompt, options: storyChallenge.options.map(({ label }) => label) }],
+    comprehension: [{ question: "What is the first greeting in the conversation?", options: ["Good morning", "Good night"] }],
   };
 
   await prisma.story.upsert({
@@ -319,11 +319,13 @@ async function seedLearningContent() {
       title: "A first conversation",
       kind: "dialogue",
       content: storyContent,
+      assessment: [{ optionIndex: 0, evidenceParagraphs: [0, 1], explanation: "Mia and Leo greet each other with Good morning." }],
     },
     update: {
       title: "A first conversation",
       kind: "dialogue",
       content: storyContent,
+      assessment: [{ optionIndex: 0, evidenceParagraphs: [0, 1], explanation: "Mia and Leo greet each other with Good morning." }],
     },
   });
 
@@ -335,7 +337,7 @@ async function seedLearningContent() {
         { text: "Small routines make a city feel like home.", quote: true },
         { text: "Today she has a short conversation with a friendly shopkeeper." },
       ],
-      comprehension: [{ question: "Ana visited a market. What did she do next?", options: ["Bought bread", "Met a friend"] }],
+      comprehension: [{ question: "Who does Ana speak with at the market?", options: ["A shopkeeper", "A friend"] }],
     } },
     { slug: "a-conversation-at-the-cafe", title: "A conversation at the café", kind: "dialogue", content: {
       paragraphs: [
@@ -347,7 +349,10 @@ async function seedLearningContent() {
       comprehension: [{ question: "What did the learner order?", options: ["Tea and a sandwich", "Coffee and fruit"] }],
     } },
   ];
-  for (const story of practiceStories) await prisma.story.upsert({ where: { slug: story.slug }, create: story, update: { title: story.title, kind: story.kind, content: story.content } });
+  for (const story of practiceStories) {
+    const assessment = [{ optionIndex: 0, evidenceParagraphs: story.kind === "article" ? [2] : [1, 3], explanation: story.kind === "article" ? "The last paragraph mentions a conversation with a shopkeeper." : "The learner asks for tea and then a sandwich." }];
+    await prisma.story.upsert({ where: { slug: story.slug }, create: { ...story, assessment }, update: { title: story.title, kind: story.kind, content: story.content, assessment } });
+  }
 
   for (const goal of [
     { slug: "introduce-yourself", title: "Introduce yourself", skill: "speaking", description: "Say your name and greet another learner." },

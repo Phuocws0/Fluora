@@ -1,5 +1,6 @@
 import type { Request, Response } from "express";
 import { currentUserId } from "../../http/auth.js";
+import { readQueryText } from "../../http/validation.js";
 import * as service from "./support.service.js";
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -61,12 +62,9 @@ async function run(response: Response, work: () => Promise<void>) {
 }
 
 export function articles(request: Request, response: Response) {
-  const category = request.query.category;
-  if (category !== undefined && (typeof category !== "string" || category.length > 50)) {
-    error(response, 400, "VALIDATION_ERROR", "Category must be a short string.");
-    return;
-  }
-  response.json(service.listArticles(category));
+  const category = readQueryText(request.query, "category", { max: 50 });
+  const query = readQueryText(request.query, "query", { max: 100 });
+  response.json(service.listArticles(category, query));
 }
 
 export function requests(_request: Request, response: Response) {
@@ -78,7 +76,7 @@ export function createRequest(request: Request, response: Response) {
   const text = message(body?.message);
   const details = deviceDetails(body?.deviceDetails);
   const image = screenshot(body?.screenshot);
-  if (!body || !text || !details || (body.screenshot !== undefined && image === undefined)) {
+  if (!body || Object.keys(body).some(key => !["message", "screenshot", "deviceDetails"].includes(key)) || !text || !details || (body.screenshot !== undefined && image === undefined)) {
     error(response, 400, "VALIDATION_ERROR", "Provide a message and valid device details.");
     return Promise.resolve();
   }

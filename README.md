@@ -153,3 +153,20 @@ The public `main` branch requires a pull request, one approval, and passing CI. 
 - [Demo setup, accounts and walkthrough](docs/DEMO.md)
 - [Practice implementation and device QA](docs/PRACTICE_HANDOFF.md)
 - [Agent instructions](AGENTS.md)
+
+
+### Bundled Android demo APK (#85)
+
+With Node 24, Java, an Android SDK/NDK and installed workspace dependencies:
+
+```sh
+ANDROID_HOME=/path/to/Android/Sdk \
+EXPO_PUBLIC_API_URL=http://127.0.0.1:4000 \
+bash scripts/build-demo-apk.sh
+adb install -r artifacts/demo/fluora-demo.apk
+adb reverse tcp:4000 tcp:4000
+```
+
+This local demo release variant embeds JS/assets and uses the generated demo/debug signing key; it does not require Metro or a production signing service. The default ABI is `arm64-v8a`; set `ANDROID_ABIS=x86_64` for a typical Linux Android emulator, or `ANDROID_ABIS=arm64-v8a,x86_64` for both. Generated native folders and APKs remain ignored. Output includes SHA256, source commit and backend URL; build from a clean reviewed candidate when collecting final acceptance evidence.
+
+The loopback example reaches the backend through USB reverse port 4000. To unplug USB, rebuild with an API address reachable over the phone's LAN/hotspot instead and keep that backend running. Bundled JS removes the Metro dependency; it does not make API-backed features work without network access. Expo Go still needs Metro. Installing/building an APK is separate from #85 physical-device, visual and feature sign-off.

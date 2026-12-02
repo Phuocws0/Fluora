@@ -55,6 +55,9 @@ model User {
   walletTransactions      WalletTransaction[]
   tutorConversations      TutorConversation[]
   tutorNotes              TutorNote[]
+  enrollments             Enrollment[]
+  writingDrafts           WritingDraft[]
+  practiceSessions        PracticeSession[]
 }
 
 model Session {
@@ -194,6 +197,8 @@ model VocabularyCard {
 }
 
 model Story {
+  assessment Json?
+  contentVersion Int @default(1)
   id String @id @default(uuid()) @db.Uuid
   slug String @unique
   title String
@@ -280,6 +285,7 @@ model Course {
   isPublished      Boolean        @default(true)
   units            Unit[]
   learningPaths    LearningPath[]
+  enrollments      Enrollment[]
   createdAt        DateTime       @default(now())
   updatedAt        DateTime       @updatedAt
 
@@ -374,6 +380,8 @@ model LearningPath {
   estimatedMinutes Int
   estimatedWeeks   Int?
   outcomes         String[] @default([])
+  syllabus         Json     @default("[]")
+  enrollments      Enrollment[]
   order            Int      @default(0)
   isPublished      Boolean  @default(true)
   course           Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
@@ -953,4 +961,62 @@ model TutorNote {
   @@index([userId, createdAt])
   @@index([messageId])
   @@map("tutor_notes")
+}
+
+model Enrollment {
+  id         String   @id @default(uuid()) @db.Uuid
+  userId     String   @db.Uuid
+  courseId   String   @db.Uuid
+  pathId     String?  @db.Uuid
+  selected   Boolean  @default(true)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  course     Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  path       LearningPath? @relation(fields: [pathId], references: [id], onDelete: SetNull)
+
+  @@unique([userId, courseId])
+  @@index([userId, selected])
+  @@map("enrollments")
+}
+
+model WritingDraft {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @db.Uuid
+  title     String
+  version   Int      @default(1)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  versions  WritingVersion[]
+
+  @@index([userId, updatedAt])
+  @@map("writing_drafts")
+}
+
+model WritingVersion {
+  id        String   @id @default(uuid()) @db.Uuid
+  draftId   String   @db.Uuid
+  version   Int
+  text      String   @db.Text
+  review    Json?
+  createdAt DateTime @default(now())
+  draft     WritingDraft @relation(fields: [draftId], references: [id], onDelete: Cascade)
+
+  @@unique([draftId, version])
+  @@map("writing_versions")
+}
+
+model PracticeSession {
+  id             String   @id @default(uuid()) @db.Uuid
+  userId         String   @db.Uuid
+  toolId         String
+  contentVersion Int
+  input          Json
+  result         Json
+  createdAt      DateTime @default(now())
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@map("practice_sessions")
 }

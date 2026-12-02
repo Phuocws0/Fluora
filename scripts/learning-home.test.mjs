@@ -8,6 +8,7 @@ async function loadActivity(completions, courses = [{ id: "course", title: "Engl
   const source = await readFile(new URL("../backend/src/features/activity/activity.service.ts", import.meta.url), "utf8");
   const context = vm.createContext({ Date, Map, Set });
   const prisma = {
+    enrollment: { findFirst: async () => null },
     course: { findMany: async () => courses },
     lessonCompletion: {
       findMany: async ({ where }) => {

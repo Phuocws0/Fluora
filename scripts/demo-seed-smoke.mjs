@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
+import { checkAssignedBackend } from "./assigned-backend-checks.mjs";
 import { randomUUID } from "node:crypto";
-import { readFileSync, existsSync } from "node:fs";
+import { readFileSync, existsSync, readdirSync } from "node:fs";
 import { createRequire } from "node:module";
 import { createServer } from "node:net";
 import { once } from "node:events";
@@ -13,12 +14,14 @@ const { Client } = require("pg");
 const { parse } = require("dotenv");
 const local = existsSync(`${root}/.env`) ? parse(readFileSync(`${root}/.env`)) : {};
 const original = new URL(process.env.DATABASE_URL || local.DATABASE_URL || "postgresql://localhost:5432/fluora");
+// Prisma timestamp columns represent UTC, including PostgreSQL-generated defaults.
+original.searchParams.set("options", "-c timezone=UTC");
 assert(["localhost", "127.0.0.1"].includes(original.hostname), "Seed acceptance creates a disposable DB and only runs against a local PostgreSQL server.");
 const database = `fluora_seed_test_${process.pid}_${Date.now()}`;
 const target = new URL(original); target.pathname = `/${database}`;
 const password = "SeedAcceptanceOnly42!";
 const env = { ...process.env, DATABASE_URL: target.href, DEMO_PASSWORD: password, TUTOR_PROVIDER: "local", LLM_API_KEY: "", NODE_ENV: "test" };
-const admin = new Client({ connectionString: original.href });
+let admin = new Client({ connectionString: original.href });
 let db, server, base, checks = 0;
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 function run(args, stage) {
@@ -49,12 +52,30 @@ async function call(token, method, path, body, expected = 200) {
 await admin.connect();
 try {
   await admin.query(`CREATE DATABASE "${database}"`);
-  run(["run", "db:deploy"], "Fresh migrations");
+  if (process.env.FLUORA_TEST_UPGRADE === "1") {
+    const prior = new Client({ connectionString: target.href }); await prior.connect();
+    try {
+      const baseline = readdirSync(`${root}/backend/prisma/migrations`).filter(name => /^20/.test(name) && name < "20261202000000").sort();
+      for (const name of baseline) {
+        await prior.query(readFileSync(`${root}/backend/prisma/migrations/${name}/migration.sql`, "utf8"));
+        run(["exec", "--workspace", "@fluora/backend", "--", "prisma", "migrate", "resolve", "--applied", name], "Register baseline migration");
+      }
+      const historical = randomUUID();
+      await prior.query('INSERT INTO "User" (id,email,"displayName","updatedAt") VALUES($1,$2,$3,NOW())', [historical, "historical@fluora.local", "Pre-upgrade learner"]);
+      await prior.query('INSERT INTO user_settings("userId","dailyGoalMinutes","updatedAt") VALUES($1,43,NOW())', [historical]);
+    } finally { await prior.end(); }
+  }
+  run(["run", "db:deploy"], "Fresh/upgrade migrations");
   run(["run", "db:seed"], "First seed");
   db = new Client({ connectionString: target.href }); await db.connect();
+  if (process.env.FLUORA_TEST_UPGRADE === "1") {
+    const row = (await db.query(`SELECT s.* FROM user_settings s JOIN "User" u ON u.id=s."userId" WHERE u.email='historical@fluora.local'`)).rows[0];
+    assert.equal(row.dailyGoalMinutes, 43); assert.equal(row.includePersonalDetails, false);
+    console.log("Upgrade from 7f37e27 migration history preserved a historical learner and settings.");
+  }
   const first = await counts();
   assert.equal(first.courses, 3); assert.equal(first.units, 6); assert.equal(first.lessons, 12); assert.equal(first.exercises, 22);
-  assert.equal(first.stories, 5); assert.equal(first.User, 4); assert.equal(first.vocabulary_sets, 6); assert.equal(first.vocabulary_cards, 90);
+  assert.equal(first.stories, 5); assert.equal(first.User, process.env.FLUORA_TEST_UPGRADE === "1" ? 6 : 5); assert.equal(first.vocabulary_sets, 8); assert.equal(first.vocabulary_cards, 120);
   assert.equal(first.study_groups, 3); assert.equal(first.study_rooms, 6); assert.equal(first.polls, 6);
   assert(first.tutor_conversations >= 9 && first.tutor_notes >= 3 && first.wallet_transactions > 0);
   assert.deepEqual((await db.query("SELECT DISTINCT type FROM exercises ORDER BY type")).rows.map(r => r.type), ["dictation", "listening_choice", "matching", "multiple_choice", "sentence_tiles", "speaking", "transcript_gap"]);
@@ -84,7 +105,7 @@ try {
   }
   assert(ready, "Acceptance backend did not become ready");
   const accounts = {};
-  for (const name of ["linh", "minh", "an", "new"]) {
+  for (const name of ["linh", "minh", "an", "new", "showcase"]) {
     const login = await call(null, "POST", "/api/auth/login", { email: `demo.${name}@fluora.local`, password });
     accounts[name] = login.token;
     const { settings } = await call(login.token, "GET", "/api/users/me/settings");
@@ -185,6 +206,24 @@ try {
     assert.equal((await call(accounts.new, "POST", `/api/lessons/${lesson.id}/complete`, {})).xpEarned, 0);
   }
   assert.equal((await call(accounts.new, "GET", "/api/home")).progress.completedLessons, 12);
+  await checkAssignedBackend({ call, accounts, db, restart: async () => {
+    server.kill("SIGTERM"); await once(server, "exit");
+    if (process.env.FLUORA_TEST_PGDATA) {
+      const pgdata = process.env.FLUORA_TEST_PGDATA;
+      assert(pgdata.startsWith("/tmp/fluora-assigned-pg.") && original.port === "55873", "Restart mode is restricted to the dedicated disposable acceptance cluster.");
+      await db.end(); db = undefined;
+      await admin.end();
+      const restarted = spawnSync("/usr/lib/postgresql/18/bin/pg_ctl", ["-D", pgdata, "-m", "fast", "-l", "/tmp/fluora-assigned-postgres.log", "-w", "restart"], { encoding: "utf8", timeout: 20000 });
+      assert.equal(restarted.status, 0, "Dedicated PostgreSQL restart failed");
+      db = new Client({ connectionString: target.href }); await db.connect();
+      admin = new Client({ connectionString: original.href }); await admin.connect();
+      console.log("Dedicated disposable PostgreSQL cluster restarted without deleting data.");
+    }
+    const port = Number(new URL(base).port);
+    server = spawn(process.execPath, ["backend/dist/server.js"], { cwd: root, env: { ...env, PORT: String(port) }, stdio: ["ignore", "ignore", "ignore"] });
+    for (let i = 0; i < 100; i++) { try { if ((await fetch(`${base}/health`)).ok) return db; } catch {} await sleep(100); }
+    throw new Error("Backend did not restart.");
+  } });
   console.log(`Full demo acceptance passed: ${checks} real HTTP checks plus schema, fixture counts, repeated seed, preservation, roles, pagination, rewards, and Tutor checks.`);
 } finally {
   if (server && server.exitCode === null) { server.kill("SIGTERM"); await Promise.race([once(server, "exit"), sleep(3000)]); if (server.exitCode === null) server.kill("SIGKILL"); }

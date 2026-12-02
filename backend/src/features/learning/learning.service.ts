@@ -32,6 +32,7 @@ const learningPathSelect = {
   estimatedMinutes: true,
   estimatedWeeks: true,
   outcomes: true,
+  syllabus: true,
   course: { select: { id: true, slug: true, title: true } },
 } satisfies Prisma.LearningPathSelect;
 

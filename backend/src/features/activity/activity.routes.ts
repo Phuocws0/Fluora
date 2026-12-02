@@ -2,7 +2,10 @@ import { Router } from "express";
 import { requireUser } from "../../http/auth.js";
 import * as controller from "./activity.controller.js";
 
+import { getCalendar } from "./calendar.controller.js";
+
 const activityRouter = Router();
+activityRouter.get("/learning/calendar", requireUser, getCalendar);
 activityRouter.get("/home", requireUser, controller.home);
 activityRouter.get("/progress", requireUser, controller.progress);
 activityRouter.get("/analytics/weekly", requireUser, controller.weekly);
