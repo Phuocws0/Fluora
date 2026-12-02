@@ -95,6 +95,7 @@ function reactionEffect(reaction, row, control, targetRows) {
   };
 }
 
+const capturedActions = JSON.parse(await readFile(path.join(root, "docs/qa/issue-66-prototype-actions.json"), "utf8"));
 const targetMetadataMap = targetMetadata.unmanifestedPrototypeTargets;
 const unresolvedByAction = {};
 for (const frame of inventory.frames) {
@@ -104,8 +105,19 @@ for (const frame of inventory.frames) {
     control.contract.owner = row.owner;
     control.contract.ownerIssue = row.issue;
     control.contract.domainContractRef = row.apiGroup;
+    const actions = (capturedActions[control.node] ?? []).flatMap(({ trigger, actions }) =>
+      actions.map(action => ({ trigger, action })),
+    );
     control.contract.prototypeEffects = (control.actions ?? []).map(reaction => {
       const effect = reactionEffect(reaction, row, control, control.contract.destinationRows ?? []);
+      if (effect.payloadStatus === "unavailable-in-capture") {
+        const index = actions.findIndex(item => item.trigger === reaction[0] && item.action.type === reaction[1]);
+        if (index >= 0) {
+          const { action } = actions.splice(index, 1)[0];
+          return { trigger: effect.trigger, action: effect.action, targetNode: effect.targetNode, effect: effect.effect,
+            prototypeAction: action, payloadStatus: "captured", followUpIssue: null };
+        }
+      }
       if (effect.payloadStatus === "unavailable-in-capture" || effect.payloadStatus === "unresolved-target") {
         unresolvedByAction[effect.action] = (unresolvedByAction[effect.action] ?? 0) + 1;
       }

@@ -6517,18 +6517,18 @@
       "owner": "@danghan2506",
       "route": "/settings/notifications",
       "apiGroup": "settings",
-      "field": null,
+      "field": "notifyFriendActivity",
       "fixture": "linh",
       "figmaScreenshot": null,
       "appScreenshot": null,
       "overlay": null,
       "acceptance": "pending",
-      "capabilityStatus": "blocked",
-      "capabilityBinding": null,
-      "capabilityReason": "No exact Friend activity setting/event. notifyFriendRequests is a different user-visible preference and must not be substituted.",
+      "capabilityStatus": "stored_only",
+      "capabilityBinding": "PATCH /api/users/me/settings",
+      "capabilityReason": "Authenticated setting persists. Consumer behavior is tracked in #81.",
       "followUpIssues": [
         77,
-        78
+        81
       ]
     },
     {
@@ -6541,18 +6541,18 @@
       "owner": "@danghan2506",
       "route": "/settings/notifications",
       "apiGroup": "settings",
-      "field": null,
+      "field": "notifyPromotionalNews",
       "fixture": "linh",
       "figmaScreenshot": null,
       "appScreenshot": null,
       "overlay": null,
       "acceptance": "pending",
-      "capabilityStatus": "blocked",
-      "capabilityBinding": null,
-      "capabilityReason": "No promotional-news preference field or news-delivery capability exists in the current API.",
+      "capabilityStatus": "stored_only",
+      "capabilityBinding": "PATCH /api/users/me/settings",
+      "capabilityReason": "Authenticated setting persists. Consumer behavior is tracked in #81.",
       "followUpIssues": [
         77,
-        78
+        81
       ]
     },
     {
@@ -6565,18 +6565,18 @@
       "owner": "@danghan2506",
       "route": "/settings/notifications",
       "apiGroup": "settings",
-      "field": null,
+      "field": "notifyWeeklySummaryEmail",
       "fixture": "linh",
       "figmaScreenshot": null,
       "appScreenshot": null,
       "overlay": null,
       "acceptance": "pending",
-      "capabilityStatus": "blocked",
-      "capabilityBinding": null,
-      "capabilityReason": "No weekly-summary email preference field or email delivery capability exists in the current API.",
+      "capabilityStatus": "stored_only",
+      "capabilityBinding": "PATCH /api/users/me/settings",
+      "capabilityReason": "Authenticated setting persists. Consumer behavior is tracked in #81.",
       "followUpIssues": [
         77,
-        78
+        81
       ]
     },
     {
@@ -6609,15 +6609,15 @@
       "owner": "@danghan2506",
       "route": "/settings/privacy",
       "apiGroup": "settings",
-      "field": null,
+      "field": "useChatsForPersonalization",
       "fixture": "linh",
       "figmaScreenshot": null,
       "appScreenshot": null,
       "overlay": null,
       "acceptance": "pending",
-      "capabilityStatus": "blocked",
-      "capabilityBinding": null,
-      "capabilityReason": "No API setting, consent behavior, or provider enforcement for using chats for personalization. saveTutorHistory is not equivalent.",
+      "capabilityStatus": "stored_only",
+      "capabilityBinding": "PATCH /api/users/me/settings",
+      "capabilityReason": "Authenticated setting persists. Consumer behavior is tracked in #82.",
       "followUpIssues": [
         77,
         82
@@ -6633,15 +6633,15 @@
       "owner": "@danghan2506",
       "route": "/settings/privacy",
       "apiGroup": "settings",
-      "field": null,
+      "field": "includePersonalDetails",
       "fixture": "linh",
       "figmaScreenshot": null,
       "appScreenshot": null,
       "overlay": null,
       "acceptance": "pending",
-      "capabilityStatus": "blocked",
-      "capabilityBinding": null,
-      "capabilityReason": "No API setting or explicit consent/provider enforcement for including profile details. Current Tutor contract omits account name, email and settings.",
+      "capabilityStatus": "stored_only",
+      "capabilityBinding": "PATCH /api/users/me/settings",
+      "capabilityReason": "Authenticated setting persists. Consumer behavior is tracked in #82.",
       "followUpIssues": [
         77,
         82

@@ -103,11 +103,17 @@ test("switch contracts distinguish supported settings from unavailable capabilit
   const variants = new Map(screenManifest.variants.map(row => [row.id, row]));
   assert.equal(variants.get("VAR-147-1775").field, "reminderEnabled + reminderTime");
   assert.equal(variants.get("VAR-147-2127").field, "saveTutorHistory");
-  for (const id of ["VAR-147-1807", "VAR-147-1840", "VAR-147-1871", "VAR-147-2160", "VAR-147-2192"]) {
+  for (const [id, field] of Object.entries({
+  "VAR-147-1807": "notifyFriendActivity",
+  "VAR-147-1840": "notifyPromotionalNews",
+  "VAR-147-1871": "notifyWeeklySummaryEmail",
+  "VAR-147-2160": "useChatsForPersonalization",
+  "VAR-147-2192": "includePersonalDetails"
+})) {
     const variant = variants.get(id);
-    assert.equal(variant.capabilityStatus, "blocked", id);
-    assert.equal(variant.field, null, id);
-    assert.equal(variant.capabilityBinding, null, id);
+    assert.equal(variant.capabilityStatus, "stored_only", id);
+    assert.equal(variant.field, field, id);
+    assert.equal(variant.capabilityBinding, "PATCH /api/users/me/settings", id);
   }
 });
 
@@ -177,8 +183,8 @@ test("every control records its owner, domain contract and exact prototype react
           assert.ok(effect.destinationRow || controlInventory.targetNodeMetadata[reaction[2]], control.contract.testCaseId);
         }
         if (["SET_VARIABLE", "CONDITIONAL", "URL", "SET_VARIABLE_MODE"].includes(reaction[1])) {
-          assert.equal(effect.payloadStatus, "unavailable-in-capture", control.contract.testCaseId);
-          assert.ok(effect.followUpIssue, control.contract.testCaseId);
+          assert.equal(effect.payloadStatus, "captured", control.contract.testCaseId);
+          assert.equal(effect.prototypeAction.type, reaction[1], control.contract.testCaseId);
         }
       }
       return control;
