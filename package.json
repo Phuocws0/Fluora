@@ -25,6 +25,7 @@
     "db:migrate": "npm run db:migrate --workspace @fluora/backend",
     "db:deploy": "npm run db:deploy --workspace @fluora/backend",
     "db:seed": "npm run db:seed --workspace @fluora/backend",
-    "demo:setup": "docker compose up --build -d --wait && docker compose exec -T backend npm run db:seed --workspace @fluora/backend"
+    "demo:setup": "docker compose up --build -d --wait && docker compose exec -T backend npm run db:seed --workspace @fluora/backend",
+    "test:identity": "npm run build && node scripts/identity-api-smoke.mjs"
   }
 }

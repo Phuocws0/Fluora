@@ -9,6 +9,11 @@ export type Settings = {
   notifyFriendRequests: boolean;
   notifyRewards: boolean;
   notifyReminders: boolean;
+  notifyFriendActivity: boolean;
+  notifyPromotionalNews: boolean;
+  notifyWeeklySummaryEmail: boolean;
+  useChatsForPersonalization: boolean;
+  includePersonalDetails: boolean;
   progressVisibility: "public" | "friends" | "private";
   discoverable: boolean;
   saveTutorHistory: boolean;
@@ -24,6 +29,12 @@ export type Settings = {
   floCompanion: string | null;
 };
 export type AccountSession = { id: string; deviceName: string | null; userAgent: string | null; lastUsedAt: string; current: boolean };
+export type CapabilityStatus = "implemented" | "stored_only" | "unsupported";
+export type Capabilities = {
+  settings: Record<string, CapabilityStatus>;
+  features: Record<string, CapabilityStatus>;
+  notes: string[];
+};
 export type Article = { id: string; category: string; title: string; body: string };
 export type SupportRequest = { id: string; message: string; screenshot: string | null; deviceDetails: { issueCategory?: string; platform?: string; osVersion?: string }; status: "open" | "closed"; createdAt: string; updatedAt: string };
 export type DataExport = { id: string; status: string; createdAt: string; updatedAt: string };
@@ -35,6 +46,7 @@ export const profileService = {
   profile: async () => (await getJson<{ user: Learner }>("/users/me")).user,
   updateProfile: async (input: Partial<Pick<Learner, "displayName" | "bio" | "avatarUrl">>) => (await patchJson<{ user: Learner }>("/users/me", input)).user,
   settings: async () => (await getJson<{ settings: Settings }>("/users/me/settings")).settings,
+  settingsWithCapabilities: async () => getJson<{ settings: Settings; capabilities: Capabilities }>("/users/me/settings"),
   updateSettings: async (input: Partial<Settings>) => (await patchJson<{ settings: Settings }>("/users/me/settings", input)).settings,
   resetSettings: async () => (await deleteJson<{ settings: Settings }>("/users/me/settings")).settings,
   sessions: async () => (await getJson<{ sessions: AccountSession[] }>("/users/me/sessions")).sessions,

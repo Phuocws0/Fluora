@@ -33,7 +33,7 @@ Common statuses: `400` invalid input, `401` missing/invalid session, `403` actio
 | `PATCH /api/users/me/password` | Implemented | Change password; `{currentPassword,newPassword}` → `{updated:true}`. Signs out every other session and keeps the current one. `currentPassword` is required when the account has a password. | `400`, `401 INVALID_CREDENTIALS` |
 | `GET /api/users/me/sessions` | Implemented | List unexpired signed-in devices, most recent first → `{sessions:[{id,deviceName,userAgent,createdAt,lastUsedAt,current}]}` | `401` |
 | `DELETE /api/users/me/sessions/:sessionId` | Implemented | Revoke one of the learner's sessions → `{revoked:true}` | `400`, `401`, `404` (missing or another learner's session) |
-| `GET /api/users/me/settings` | Implemented | Read preferences and privacy/accessibility choices → `{settings}` (a missing row is recreated with defaults) | `401` |
+| `GET /api/users/me/settings` | Implemented | Read preferences and privacy/accessibility choices → `{settings,capabilities}` (a missing row is recreated with defaults). `capabilities` is the availability contract described below. | `401` |
 | `PATCH /api/users/me/settings` | Implemented | Update any subset of the `settings` fields below, plus `onboardingCompleted:true`; omitted fields keep their values → `{settings}` | `400`, `401` |
 | `DELETE /api/users/me/settings` | Implemented | Reset preferences to defaults; keeps `courseLanguage`, `startingLevel`, and onboarding completion → `{settings}` | `401` |
 | `DELETE /api/users/me` | Implemented | Delete the account and its owned data after confirmation; `{confirmEmail}` (case-insensitive) → `{deleted:true}`. Owned study groups and hosted rooms are handed to another member first. | `400 CONFIRMATION_MISMATCH`, `401` |
@@ -79,6 +79,7 @@ Exports are marked ready immediately and assembled from current records when dow
 | `reminderDays` | unique days `0` (Sunday) to `6`; empty means every day | `[]` |
 | `timezone` | IANA time zone (for example `Asia/Ho_Chi_Minh`) or `null` (UTC) | `null` |
 | `notifyFriendRequests`, `notifyRewards`, `notifyReminders` | boolean | `true` |
+| `notifyFriendActivity`, `notifyPromotionalNews`, `notifyWeeklySummaryEmail`, `useChatsForPersonalization`, `includePersonalDetails` | boolean | `false` |
 | `progressVisibility` | `public`, `friends`, or `private` | `"friends"` |
 | `discoverable`, `saveTutorHistory` | boolean | `true` |
 | `textSize` | `default`, `large`, or `extra_large` | `"default"` |
@@ -86,7 +87,30 @@ Exports are marked ready immediately and assembled from current records when dow
 | `wellbeingTimerMinutes` | whole number 5–180 or `null` | `null` |
 | `onboardingCompleted` | boolean; set once with `onboardingCompleted:true` and never cleared | `false` |
 
-An unknown field, a wrong type, or an empty body returns `400` and nothing is written. Onboarding answers collected before registration can be sent in one `PATCH` right after register or login. `discoverable` and `progressVisibility` control search, profiles, friends' progress, and the leaderboard; the notification and reminder fields control notifications (see League and community).
+An unknown field, a wrong type, or an empty body returns `400` and nothing is written. Onboarding answers collected before registration can be sent in one `PATCH` right after register or login. `discoverable` and `progressVisibility` control search, profiles, friends' progress, and the leaderboard; the legacy notification and reminder fields control existing in-app notifications (see League and community). The five new fields are persisted consent/preferences only; their consumers and availability are defined below.
+
+### Release identity contract map (#78)
+
+| FE control / consumer | Contract and effect | Availability |
+| --- | --- | --- |
+| #67 auth/security | Existing register/login/logout, local verification/reset, password and owner-scoped device routes above; unverified sign-in is allowed | Implemented; no external email or newly enabled Google provider |
+| #77 notification options (Figma 44) | `notifyReminders`, `notifyFriendActivity`, `notifyPromotionalNews`, `notifyWeeklySummaryEmail`; PATCH each independently | Reminders control existing lazy in-app reminders; other three are stored only until #81 |
+| Existing friend requests/rewards | `notifyFriendRequests`, `notifyRewards` retain their original defaults and event gates | Implemented; friend activity is never an alias for friend requests |
+| Privacy / progress Store | Progress records are essential learning history; no `storeProgress` toggle exists | Implemented storage, removable by account deletion |
+| Privacy / progress Share | `progressVisibility: public/friends/private` gates XP/streak/tier/achievements on profile, friends and leaderboard reads | Implemented; default remains `friends`, no new sharing permission is introduced |
+| Privacy / profile discovery | `discoverable` gates search and unaffiliated profile access; existing relationship/shared-group access remains | Implemented; does not make private progress public |
+| Privacy / AI-chat Store | `saveTutorHistory` selects saved vs temporary new chats; temporary chats expire lazily after 60 min; switching off does not delete saved chats | Implemented; owner-only history, explicit clear/delete available |
+| Privacy / AI-chat personalization | `useChatsForPersonalization` and `includePersonalDetails`, independent opt-ins, default/reset `false` | Stored only until #82; neither enables public transcript sharing nor promises provider retention controls |
+| Privacy / raw voice Store or Share, raw transcript Share | Device recordings stay local; no backend raw-audio upload or public transcript-sharing API exists | Unsupported; unknown settings fields are rejected, never saved as working toggles |
+| Profile/avatar / #76 | `avatarUrl`: http/https reference, ≤500 chars, no control characters (including leading/trailing); `null`/empty clears it | URL storage only; no upload, photo hosting, network fetch or image-content verification endpoint |
+| Flo companion | `floCompanion`: nullable slug; FE owns curated choices and local presentation | Saved setting; does not change Tutor model/prompt |
+| #83 export/delete | Export includes current settings, including all five new flags; owner-only download; no credential/session/token fields. Account deletion cascades settings | Existing behavior retained and regression-tested; final cross-domain export review stays in #83 |
+
+`GET /users/me/settings` adds `capabilities` beside the unchanged `settings` object. Old clients can continue reading `settings`; PATCH/reset still return `{settings}`. The mobile adapter offers `settingsWithCapabilities()` for #77. Never render the internal `notes` verbatim as product copy.
+
+`capabilities.settings` contains keys `notifyFriendRequests`, `notifyRewards`, `notifyReminders`, `notifyFriendActivity`, `notifyPromotionalNews`, `notifyWeeklySummaryEmail`, `useChatsForPersonalization`, `includePersonalDetails`, `progressVisibility`, `discoverable`, `saveTutorHistory`. Values are `implemented` for existing gates and `stored_only` for the five new flags. `capabilities.features` marks `progressStorage`, `progressSharing`, `aiChatStorage` as `implemented`, and `rawVoiceUpload`, `rawChatTranscriptSharing` as `unsupported`. `implemented` describes the existing scoped behavior above, not email/push delivery, external inference success or screen completion. #81/#82 must update metadata and behavior together when those consumers ship. These authenticated flags authorize only the caller's own account; clients cannot choose a user ID for settings.
+
+Example PATCH: `{"notifyFriendActivity":true,"notifyFriendRequests":false,"useChatsForPersonalization":false}`. Defaults and reset set all five new flags to `false` on new and upgraded accounts; existing defaults remain unchanged. Invalid types (including null/string/number for booleans), unknown fields, unsupported sharing toggles, invalid enums or contradictory reminders fail the entire update before writing. Onboarding completion is monotonic; reset preserves course language, starting level and completion.
 
 Mobile preference behavior: the interface supports English and Vietnamese, selected during onboarding or in Settings and stored in `appLanguage`; guests keep their choice on the device. Course, exercise, story, and user-authored content remains in its stored/learning language. `textSize` scales lesson/learning and reader text by 100%/120%/140%, retaining OS scaling. `captions` shows the listening transcript. Focus mode hides lesson navigation distractions; reduced motion disables preference-aware modal transitions and moving waveforms. The wellbeing reminder counts foreground time in the current app session, pauses in background, and offers a break/continue action; it is not a persisted countdown or push reminder.
 

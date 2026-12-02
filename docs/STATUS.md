@@ -1,5 +1,11 @@
 # Current Status
 
+## Issue #78 — implementation reviewed, merge/integration pending
+
+2026-12-02: Added independent notification/AI-consent preference columns (five opt-ins default/reset false), strict settings DTOs, explicit stored-only/unsupported capability metadata, notification/privacy helper contracts, mobile adapter types and avatar control-character rejection. Preserved existing auth/session core and defaults. Node 24.23.0 checks passed: workspace typecheck, Prisma validation, backend build, 37 unit tests, Android export and 123 real HTTP checks on isolated PostgreSQL 17.11, including historical-row migration and real backend restart. No real demo DB was migrated.
+
+This is a local branch change, not merged/shipped acceptance: new notification delivery belongs to #81, LLM consent enforcement to #82, final export review to #83, migration coordination to #84, and FE/device/visual acceptance to #67/#76/#77/#85. No screen parity or actual external inference is claimed. Command Code/DeepSeek produced the initial code but stopped with insufficient credits; Codex completed the review corrections, tests and documentation.
+
 ## Completed
 
 - 2026-11-05 Expo Go compatibility: upgraded mobile to Expo SDK 58, React Native 0.88.1, React/React DOM 19.3.0 and Expo Router 58; aligned the native modules and React peer overrides. Preserved the DocumentPicker import filenames and cancellable filesystem downloads. Updated strict React Native ref/color types and SDK setup guidance. Expo dependency check, Expo Doctor 20/20, workspace typecheck, backend build, Prisma validation, 35 unit tests and Android/iOS exports passed. An SDK 58 iPhone QR/native acceptance pass remains pending.
