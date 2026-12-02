@@ -19,7 +19,7 @@ export function ProfileConnectionError({ retry, loading }: { retry: () => void; 
         <Text accessibilityRole="alert" style={styles.body}>Check your connection or continue with downloaded lessons.</Text>
         <Text style={styles.body}>Downloaded lessons are still available.</Text>
         <Text style={styles.body}>Reconnect to submit answers and earn XP.</Text>
-        <GardenButton label="Try again" variant="secondary" onPress={retry} loading={loading} />
+        <View style={styles.retry}><GardenButton label="Try again" variant="secondary" onPress={retry} loading={loading} /></View>
       </View>
     </Page>
   );
@@ -27,5 +27,6 @@ export function ProfileConnectionError({ retry, loading }: { retry: () => void; 
 
 const styles = StyleSheet.create({
   copy: { gap: gardenSpace.gap },
+  retry: { marginTop: 4 },
   body: { color: garden.muted, fontFamily: font.body, fontSize: 16, lineHeight: 24, includeFontPadding: false },
 });

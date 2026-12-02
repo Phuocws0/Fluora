@@ -2533,7 +2533,7 @@
       "comparisonRegion": "shared-footer-only; BlueStacks controls/Expo Go dev chrome visible outside crop; full-screen acceptance remains pending",
       "fullScreenOverlay": "assets/issue-66-bluestacks/overlay-connection-error-full.png",
       "fullScreenDiff": "assets/issue-66-bluestacks/diff-connection-error-full.png",
-      "visualReview": "English transport failure, 390x844 dp. Offline guidance differs per D66-05. Retry starts around y=321 versus y=324 in Figma. Footer and bottom CTA align at this scale. Device chrome remains visible. Reviewer approval pending."
+      "visualReview": "English transport failure, 390x844 dp. Offline guidance differs per D66-05. Retry top edge measured at y=324 in both captures. Footer and bottom CTA align at this scale. Device chrome remains visible. Reviewer approval pending."
     },
     {
       "id": "REF-294-10340",
