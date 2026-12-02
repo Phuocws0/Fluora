@@ -290,7 +290,7 @@ export function LessonPlayerScreen() {
             </Pressable>
             <Text style={styles.stepBadge}>{focusMode ? "FOCUS MODE" : `${currentIndex + 1} / ${exercises.length}`}</Text>
           </View>
-          {offlinePractice && <View style={styles.errorBanner}><Text style={styles.errorText}>OFFLINE PRACTICE · Answers aren't graded or submitted. XP isn't earned.</Text><Pressable accessibilityRole="button" onPress={() => { setFeedback(null); if (preferOffline) setPreferOffline(false); else void refresh(); }}><Text style={styles.hintButtonText}>Reconnect to submit answers and earn XP.</Text></Pressable></View>}
+          {offlinePractice && <View style={[styles.errorBanner, styles.offlineErrorBanner]}><Text style={[styles.errorText, styles.offlineErrorText]}>OFFLINE PRACTICE · Answers aren't graded or submitted. XP isn't earned.</Text><Pressable accessibilityRole="button" style={styles.offlineReconnect} onPress={() => { setFeedback(null); if (preferOffline) setPreferOffline(false); else void refresh(); }}><Text style={styles.hintButtonText}>Reconnect to submit answers and earn XP.</Text></Pressable></View>}
 
           {/* Exercise Mode Renderers */}
           {["listening_choice", "transcript_gap", "dictation"].includes(exType) && <LessonAudioPrompt content={currentExercise.content} prompt={currentExercise.prompt} />}
@@ -566,6 +566,9 @@ const styles = StyleSheet.create({
     marginTop: 14,
     padding: 12,
   },
+  offlineErrorBanner: { alignItems: "flex-start", flexDirection: "column" },
+  offlineErrorText: { alignSelf: "stretch", flex: 0 },
+  offlineReconnect: { alignSelf: "stretch", justifyContent: "center", minHeight: 44, paddingVertical: 8 },
   errorText: {
     color: "#A82C20",
     fontFamily: font.bold,

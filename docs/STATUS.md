@@ -2,6 +2,8 @@
 
 ## Completed
 
+- 2026-12-02 Issue #66 LDPlayer 9 smoke: Expo Go 58.0.6 connected over ADB at `127.0.0.1:5555` on Android 9/API 28 with the viewport set to 390×844dp. The seeded learner signed in; Home, all five tabs, course lesson, and offline banner were exercised. The lesson offline guidance now stacks its reconnect action below the explanation with a 44dp minimum target. Typecheck, focused Figma acceptance tests, and Android export passed. Evidence and limitations: [LDPlayer smoke record](qa/issue-66-ldplayer-smoke.md). Standalone APK, Android 15/API 35, Back/keyboard/font-scale acceptance, Figma overlay, and practice completion remain outstanding.
+
 - 2026-11-05 Expo Go compatibility: upgraded mobile to Expo SDK 58, React Native 0.88.1, React/React DOM 19.3.0 and Expo Router 58; aligned the native modules and React peer overrides. Preserved the DocumentPicker import filenames and cancellable filesystem downloads. Updated strict React Native ref/color types and SDK setup guidance. Expo dependency check, Expo Doctor 20/20, workspace typecheck, backend build, Prisma validation, 35 unit tests and Android/iOS exports passed. An SDK 58 iPhone QR/native acceptance pass remains pending.
 
 - 2026-11-04 Android UX follow-up: Tutor chat uses one footer, keeps its composer and Send action visible above the Android keyboard, and removes internal issue copy; fixed Home footer clearance; lesson exit no longer offers a bypass tab bar; tab roots/settings navigation is corrected; League detail controls are clearer; unsupported vocabulary/progress claims were removed; and lesson search ignores accents. Typecheck, 33 unit regressions, Android export, emulator UI smoke, and 137 seeded HTTP checks passed. Physical Samsung retest remains pending.

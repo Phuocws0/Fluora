@@ -6,6 +6,7 @@ import test from "node:test";
 const directory = new URL("../docs/qa/", import.meta.url);
 const screenManifest = JSON.parse(await readFile(new URL("2026-12-01-figma-screen-manifest.json", directory)));
 const controlInventory = JSON.parse(await readFile(new URL("2026-12-02-figma-control-inventory.json", directory)));
+const lessonPlayerSource = await readFile(new URL("../mobile/features/learning/player/LessonPlayerScreen.tsx", import.meta.url), "utf8");
 
 test("Figma acceptance inventory covers every published baseline row once", () => {
   const { primary, supporting, variants, excluded, fixtures, apiGroups } = screenManifest;
@@ -102,4 +103,14 @@ test("switch contracts distinguish supported settings from unavailable capabilit
     assert.equal(variant.field, null, id);
     assert.equal(variant.capabilityBinding, null, id);
   }
+});
+
+test("offline lesson guidance stacks the reconnect action below its message", () => {
+  assert.match(lessonPlayerSource, /offlinePractice && <View style=\{\[styles\.errorBanner,\s*styles\.offlineErrorBanner\]\}>.*<Pressable[^>]*style=\{styles\.offlineReconnect\}/);
+  const banner = lessonPlayerSource.match(/offlineErrorBanner:\s*\{([^}]+)\}/)?.[1];
+  const message = lessonPlayerSource.match(/offlineErrorText:\s*\{([^}]+)\}/)?.[1];
+  const reconnect = lessonPlayerSource.match(/offlineReconnect:\s*\{([^}]+)\}/)?.[1];
+  assert.match(banner ?? "", /flexDirection:\s*"column"/);
+  assert.match(message ?? "", /flex:\s*0/);
+  assert.match(reconnect ?? "", /minHeight:\s*44/);
 });
