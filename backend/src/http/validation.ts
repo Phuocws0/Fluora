@@ -69,6 +69,10 @@ export function readNullableText(body: JsonBody, key: string, max: number): stri
 }
 
 export function readNullableHttpUrl(body: JsonBody, key: string, max: number): string | null | undefined {
+  // URL parsing and trimming can silently remove controls, so validate the original input.
+  if (typeof body[key] === "string" && /[\u0000-\u001f\u007f]/.test(body[key])) {
+    throw invalid(`${key} must be a valid http or https URL.`);
+  }
   const text = readNullableText(body, key, max);
   if (!text) return text;
 
@@ -80,6 +84,10 @@ export function readNullableHttpUrl(body: JsonBody, key: string, max: number): s
   }
 
   if (url.protocol !== "http:" && url.protocol !== "https:") {
+    throw invalid(`${key} must be an http or https URL.`);
+  }
+
+  if (!url.hostname) {
     throw invalid(`${key} must be an http or https URL.`);
   }
 

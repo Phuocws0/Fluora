@@ -23,6 +23,11 @@ const BOOLEAN_FIELDS = [
   "notifyFriendRequests",
   "notifyRewards",
   "notifyReminders",
+  "notifyFriendActivity",
+  "notifyPromotionalNews",
+  "notifyWeeklySummaryEmail",
+  "useChatsForPersonalization",
+  "includePersonalDetails",
   "discoverable",
   "saveTutorHistory",
   "reducedMotion",
@@ -105,7 +110,7 @@ function readSettingsUpdate(body: JsonBody): settings.SettingsUpdate {
 }
 
 export async function getSettings(_request: Request, response: Response): Promise<void> {
-  response.json({ settings: await settings.getSettings(currentUserId(response)) });
+  response.json({ settings: await settings.getSettings(currentUserId(response)), capabilities: settings.getCapabilities() });
 }
 
 export async function updateSettings(request: Request, response: Response): Promise<void> {

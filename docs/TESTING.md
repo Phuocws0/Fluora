@@ -121,3 +121,10 @@ Open Profile or Tutor and verify the selected secondary flow
 ```
 
 Add a focused check for each changed domain; the smoke flow is not a replacement for the CRUD/error-path checks above.
+
+
+## Identity/settings release acceptance (#78)
+
+With local PostgreSQL reachable and a role permitted to create/drop databases, set `DATABASE_URL` in your shell and run `npm run test:identity` with Node 24. Do not paste a credential-bearing URL into an issue or test report. The suite refuses non-local hosts, creates a uniquely named disposable database, deploys migrations, starts the real built HTTP server, registers two accounts and removes only its generated database in `finally`. The configured database is used only as the admin connection; its application tables are untouched. No seed, external email, Google account or LLM is required; Tutor uses the local provider.
+
+Coverage includes migration backfill against historical SQL, strict preferences/default/reset and atomic rejection, actual backend restart with existing settings/bearer, two-account visibility/session/chat/export ownership, avatar validation, verification resend/purpose/reuse/expiry, concurrent reset consumption, password changes, logout/revoke/expiry, sanitized DTO/errors/export and account cascades. Temporary local `[dev-mail]` tokens are parsed from a generated test log that is removed on exit; never publish that log. The focused URL regressions also run under `npm run test:unit` after a backend build. This suite is opt-in because the existing CI has no PostgreSQL service; it does not replace device/Figma acceptance in #67/#76/#77/#85.

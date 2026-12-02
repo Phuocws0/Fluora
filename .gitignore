@@ -14,3 +14,6 @@ mobile/ios/
 backend/src/generated/prisma/
 .superpowers/
 docs/superpowers/
+
+# Keep new QA notes and evidence local.
+/docs/qa/
