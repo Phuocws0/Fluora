@@ -49,7 +49,7 @@ export function Page({ title, children, back = true, onBack, eyebrow = "YOUR PER
     <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === "ios" ? "padding" : undefined}>
       <ScrollView ref={scrollRef} keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.content, { paddingTop: topPadding, paddingBottom: scrollBottomPadding }]} showsVerticalScrollIndicator={false}>
         <View style={styles.breadcrumb}>
-          {back && <Pressable accessibilityRole="button" accessibilityLabel="Back" hitSlop={8} onPress={backAction}><Text style={styles.back}>‹</Text></Pressable>}
+          {back && <Pressable accessibilityRole="button" accessibilityLabel="Back" style={styles.backTarget} onPress={backAction}><Text style={styles.back}>‹</Text></Pressable>}
           {eyebrow ? <Text style={styles.eyebrow}>{eyebrow}</Text> : null}
         </View>
         <Text accessibilityRole="header" translate={translateTitle} style={[styles.title, { color: titleColor, marginBottom: titleBottomSpacing }]}>{title}</Text>
@@ -78,7 +78,8 @@ const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: "white" },
   flex: { flex: 1 },
   content: { flexGrow: 1, paddingHorizontal: gardenSpace.gutter },
-  breadcrumb: { flexDirection: "row", alignItems: "center", gap: gardenSpace.small, minHeight: 32, marginBottom: gardenSpace.gap },
+  breadcrumb: { flexDirection: "row", alignItems: "center", gap: gardenSpace.small, minHeight: 48, marginTop: -gardenSpace.small, marginBottom: gardenSpace.small },
+  backTarget: { width: 48, minHeight: 48, marginRight: -20, justifyContent: "center" },
   back: { color: garden.forest, fontFamily: font.heavy, fontSize: 24, lineHeight: 32, width: 28, includeFontPadding: false },
   eyebrow: { color: garden.muted, fontFamily: font.bold, fontSize: 12, lineHeight: 18, includeFontPadding: false },
   title: { color: garden.ink, fontFamily: font.heavy, fontSize: 24, lineHeight: 32, includeFontPadding: false },

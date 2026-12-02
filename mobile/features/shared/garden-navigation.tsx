@@ -17,14 +17,17 @@ export type GardenTab = Tab["label"];
 
 export function useGardenFooterMetrics() {
   const { bottom, left, right } = useSafeAreaInsets();
-  const { fontScale } = useWindowDimensions();
-
-  const labelHeight = Math.ceil((fontScale >= 1.3 ? 32 : 16) * fontScale);
+  const { width, fontScale } = useWindowDimensions();
+  const leftGutter = Math.max(gardenSpace.gutter, left);
+  const rightGutter = Math.max(gardenSpace.gutter, right);
+  // Allow translated labels to wrap when text grows or the footer narrows.
+  const lineCount = fontScale > 1 || width - leftGutter - rightGutter < 300 ? 2 : 1;
+  const labelHeight = Math.ceil(16 * fontScale * lineCount);
   return {
     bottom: Math.max(gardenSpace.gap, bottom),
     height: 54 + Math.max(0, labelHeight - 16),
-    left: Math.max(gardenSpace.gutter, left),
-    right: Math.max(gardenSpace.gutter, right),
+    left: leftGutter,
+    right: rightGutter,
   };
 }
 
@@ -66,6 +69,7 @@ export function GardenNavigation({ active, onPress, onLongPress, floating = fals
             accessibilityRole="tab"
             accessibilityLabel={tab.label}
             aria-selected={selected}
+            hitSlop={{ top: 1, bottom: 1 }}
             onPress={() => onPress(tab)}
             onLongPress={onLongPress ? () => onLongPress(tab) : undefined}
             style={[styles.tab, selected && styles.selected]}
