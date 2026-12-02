@@ -33,4 +33,8 @@ Date: 2026-12-02. This is an emulator smoke report, not a full-screen Figma sign
 - Captures are from Minh's demo account. Since the overlays compare only user-independent footer navigation, account-specific body values are outside the comparison.
 - The app screenshot set covers five roots and the Profile connection error, not every manifest row or every 2,291 control. Runtime acceptance remains pending for the unvisited cases.
 - The exact native Figma version UUID remains unavailable from the connected MCP. The checked-in capture SHA is content-addressed evidence, not a native Figma version ID.
-- Cached offline lesson access, full 360 dp and large-text visual review, all-row visual differences, remaining runtime control tests, and standalone APK checks remain open (APK is tracked under #85).
+- Full 360 dp and large-text visual review, all-row visual differences, remaining runtime control tests, and standalone APK checks remain open (APK is tracked under #85).
+
+## Downloaded lesson retest
+
+On the 360 dp BlueStacks viewport, Minh downloaded English Foundations to 100%. With the API reverse tunnel removed and Metro available, Open offline listed four lessons. Ordering at a café opened, retained the selected answer across Android Back and Keep practicing, and showed [local ungraded feedback](assets/issue-66-bluestacks/cached-lesson-answer.png) after Check answer. The API reverse tunnel was restored.
