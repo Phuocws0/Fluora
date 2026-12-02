@@ -1,3 +1,4 @@
+import { useLiveResource } from "./useLiveResource";
 import { useCallback, useState } from "react";
 import { router } from "expo-router";
 import { View } from "react-native";
@@ -17,13 +18,12 @@ import {
   confirmAction,
   ui,
   useAction,
-  useResource,
   type EditorSpec,
 } from "../shared/feature-ui";
 import { formatUiDate, useAppLanguage } from "../i18n/i18n";
 export default function RoomScreen({ roomId }: { roomId: string }) {
   const { language } = useAppLanguage();
-  const r = useResource(
+  const r = useLiveResource(
     useCallback(
       async () => ({
         ...(await community.room(roomId)),
@@ -44,7 +44,7 @@ export default function RoomScreen({ roomId }: { roomId: string }) {
           label: "Question",
           value: poll?.question,
           min: 3,
-          max: 200,
+          max: 120,
           required: true,
         },
         ...(!poll || poll.totalVotes === 0
@@ -148,13 +148,13 @@ export default function RoomScreen({ roomId }: { roomId: string }) {
                           label: "Name",
                           value: room.name,
                           required: true,
-                          max: 80,
+                          max: 60,
                         },
                         {
                           key: "focus",
                           label: "Focus",
                           value: room.focus ?? "",
-                          max: 200,
+                          max: 120,
                         },
                         {
                           key: "startsAt",

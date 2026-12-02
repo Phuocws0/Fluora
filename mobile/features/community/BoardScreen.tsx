@@ -1,3 +1,4 @@
+import { useLiveResource } from "./useLiveResource";
 import { useCallback, useState } from "react";
 import { ScrollView, View } from "react-native";
 import { community } from "./community.service";
@@ -15,7 +16,6 @@ import {
   confirmAction,
   ui,
   useAction,
-  useResource,
   type EditorSpec,
 } from "../shared/feature-ui";
 import { LocalizedText as Text } from "../i18n/i18n";
@@ -26,7 +26,7 @@ const colors = {
   pink: "#ffe4ef",
 };
 export default function BoardScreen({ groupId }: { groupId: string }) {
-  const r = useResource(
+  const r = useLiveResource(
     useCallback(
       async () => ({
         ...(await community.tasks(groupId)),
@@ -50,7 +50,7 @@ export default function BoardScreen({ groupId }: { groupId: string }) {
         },
       ],
       save: async (v) => {
-        if (task) await community.updateTask(groupId, task.id, v);
+        if (task) await community.updateTask(groupId, task.id, { ...v, expectedVersion: task.version });
         else await community.createTask(groupId, v);
         await r.refresh();
       },
@@ -89,9 +89,9 @@ export default function BoardScreen({ groupId }: { groupId: string }) {
       save: async (v) => {
         const x = Number(v.x),
           y = Number(v.y);
-        if (x < 0 || x > 4000 || y < 0 || y > 4000)
+        if (!Number.isInteger(x) || !Number.isInteger(y) || x < 0 || x > 4000 || y < 0 || y > 4000)
           throw new Error("Positions must be between 0 and 4000.");
-        const body = { text: v.text, color: v.color, x, y };
+        const body = { text: v.text, color: v.color, x, y, ...(note ? { expectedVersion: note.version } : {}) };
         if (note) await community.updateNote(groupId, note.id, body);
         else await community.createNote(groupId, body);
         await r.refresh();
@@ -137,7 +137,7 @@ export default function BoardScreen({ groupId }: { groupId: string }) {
                             onPress={() =>
                               void a.run(async () => {
                                 await community.updateTask(groupId, t.id, {
-                                  lane: target,
+                                  lane: target, expectedVersion: t.version,
                                 });
                                 await r.refresh();
                               }, "Task moved.")
@@ -150,7 +150,7 @@ export default function BoardScreen({ groupId }: { groupId: string }) {
                         onPress={() =>
                           void a.run(async () => {
                             await community.updateTask(groupId, t.id, {
-                              order: 0,
+                              order: 0, expectedVersion: t.version,
                             });
                             await r.refresh();
                           }, "Task order updated.")

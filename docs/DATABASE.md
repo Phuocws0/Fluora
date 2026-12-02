@@ -178,3 +178,10 @@ Integrity rules:
 - Do not create separate tables for each exercise type, screen, UI state, or draft Figma frame.
 - Keep study-tool and dictionary content in the existing curated-content model unless implementation demonstrates a need for separate storage.
 - Reconcile this model with the real `schema.prisma` before implementation; document actual relationships rather than forcing this proposal onto the schema.
+
+
+## Community release migration (#81)
+
+`20261202010000_community_release` is additive: nullable user-scoped redemption `clientMutationId` with a unique index; task/note version default1; league_states (current tier), league_cohorts (period/tier/sequence, settledAt), league_memberships (one user/period, persisted rank/weeklyXP/promotedTo), curated promotional_campaigns (one dispatch snapshot), and weekly_summary_deliveries (one user/finished week, submission status). Existing lifetime XP is used once to adopt current learners' tiers; no XP, wallet or existing settings row is rewritten. Position/order/version checks reject invalid writes. Per-lane order is normalized by the group transaction rather than a uniqueness constraint that would prevent intermediate reorder steps.
+
+User-owned league state/membership and summary delivery use User cascade; cohorts/campaigns are shared/curated. Export includes only the caller's membership/result and delivery metadata, never SMTP configuration or message bodies. Deleting one account keeps shared cohorts, other memberships and curated campaigns. Ledger and existing claim/refund uniqueness remain intact. SMTP submission happens outside a DB transaction; an interrupted sending record becomes unknown instead of claiming exactly-once Internet delivery. New table names and fields are defined in schema.prisma and the API contract.

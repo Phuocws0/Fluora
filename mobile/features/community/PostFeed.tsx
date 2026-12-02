@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useLivePages } from "./useLiveResource";
+import { useCallback, useMemo, useState } from "react";
 import { router } from "expo-router";
 import { View } from "react-native";
 import { postFeed } from "./community.service";
@@ -15,7 +16,6 @@ import {
   confirmAction,
   ui,
   useAction,
-  useResource,
   type EditorSpec,
 } from "../shared/feature-ui";
 import { formatUiDate, LocalizedTextInput as TextInput, useAppLanguage } from "../i18n/i18n";
@@ -37,18 +37,13 @@ export function PostFeed({
     () => postFeed(kind, parentId, postId),
     [kind, parentId, postId],
   );
-  const r = useResource(useCallback(() => service.list(), [service]));
+  const r = useLivePages(useCallback((cursor?: string | null) => service.list(cursor), [service]));
   const a = useAction();
   const [body, setBody] = useState("");
   const [reply, setReply] = useState<Post | null>(null);
   const [editor, setEditor] = useState<EditorSpec | null>(null);
-  const [older, setOlder] = useState<Post[]>([]);
-  const [cursor, setCursor] = useState<string | null>(null);
-  useEffect(() => {
-    setOlder([]);
-    setCursor(r.data?.nextBefore ?? null);
-  }, [r.data]);
-  const items = [...(r.data?.items ?? []), ...older];
+  const cursor = r.data?.nextBefore ?? null;
+  const items = r.data?.items ?? [];
   return (
     <>
       <View style={ui.row}>
@@ -184,14 +179,7 @@ export function PostFeed({
               disabled={a.busy}
               onPress={() =>
                 void a.run(async () => {
-                  const page = await service.list(cursor);
-                  setOlder((previous) => [
-                    ...previous,
-                    ...page.items.filter(
-                      (p) => !items.some((old) => old.id === p.id),
-                    ),
-                  ]);
-                  setCursor(page.nextBefore);
+                  await r.loadMore();
                 }, "")
               }
             />

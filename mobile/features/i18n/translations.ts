@@ -4,6 +4,19 @@ let selectedLanguage: AppLanguage = "en";
 
 /** UI copy only. Course, exercise, story, and learner-authored content stays as stored. */
 const VI: Record<string, string> = {
+  "Updates every 5 seconds while this screen is open.": "Cập nhật mỗi 5 giây khi màn hình này đang mở.",
+  "Weekly email is switched off.": "Email hằng tuần đang tắt.",
+  "Waiting to send": "Đang chờ gửi",
+  "Sending": "Đang gửi",
+  "In the local demo mailbox": "Đã vào hộp thư demo cục bộ",
+  "Could not send": "Không gửi được",
+  "Check the local demo mailbox": "Kiểm tra hộp thư demo cục bộ",
+  "Email switched off": "Email đang tắt",
+  "Weekly email": "Email hằng tuần",
+  "Weekly summaries go to the local demo mailbox.": "Tóm tắt hằng tuần được gửi đến hộp thư demo cục bộ.",
+  "The local demo mailbox is not configured.": "Hộp thư demo cục bộ chưa được cấu hình.",
+  "Previous season": "Mùa trước",
+  "Your tier stayed the same.": "Bạn giữ nguyên hạng.",
   // Navigation and shared actions
   "Learn": "Học",
   "Practice": "Luyện tập",
@@ -1325,6 +1338,8 @@ export function translateApiError(message: string, code?: string): string {
     ALREADY_JOINED: "Bạn đã tham gia hoạt động này rồi.",
     ALREADY_MEMBER: "Bạn đã là thành viên của nhóm này.",
     ALREADY_VOTED: "Bạn đã bình chọn rồi.",
+    STALE_VERSION: "Nội dung đã thay đổi trên thiết bị khác. Đóng rồi mở lại trình chỉnh sửa để tải bản mới nhất.",
+    IDEMPOTENCY_CONFLICT: "Thao tác đổi thưởng này đã được dùng cho phần thưởng khác.",
     CONFLICT: "Thao tác này đang xung đột với trạng thái hiện tại. Hãy làm mới rồi thử lại.",
   };
   return code ? byCode[code] ?? "Không thể hoàn tất yêu cầu. Vui lòng thử lại." : "Không thể hoàn tất yêu cầu. Vui lòng thử lại.";

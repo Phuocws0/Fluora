@@ -17,6 +17,11 @@ export type League = {
   xpToNextTier: number | null;
   weeklyXp: number;
   rank: number | null;
+  cohortSize: number;
+  serverNow: string;
+  rules: { cutoff: number; promotionMode: "weekly_top10" };
+  inPromotionZone: boolean;
+  previousSeason: { periodStart: string; rank: number; weeklyXp: number; promotedTo: string | null; promotedTier: Tier | null } | null;
   period: { startsAt: string; endsAt: string };
 };
 export type Standing = {
@@ -59,6 +64,7 @@ export type Redemption = {
   cancellable: boolean;
 };
 export type Wallet = {
+  ownerId: string;
   balance: number;
   transactions: {
     id: string;
@@ -78,7 +84,7 @@ export type Profile = Person & {
   bio: string | null;
   relationship: Relationship;
   progress: Progress | null;
-  achievements: Achievement[] | null;
+  achievements: { id: string; slug: string; title: string; earnedAt: string }[] | null;
 };
 export type Friend = Person & { progress: Progress | null };
 export type FriendRequest = {
@@ -111,7 +117,7 @@ export type Post = Permissions & {
   commentCount?: number;
   replyTo?: { id: string; author: Person; excerpt: string } | null;
 };
-export type Cursor = { nextBefore: string | null };
+export type Cursor = { nextBefore: string | null; nextCursor?: string | null };
 export type Challenge = {
   id: string;
   title: string;
@@ -147,6 +153,7 @@ export type Poll = {
 };
 export type Lane = "todo" | "doing" | "done";
 export type Task = Permissions & {
+  version: number;
   id: string;
   title: string;
   lane: Lane;
@@ -155,6 +162,7 @@ export type Task = Permissions & {
 };
 export type NoteColor = "yellow" | "green" | "blue" | "pink";
 export type BoardNote = Permissions & {
+  version: number;
   id: string;
   text: string;
   x: number;

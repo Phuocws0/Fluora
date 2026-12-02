@@ -24,9 +24,13 @@ import type {
   Standing,
   Wallet,
 } from "./community.types";
+async function getPage<T>(path: string) {
+  const page = await getJson<T & Cursor>(path);
+  return { ...page, nextBefore: page.nextCursor ?? page.nextBefore };
+}
 const id = encodeURIComponent;
 const before = (cursor?: string | null) =>
-  cursor ? `?before=${id(cursor)}` : "";
+  cursor ? ( /^\d{4}-/.test(cursor) ? `?before=${id(cursor)}` : `?cursor=${id(cursor)}` ) : "";
 export const community = {
   league: () => getJson<{ league: League }>("/leagues/current"),
   leaderboard: (scope: "league" | "friends") =>
@@ -37,7 +41,7 @@ export const community = {
   achievement: (achievementId: string) =>
     getJson<{ achievement: Achievement }>(`/achievements/${id(achievementId)}`),
   rewards: () => getJson<{ balance: number; rewards: Reward[] }>("/rewards"),
-  redeem: (rewardId: string) => postJson(`/rewards/${id(rewardId)}/redeem`, {}),
+  redeem: (rewardId: string, clientMutationId: string) => postJson(`/rewards/${id(rewardId)}/redeem`, { clientMutationId }),
   redemptions: () => getJson<{ redemptions: Redemption[] }>("/redemptions"),
   cancelRedemption: (redemptionId: string) =>
     deleteJson(`/redemptions/${id(redemptionId)}`),
@@ -142,8 +146,9 @@ export const community = {
     ),
   deleteNote: (groupId: string, noteId: string) =>
     deleteJson(`/study-groups/${id(groupId)}/whiteboard/notes/${id(noteId)}`),
+  deliveryStatus: () => getJson<{ configured: boolean; enabled: boolean; channel: string; deliveries: { id: string; periodStart: string; status: string }[] }>("/notifications/delivery"),
   notices: (cursor?: string | null) =>
-    getJson<{ notifications: Notice[]; unreadCount: number } & Cursor>(
+    getPage<{ notifications: Notice[]; unreadCount: number }>(
       `/notifications${before(cursor)}`,
     ),
   readNotice: (notice: Notice) =>
@@ -184,7 +189,7 @@ export function postFeed(
       const result = await getJson<
         Partial<Record<"posts" | "messages" | "comments", Post[]>> & Cursor
       >(`${path}${before(cursor)}`);
-      return { items: result[key] ?? [], nextBefore: result.nextBefore };
+      return { items: result[key] ?? [], nextBefore: result.nextCursor ?? result.nextBefore };
     },
     create: (body: string, replyToId?: string) =>
       postJson(path, { body, ...(replyToId ? { replyToId } : {}) }),

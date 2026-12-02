@@ -55,6 +55,9 @@ model User {
   walletTransactions      WalletTransaction[]
   tutorConversations      TutorConversation[]
   tutorNotes              TutorNote[]
+  leagueState             LeagueState?
+  leagueMemberships       LeagueMembership[]
+  weeklySummaryDeliveries WeeklySummaryDelivery[]
 }
 
 model Session {
@@ -745,6 +748,7 @@ model GroupPlanTask {
   id          String     @id @default(uuid()) @db.Uuid
   groupId     String     @db.Uuid
   createdById String     @db.Uuid
+  version     Int        @default(1)
   title       String
   lane        String     @default("todo")
   order       Int        @default(0)
@@ -762,6 +766,7 @@ model WhiteboardNote {
   groupId   String     @db.Uuid
   authorId  String     @db.Uuid
   text      String
+  version   Int        @default(1)
   x         Int        @default(0)
   y         Int        @default(0)
   color     String     @default("yellow")
@@ -845,6 +850,7 @@ model Reward {
 }
 
 model RewardRedemption {
+  clientMutationId String? @db.Uuid
   id           String              @id @default(uuid()) @db.Uuid
   userId       String              @db.Uuid
   rewardId     String              @db.Uuid
@@ -858,6 +864,7 @@ model RewardRedemption {
 
   @@index([userId, createdAt])
   @@map("reward_redemptions")
+  @@unique([userId, clientMutationId])
 }
 
 model WalletTransaction {
@@ -953,4 +960,65 @@ model TutorNote {
   @@index([userId, createdAt])
   @@index([messageId])
   @@map("tutor_notes")
+}
+
+
+// Weekly promotion membership is distinct from lifetime XP / achievements.
+model LeagueState {
+  userId String @id @db.Uuid
+  tierKey String
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@map("league_states")
+}
+
+model LeagueCohort {
+  id String @id @default(uuid()) @db.Uuid
+  periodStart DateTime
+  tierKey String
+  sequence Int
+  settledAt DateTime?
+  memberships LeagueMembership[]
+  @@unique([periodStart, tierKey, sequence])
+  @@index([settledAt, periodStart])
+  @@map("league_cohorts")
+}
+
+model LeagueMembership {
+  id String @id @default(uuid()) @db.Uuid
+  userId String @db.Uuid
+  cohortId String @db.Uuid
+  periodStart DateTime
+  rank Int?
+  weeklyXp Int?
+  promotedTo String?
+  settledAt DateTime?
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  cohort LeagueCohort @relation(fields: [cohortId], references: [id], onDelete: Cascade)
+  @@unique([userId, periodStart])
+  @@index([cohortId])
+  @@map("league_memberships")
+}
+
+model PromotionalCampaign {
+  id String @id @default(uuid()) @db.Uuid
+  slug String @unique
+  title String
+  body String @db.Text
+  publishedAt DateTime @default(now())
+  dispatchedAt DateTime?
+  @@map("promotional_campaigns")
+}
+
+model WeeklySummaryDelivery {
+  id String @id @default(uuid()) @db.Uuid
+  userId String @db.Uuid
+  periodStart DateTime
+  status String @default("pending")
+  attemptedAt DateTime?
+  acceptedAt DateTime?
+  errorCode String?
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@unique([userId, periodStart])
+  @@index([status, attemptedAt])
+  @@map("weekly_summary_deliveries")
 }

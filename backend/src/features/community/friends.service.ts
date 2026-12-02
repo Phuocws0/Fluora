@@ -77,85 +77,90 @@ export async function sendRequest(userId: string, targetId: string) {
   const target = await prisma.user.findUnique({ where: { id: targetId }, select: { id: true } });
   if (!target || !(await canViewProfile(userId, targetId))) throw new HttpError(404, "NOT_FOUND", "Learner not found.");
 
-  const key = pairKey(userId, targetId);
-  const existing = await prisma.friendRequest.findUnique({ where: { pairKey: key } });
 
-  let row: RequestRow;
-  if (existing) {
-    if (existing.status === "accepted") throw new HttpError(409, "ALREADY_FRIENDS", "You are already friends.");
-    if (existing.status === "pending") {
-      if (existing.requesterId === userId) throw new HttpError(409, "REQUEST_PENDING", "Your friend request is already pending.");
-      throw new HttpError(409, "INCOMING_REQUEST_PENDING", "This learner already sent you a request; accept it instead.");
-    }
-    if (existing.requesterId === userId) {
-      throw new HttpError(409, "REQUEST_DECLINED", "Your earlier request was declined. Remove it before sending another.");
-    }
-    // The caller declined the target's earlier request; reuse the row in the other direction.
-    row = await prisma.friendRequest.update({
-      where: { id: existing.id },
-      data: { requesterId: userId, addresseeId: targetId, status: "pending", respondedAt: null, createdAt: new Date() },
-      select: requestSelect,
-    });
-  } else {
-    try {
-      row = await prisma.friendRequest.create({
-        data: { requesterId: userId, addresseeId: targetId, pairKey: key },
+  return prisma.$transaction(async (prisma) => {
+    const key = pairKey(userId, targetId);
+    await prisma.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${key}))`;
+    const existing = await prisma.friendRequest.findUnique({ where: { pairKey: key } });
+
+    let row: RequestRow;
+    if (existing) {
+      if (existing.status === "accepted") throw new HttpError(409, "ALREADY_FRIENDS", "You are already friends.");
+      if (existing.status === "pending") {
+        if (existing.requesterId === userId) throw new HttpError(409, "REQUEST_PENDING", "Your friend request is already pending.");
+        throw new HttpError(409, "INCOMING_REQUEST_PENDING", "This learner already sent you a request; accept it instead.");
+      }
+      if (existing.requesterId === userId) {
+        throw new HttpError(409, "REQUEST_DECLINED", "Your earlier request was declined. Remove it before sending another.");
+      }
+      // The caller declined the target's earlier request; reuse the row in the other direction.
+      row = await prisma.friendRequest.update({
+        where: { id: existing.id },
+        data: { requesterId: userId, addresseeId: targetId, status: "pending", respondedAt: null, createdAt: new Date() },
         select: requestSelect,
       });
-    } catch (error) {
-      if (isUniqueViolation(error)) throw new HttpError(409, "REQUEST_PENDING", "A friend request between you already exists.");
-      throw error;
+    } else {
+      try {
+        row = await prisma.friendRequest.create({
+          data: { requesterId: userId, addresseeId: targetId, pairKey: key },
+          select: requestSelect,
+        });
+      } catch (error) {
+        if (isUniqueViolation(error)) throw new HttpError(409, "REQUEST_PENDING", "A friend request between you already exists.");
+        throw error;
+      }
     }
-  }
 
-  await notify({
-    userId: targetId,
-    type: "friend_request_received",
-    title: "New friend request",
-    body: `${row.requester.displayName ?? "A learner"} wants to be friends.`,
-    data: { requestId: row.id, userId },
-    dedupeKey: receivedKey(row.id),
+    await notify({
+      userId: targetId,
+      type: "friend_request_received",
+      title: "New friend request",
+      body: `${row.requester.displayName ?? "A learner"} wants to be friends.`,
+      data: { requestId: row.id, userId },
+      dedupeKey: receivedKey(row.id),
+    }, prisma);
+    return { request: toRequest(row, userId) };
   });
-  return { request: toRequest(row, userId) };
 }
 
 export async function respondToRequest(userId: string, requestId: string, action: "accept" | "decline") {
-  const existing = await prisma.friendRequest.findFirst({ where: { id: requestId, addresseeId: userId } });
-  if (!existing) throw new HttpError(404, "NOT_FOUND", "Friend request not found.");
+  return prisma.$transaction(async (prisma) => {
+    await prisma.$queryRaw`SELECT id FROM friend_requests WHERE id=${requestId}::uuid FOR UPDATE`;
+    const existing = await prisma.friendRequest.findFirst({ where: { id: requestId, addresseeId: userId } });
+    if (!existing) throw new HttpError(404, "NOT_FOUND", "Friend request not found.");
 
-  const updated = await prisma.friendRequest.updateMany({
-    where: { id: requestId, status: "pending" },
-    data: { status: action === "accept" ? "accepted" : "declined", respondedAt: new Date() },
-  });
-  if (updated.count === 0) throw new HttpError(409, "REQUEST_NOT_PENDING", "This request has already been answered.");
-
-  const row = await prisma.friendRequest.findUniqueOrThrow({ where: { id: requestId }, select: requestSelect });
-  if (action === "accept") {
-    await notify({
-      userId: row.requesterId,
-      type: "friend_request_accepted",
-      title: "Friend request accepted",
-      body: `${row.addressee.displayName ?? "A learner"} accepted your friend request.`,
-      data: { requestId, userId },
-      dedupeKey: `friend_accepted:${requestId}`,
+    const updated = await prisma.friendRequest.updateMany({
+      where: { id: requestId, status: "pending" },
+      data: { status: action === "accept" ? "accepted" : "declined", respondedAt: new Date() },
     });
-  }
-  return { request: toRequest(row, userId) };
+    if (updated.count === 0) throw new HttpError(409, "REQUEST_NOT_PENDING", "This request has already been answered.");
+
+    const row = await prisma.friendRequest.findUniqueOrThrow({ where: { id: requestId }, select: requestSelect });
+    if (action === "accept") {
+      await notify({
+        userId: row.requesterId,
+        type: "friend_request_accepted",
+        title: "Friend request accepted",
+        body: `${row.addressee.displayName ?? "A learner"} accepted your friend request.`,
+        data: { requestId, userId },
+        dedupeKey: `friend_accepted:${requestId}`,
+      }, prisma);
+    }
+    return { request: toRequest(row, userId) };
+  });
 }
 
 /** Requester cancels a pending request or clears a declined one. */
 export async function deleteRequest(userId: string, requestId: string) {
-  const existing = await prisma.friendRequest.findFirst({ where: { id: requestId, requesterId: userId } });
-  if (!existing) throw new HttpError(404, "NOT_FOUND", "Friend request not found.");
-  if (existing.status === "accepted") {
-    throw new HttpError(409, "USE_FRIEND_REMOVAL", "This request was accepted; remove the friend instead.");
-  }
-
-  await prisma.$transaction([
-    prisma.friendRequest.delete({ where: { id: requestId } }),
-    prisma.notification.deleteMany({ where: { userId: existing.addresseeId, dedupeKey: receivedKey(requestId), readAt: null } }),
-  ]);
-  return { deleted: true };
+  return prisma.$transaction(async tx => {
+    await tx.$queryRaw`SELECT id FROM friend_requests WHERE id=${requestId}::uuid FOR UPDATE`;
+    const existing = await tx.friendRequest.findFirst({ where: { id: requestId, requesterId: userId } });
+    if (!existing) throw new HttpError(404,"NOT_FOUND","Friend request not found.");
+    if (existing.status === "accepted") throw new HttpError(409,"USE_FRIEND_REMOVAL","This request was accepted; remove the friend instead.");
+    await tx.friendRequest.delete({ where: { id: requestId } });
+    await tx.notification.deleteMany({ where: { userId: existing.addresseeId,dedupeKey: receivedKey(requestId),readAt: null } });
+    return { deleted: true };
+  });
 }
 
 export async function removeFriend(userId: string, friendId: string) {

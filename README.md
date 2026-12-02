@@ -153,3 +153,8 @@ The public `main` branch requires a pull request, one approval, and passing CI. 
 - [Demo setup, accounts and walkthrough](docs/DEMO.md)
 - [Practice implementation and device QA](docs/PRACTICE_HANDOFF.md)
 - [Agent instructions](AGENTS.md)
+
+
+### Optional Community demo mailbox
+
+For the #81 weekly-summary demo, set `MAILPIT_HOST=mailpit` in the local ignored environment and run `docker compose --profile demo-mail up --build -d --wait`, then seed normally. Open the local inbox at `http://127.0.0.1:8025`. This profile pins Mailpit and persists its local inbox; SMTP stays inside the Compose network. Auth verification/reset still use local dev-mail tokens. Without the mailbox, the app stays usable and reports notification delivery availability/status truthfully. See [demo accounts and walkthrough](docs/DEMO.md) and [API notification contract](docs/API.md).

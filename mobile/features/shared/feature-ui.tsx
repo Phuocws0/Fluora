@@ -8,7 +8,7 @@ import { ContentState } from "../../components/ContentState";
 import { ApiError, getJson, postJson } from "../../services/api";
 import { getAccessToken, saveAccessToken } from "../../services/session";
 import { font, garden } from "../profile/garden-ui";
-import { LocalizedAlert as Alert, LocalizedPressable as Pressable, LocalizedText as Text, LocalizedTextInput as TextInput } from "../i18n/i18n";
+import { formatUiDate, useAppLanguage, LocalizedAlert as Alert, LocalizedPressable as Pressable, LocalizedText as Text, LocalizedTextInput as TextInput } from "../i18n/i18n";
 
 export const ui = StyleSheet.create({
   title: {
@@ -279,11 +279,15 @@ export function ResourceState({
     loading: boolean;
     error: string | null;
     refresh: () => Promise<void>;
+    lastUpdated?: string | null;
+    polling?: boolean;
   };
 }) {
+  const { language } = useAppLanguage();
   return (
     <>
       {resource.loading && <ActivityIndicator color="#236c19" />}
+      {resource.polling && resource.lastUpdated && <View><Text style={ui.small}>Updates every 5 seconds while this screen is open.</Text><Text translate={false} style={ui.small}>{formatUiDate(resource.lastUpdated, language, { hour: "2-digit", minute: "2-digit", second: "2-digit" })}</Text></View>}
       {resource.error && (
         <ContentState
           title="Could not load"

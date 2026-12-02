@@ -1,3 +1,5 @@
+import { redeemWithRetry } from "./reward-intents";
+import { useLiveResource } from "./useLiveResource";
 import { useCallback } from "react";
 import { Ionicons } from "@expo/vector-icons";
 import { StyleSheet, View } from "react-native";
@@ -14,13 +16,12 @@ import {
   confirmAction,
   ui,
   useAction,
-  useResource,
 } from "../shared/feature-ui";
 import { font, garden, GardenSubtitle, Page as GardenPage } from "../profile/garden-ui";
 import { formatUiDate, LocalizedPressable as Pressable, LocalizedText as Text, useAppLanguage } from "../i18n/i18n";
 export default function RewardsScreen() {
   const { language } = useAppLanguage();
-  const r = useResource(
+  const r = useLiveResource(
     useCallback(async () => {
       const [shop, history, wallet] = await Promise.all([
         community.rewards(),
@@ -36,7 +37,9 @@ export default function RewardsScreen() {
     "Redeem reward?",
     `Spend ${reward.costGems} gems on ${reward.name}?`,
     () => void a.run(async () => {
-      await community.redeem(reward.id);
+      const ownerId = r.data?.wallet.ownerId;
+      if (!ownerId) throw new Error("Please refresh your wallet before redeeming.");
+      await redeemWithRetry(ownerId, reward.id, key => community.redeem(reward.id, key));
       await r.refresh();
     }, "Reward redeemed."),
   );

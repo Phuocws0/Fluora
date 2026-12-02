@@ -179,7 +179,7 @@ try {
   const firstRead = await call(a.token, "GET", "/users/me/settings");
   for (const key of NEW_CONSENT_FLAGS) assert.equal(firstRead.settings[key], false, `${key} defaults false for a new account`);
   for (const key of LEGACY_NOTIFICATION_FLAGS) assert.equal(firstRead.settings[key], true, `${key} keeps its legacy default`);
-  assert.equal(firstRead.capabilities.settings.notifyFriendActivity, "stored_only");
+  assert.equal(firstRead.capabilities.settings.notifyFriendActivity, "implemented");
   assert.equal(firstRead.capabilities.settings.notifyFriendRequests, "implemented");
   assert.equal(firstRead.capabilities.features.rawVoiceUpload, "unsupported");
   assert.equal(firstRead.capabilities.features.rawChatTranscriptSharing, "unsupported");

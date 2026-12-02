@@ -35,7 +35,7 @@ export async function getProfile(viewerId: string, targetId: string) {
     prisma.userAchievement.findMany({
       where: { userId: targetId },
       orderBy: { earnedAt: "desc" },
-      select: { earnedAt: true, achievement: { select: { slug: true, title: true } } },
+      select: { earnedAt: true, achievement: { select: { id: true, slug: true, title: true } } },
     }),
   ]);
   return {
