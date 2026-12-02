@@ -177,7 +177,7 @@ export function LessonPlayerScreen() {
     const payload = buildPayload();
     if (!payload) return;
     if (offlinePractice) {
-      setFeedback({ isCorrect: false, score: 0, feedback: "Offline practice: this answer has not been graded or submitted. Reconnect to submit answers and earn XP.", offline: true });
+      setFeedback({ isCorrect: false, score: 0, feedback: "Your offline answer hasn't been graded or submitted. Reconnect to submit answers and earn XP.", offline: true });
       return;
     }
     actionLock.current = true;
@@ -191,7 +191,7 @@ export function LessonPlayerScreen() {
         try {
           if (await offlineLesson(user.id, lesson.id)) {
             setOfflinePractice(true);
-            setFeedback({ isCorrect: false, score: 0, feedback: "Connection lost. Continue ungraded offline practice, or reconnect to submit your answer.", offline: true });
+            setFeedback({ isCorrect: false, score: 0, feedback: "Connection lost. Your answer hasn't been graded or submitted. Reconnect to submit answers and earn XP.", offline: true });
             return;
           }
         } catch (cacheError) { setSubmitError(cacheError instanceof Error ? cacheError.message : "Could not open the downloaded lesson."); return; }
@@ -290,7 +290,7 @@ export function LessonPlayerScreen() {
             </Pressable>
             <Text style={styles.stepBadge}>{focusMode ? "FOCUS MODE" : `${currentIndex + 1} / ${exercises.length}`}</Text>
           </View>
-          {offlinePractice && <View style={styles.errorBanner}><Text style={styles.errorText}>OFFLINE PRACTICE · Answers are ungraded and XP is not saved.</Text><Pressable accessibilityRole="button" onPress={() => { setFeedback(null); if (preferOffline) setPreferOffline(false); else void refresh(); }}><Text style={styles.hintButtonText}>Reconnect / submit online</Text></Pressable></View>}
+          {offlinePractice && <View style={styles.errorBanner}><Text style={styles.errorText}>OFFLINE PRACTICE · Answers aren't graded or submitted. XP isn't earned.</Text><Pressable accessibilityRole="button" onPress={() => { setFeedback(null); if (preferOffline) setPreferOffline(false); else void refresh(); }}><Text style={styles.hintButtonText}>Reconnect to submit answers and earn XP.</Text></Pressable></View>}
 
           {/* Exercise Mode Renderers */}
           {["listening_choice", "transcript_gap", "dictation"].includes(exType) && <LessonAudioPrompt content={currentExercise.content} prompt={currentExercise.prompt} />}

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
+import { createHash } from "node:crypto";
+import { readFile, readdir } from "node:fs/promises";
 import test from "node:test";
 
 const directory = new URL("../docs/qa/", import.meta.url);
@@ -39,5 +40,66 @@ test("captured Figma references are 390 by 844 and linked to their own cases", a
     assert.equal(png.toString("ascii", 12, 16), "IHDR", row.id);
     assert.equal(png.readUInt32BE(16), screenManifest.design.targetDp.width, row.id);
     assert.equal(png.readUInt32BE(20), screenManifest.design.targetDp.height, row.id);
+  }
+});
+
+test("every prototype control has a domain contract without claiming runtime acceptance", () => {
+  const rows = [...screenManifest.primary, ...screenManifest.supporting, ...screenManifest.variants];
+  const rowsById = new Map(rows.map(row => [row.id, row]));
+  const contracts = controlInventory.frames.flatMap(frame => {
+    const row = rowsById.get(frame.row);
+    assert.ok(row?.route, `${frame.row} has a logical route`);
+    assert.ok(row?.apiGroup, `${frame.row} has an API/local domain`);
+    assert.ok(row?.fixture, `${frame.row} has a reproducible fixture`);
+    assert.deepEqual(controlInventory.domainContracts[row.apiGroup].apiOperations, screenManifest.apiGroups[row.apiGroup]);
+    return frame.controls.map(control => {
+      assert.equal(control.contract?.domain, row.apiGroup, `${frame.row}/${control.node}`);
+      assert.equal(control.contract?.testCaseId, `${frame.row}/${control.node}`);
+      assert.ok(control.contract.kind && control.contract.action);
+      assert.equal(control.contract.runtimeAcceptance, undefined);
+      assert.equal(controlInventory.defaultStatus, "mapped-pending-runtime-acceptance");
+      return control;
+    });
+  });
+  assert.equal(contracts.length, 2291);
+  assert.equal(new Set(contracts.map(control => control.contract.testCaseId)).size, contracts.length);
+  assert.match(controlInventory.referenceSnapshot.id, /^fluora-figma-capture-sha256:[a-f0-9]{64}$/);
+  assert.equal(controlInventory.referenceSnapshot.nativeFigmaVersionId, null);
+});
+
+test("content-addressed design capture can be reproduced from checked-in references", async () => {
+  const rows = [...screenManifest.primary, ...screenManifest.supporting, ...screenManifest.variants];
+  const controls = controlInventory.frames.map(frame => ({
+    row: frame.row,
+    node: frame.node,
+    parent: frame.parent,
+    controls: frame.controls.map(({ node, name, actions }) => ({ node, name, actions: actions || [] })),
+  }));
+  const hash = createHash("sha256");
+  hash.update(JSON.stringify({
+    fileKey: screenManifest.design.fileKey,
+    pages: screenManifest.design.pages,
+    screens: rows.map(({ id, node, name, page }) => ({ id, node, name, page })),
+    controls,
+  }));
+  const captures = (await readdir(new URL("assets/issue-66/", directory))).sort();
+  for (const filename of captures) {
+    const relativePath = `docs/qa/assets/issue-66/${filename}`;
+    hash.update(relativePath);
+    hash.update(await readFile(new URL(`assets/issue-66/${filename}`, directory)));
+  }
+  assert.equal(controlInventory.referenceSnapshot.id, `fluora-figma-capture-sha256:${hash.digest("hex")}`);
+  assert.equal(screenManifest.design.immutableCaptureId, controlInventory.referenceSnapshot.id);
+});
+
+test("switch contracts distinguish supported settings from unavailable capabilities", () => {
+  const variants = new Map(screenManifest.variants.map(row => [row.id, row]));
+  assert.equal(variants.get("VAR-147-1775").field, "reminderEnabled + reminderTime");
+  assert.equal(variants.get("VAR-147-2127").field, "saveTutorHistory");
+  for (const id of ["VAR-147-1807", "VAR-147-1840", "VAR-147-1871", "VAR-147-2160", "VAR-147-2192"]) {
+    const variant = variants.get(id);
+    assert.equal(variant.capabilityStatus, "blocked", id);
+    assert.equal(variant.field, null, id);
+    assert.equal(variant.capabilityBinding, null, id);
   }
 });
