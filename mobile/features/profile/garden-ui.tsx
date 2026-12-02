@@ -46,7 +46,7 @@ export function Page({ title, children, back = true, onBack, eyebrow = "YOUR PER
   const actionBottom = gardenSpace.section + navigatorClearance + standaloneClearance;
   const backAction = onBack ?? (() => router.canGoBack() ? router.back() : router.replace(tab.href));
   return <SafeAreaView edges={["top", "left", "right"]} style={styles.safe}>
-    <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === "ios" ? "padding" : undefined}>
+    <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === "ios" ? "padding" : "height"}>
       <ScrollView ref={scrollRef} keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.content, { paddingTop: topPadding, paddingBottom: scrollBottomPadding }]} showsVerticalScrollIndicator={false}>
         <View style={styles.breadcrumb}>
           {back && <Pressable accessibilityRole="button" accessibilityLabel="Back" style={styles.backTarget} onPress={backAction}><Text style={styles.back}>‹</Text></Pressable>}

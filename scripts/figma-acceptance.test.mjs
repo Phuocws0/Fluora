@@ -7,6 +7,8 @@ const directory = new URL("../docs/qa/", import.meta.url);
 const screenManifest = JSON.parse(await readFile(new URL("2026-12-01-figma-screen-manifest.json", directory)));
 const controlInventory = JSON.parse(await readFile(new URL("2026-12-02-figma-control-inventory.json", directory)));
 const lessonPlayerSource = await readFile(new URL("../mobile/features/learning/player/LessonPlayerScreen.tsx", import.meta.url), "utf8");
+const gardenUiSource = await readFile(new URL("../mobile/features/profile/garden-ui.tsx", import.meta.url), "utf8");
+const releaseAcceptanceContract = await readFile(new URL("2026-12-01-release-acceptance-contract.md", directory), "utf8");
 
 test("Figma acceptance inventory covers every published baseline row once", () => {
   const { primary, supporting, variants, excluded, fixtures, apiGroups } = screenManifest;
@@ -57,6 +59,9 @@ test("every prototype control has a domain contract without claiming runtime acc
       assert.equal(control.contract?.domain, row.apiGroup, `${frame.row}/${control.node}`);
       assert.equal(control.contract?.testCaseId, `${frame.row}/${control.node}`);
       assert.ok(control.contract.kind && control.contract.action);
+      const domainContract = controlInventory.domainContracts[row.apiGroup];
+      assert.ok(domainContract.apiOperations?.length || domainContract.localOperations, `${frame.row}/${control.node} operations`);
+      assert.ok(domainContract.authorization && domainContract.recordRules && domainContract.stateContract, `${frame.row}/${control.node} domain rules`);
       assert.equal(control.contract.runtimeAcceptance, undefined);
       assert.equal(controlInventory.defaultStatus, "mapped-pending-runtime-acceptance");
       return control;
@@ -105,6 +110,65 @@ test("switch contracts distinguish supported settings from unavailable capabilit
   }
 });
 
+test("issue 66 native acceptance is pinned to LDPlayer Android API 28", () => {
+  assert.equal(screenManifest.design.androidAcceptance.apiLevel, 28);
+  assert.equal(screenManifest.design.androidAcceptance.device, "LDPlayer 9");
+  assert.match(releaseAcceptanceContract, /Issue #66.*Android API 28.*LDPlayer 9/s);
+  assert.doesNotMatch(releaseAcceptanceContract, /primary Android target is the API 35 Android 15 emulator/);
+});
+
+test("API 28 app screenshots and footer overlays are recorded as partial evidence", async () => {
+  const expected = [
+    ["P09-09", "learning-home"],
+    ["P09-20", "practice-hub"],
+    ["P09-30", "league-overview"],
+    ["P09-53", "tutor-home"],
+    ["REF-262-3779", "profile-home"],
+    ["REF-262-4187", "connection-error"],
+  ];
+  for (const [id, stem] of expected) {
+    const row = [...screenManifest.primary, ...screenManifest.supporting, ...screenManifest.variants].find(item => item.id === id);
+    assert.ok(row, `manifest row ${id}`);
+    assert.equal(row.acceptance, "pending", `${id} full-row acceptance must not be inferred from a footer overlay`);
+    assert.equal(row.comparisonRegion, "shared-footer-only; full-screen acceptance remains pending");
+    assert.equal(row.appScreenshot, `assets/issue-66-ldplayer/ldplayer-api28-${stem}.png`);
+    assert.equal(row.overlay, `assets/issue-66-ldplayer/overlay-${stem}-footer.png`);
+    await readFile(new URL(row.appScreenshot, directory));
+    await readFile(new URL(row.overlay, directory));
+    assert.equal(row.overlay.startsWith("assets/issue-66/"), false, "runtime screenshots must stay outside the design hash inputs");
+  }
+});
+
+test("every control records its owner, domain contract and exact prototype reactions", () => {
+  const rows = [...screenManifest.primary, ...screenManifest.supporting, ...screenManifest.variants];
+  const rowsById = new Map(rows.map(row => [row.id, row]));
+  const controls = controlInventory.frames.flatMap(frame => {
+    const row = rowsById.get(frame.row);
+    return frame.controls.map(control => {
+      assert.equal(control.contract.owner, row.owner, control.contract.testCaseId);
+      assert.equal(control.contract.domainContractRef, row.apiGroup, control.contract.testCaseId);
+      assert.ok(controlInventory.domainContracts[control.contract.domainContractRef], control.contract.testCaseId);
+      assert.equal(control.contract.prototypeEffects.length, control.actions.length, control.contract.testCaseId);
+      for (const [index, reaction] of control.actions.entries()) {
+        const effect = control.contract.prototypeEffects[index];
+        assert.equal(effect.trigger, reaction[0], control.contract.testCaseId);
+        assert.equal(effect.action, reaction[1], control.contract.testCaseId);
+        assert.equal(effect.targetNode, reaction[2], control.contract.testCaseId);
+        if (reaction[1] === "NODE") {
+          assert.ok(effect.destinationRow || controlInventory.targetNodeMetadata[reaction[2]], control.contract.testCaseId);
+        }
+        if (["SET_VARIABLE", "CONDITIONAL", "URL", "SET_VARIABLE_MODE"].includes(reaction[1])) {
+          assert.equal(effect.payloadStatus, "unavailable-in-capture", control.contract.testCaseId);
+          assert.ok(effect.followUpIssue, control.contract.testCaseId);
+        }
+      }
+      return control;
+    });
+  });
+  assert.equal(controls.length, 2291);
+  assert.equal(new Set(controls.map(control => control.contract.testCaseId)).size, controls.length);
+});
+
 test("offline lesson guidance stacks the reconnect action below its message", () => {
   assert.match(lessonPlayerSource, /offlinePractice && <View style=\{\[styles\.errorBanner,\s*styles\.offlineErrorBanner\]\}>.*<Pressable[^>]*style=\{styles\.offlineReconnect\}/);
   const banner = lessonPlayerSource.match(/offlineErrorBanner:\s*\{([^}]+)\}/)?.[1];
@@ -113,4 +177,20 @@ test("offline lesson guidance stacks the reconnect action below its message", ()
   assert.match(banner ?? "", /flexDirection:\s*"column"/);
   assert.match(message ?? "", /flex:\s*0/);
   assert.match(reconnect ?? "", /minHeight:\s*44/);
+});
+
+test("offline lesson feedback keeps its Continue label readable on the dark action", () => {
+  assert.match(lessonPlayerSource, /feedback\.isCorrect\s*\?\s*styles\.continueButtonText\s*:\s*styles\.continueButtonTextNeutral/);
+  const neutralText = lessonPlayerSource.match(/continueButtonTextNeutral:\s*\{([^}]+)\}/)?.[1];
+  assert.match(neutralText ?? "", /color:\s*"#fff(?:fff)?"/i);
+});
+
+test("Android hardware Back opens the lesson exit confirmation", () => {
+  assert.match(lessonPlayerSource, /BackHandler\.addEventListener\("hardwareBackPress"/);
+  assert.match(lessonPlayerSource, /handleExit\(\);\s*return true;/);
+  assert.match(lessonPlayerSource, /subscription\.remove\(\)/);
+});
+
+test("Android keyboard resize keeps focused Tutor inputs reachable", () => {
+  assert.match(gardenUiSource, /behavior=\{Platform\.OS\s*===\s*"ios"\s*\?\s*"padding"\s*:\s*"height"\}/);
 });

@@ -16,12 +16,17 @@ Date: 2026-12-02 (Asia/Saigon)
 - Demo sign-in and Learning Home loaded from the API. Learn, Practice, Tutor, League, and Profile tab destinations rendered.
 - Starting the first A1 lesson rendered the exercise and answer choices.
 - With the API stopped, the exercise displayed the offline notice. The notice now places reconnect guidance on its own line below the message; the reconnect action has a 44dp minimum height. Screenshot: [offline lesson](assets/issue-66-ldplayer/ldplayer-api28-offline-lesson.png).
-- Basic Android system Back behavior from Downloads had previously returned to the originating Profile error state, and the screen back action returned to Learn.
+- Android hardware Back from an active lesson opens the explicit “Exit lesson?” confirmation after the new `BackHandler` guard. The screen back action remains available.
+- The neutral answer-feedback CTA now uses white text on its dark surface; this fixes the previously unreadable Continue label.
+- Tapping Tutor's focused composer reached a React Native text input, but LDPlayer did not render the selected keyboard surface. Android reported `Failed to create surface control for Window{... InputMethod}`. Keyboard resize/hide behavior therefore remains unverified on this emulator; the attempted capture is not treated as pass evidence.
+- Acceptance is pinned to Android 9 / API 28 at 390×844 dp. API 35 is not required by Issue #66; the separate standalone APK requirement remains in #85.
 
 ## Caveats and follow-up
 
 - This is an Expo Go development-session smoke check, not a standalone APK install or release build.
-- API 28 does not satisfy the project's Android 15 / API 35 acceptance target. No Figma overlay comparison was performed.
-- Keyboard, increased system font scale, and the complete offline exercise completion/no-XP flow were not rechecked in this session.
-- During the offline capture, a separate bottom connection-loss panel was also visible. Its appearance/placement is distinct from the fixed lesson banner and remains for follow-up review.
-- Restore LDPlayer's original display settings after QA; its previous values were 1600×900 pixels and density 240.
+- LDPlayer's software keyboard surface failed to appear, so keyboard/footer resize evidence is pending a functioning IME surface. Large system text at 360 dp and the complete offline exercise completion/no-XP path still need runtime evidence.
+- No app-to-Figma overlay has been recorded yet. Design-side Figma PNGs remain separate from emulator captures so the content-addressed design snapshot stays reproducible.
+- The native Figma version UUID remains unavailable from the connected MCP; the contract retains the content-addressed SHA-256 evidence snapshot and explicitly does not label it a native version ID.
+- Captured prototype reaction payload values are unavailable for 739 `SET_VARIABLE`, 47 `CONDITIONAL`, 12 `SET_VARIABLE_MODE`, and 11 `URL` action instances. Each affected control is tied to its owning issue and recorded as unresolved; no product field or endpoint is inferred.
+- The offline bottom connection-loss panel is distinct from the fixed lesson banner; its visual treatment remains for follow-up review.
+- LDPlayer was set to 390×844 dp / 160 dpi for this contract. Its original physical display values were 1600×900 pixels and density 240.

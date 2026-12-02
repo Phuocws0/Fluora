@@ -1,8 +1,8 @@
 import { LearningText as Text } from "../../../components/LearningText";
 import { Ionicons } from "@expo/vector-icons";
-import { useLocalSearchParams, useRouter } from "expo-router";
+import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useRef, useState } from "react";
-import { ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from "react-native";
+import { ActivityIndicator, BackHandler, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { font, garden } from "../../profile/garden-ui";
 import { ContentState } from "../../../components/ContentState";
@@ -69,7 +69,7 @@ export function LessonPlayerScreen() {
   const [completionResult, setCompletionResult] = useState<LessonCompletionResult | null>(null);
   const [audioOnlyMode, setAudioOnlyMode] = useState(false);
 
-  const handleExit = () => {
+  const handleExit = useCallback(() => {
     Alert.alert(
       "Exit lesson?",
       "Your progress in this session will not be completed until all exercises are answered.",
@@ -78,7 +78,15 @@ export function LessonPlayerScreen() {
         { text: "Exit", style: "destructive", onPress: () => router.back() },
       ],
     );
-  };
+  }, [router]);
+
+  useFocusEffect(useCallback(() => {
+    const subscription = BackHandler.addEventListener("hardwareBackPress", () => {
+      handleExit();
+      return true;
+    });
+    return () => subscription.remove();
+  }, [handleExit]));
 
   if (loading) {
     return (
@@ -410,7 +418,7 @@ export function LessonPlayerScreen() {
                       : styles.continueButtonNeutral,
                   ]}
                 >
-                  <Text style={styles.continueButtonText}>
+                  <Text style={feedback.isCorrect ? styles.continueButtonText : styles.continueButtonTextNeutral}>
                     {submitting ? "Saving…" : currentIndex + 1 < exercises.length ? "Continue" : "Complete Lesson"}
                   </Text>
                 </Pressable>
@@ -674,6 +682,12 @@ const styles = StyleSheet.create({
   },
   continueButtonText: {
     color: garden.ink,
+    fontFamily: font.bold,
+    fontSize: 14,
+    fontWeight: "700",
+  },
+  continueButtonTextNeutral: {
+    color: "#ffffff",
     fontFamily: font.bold,
     fontSize: 14,
     fontWeight: "700",
