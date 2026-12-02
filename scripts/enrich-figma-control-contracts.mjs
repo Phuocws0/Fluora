@@ -16,10 +16,19 @@ const [manifest, inventory, targetMetadata] = await Promise.all([
 manifest.design.androidAcceptance = {
   apiLevel: 28,
   androidVersion: "Android 9",
-  device: "LDPlayer 9",
+  device: "BlueStacks 5",
+  emulatorBuild: "5.22.296.1002",
+  deviceProfile: "SM-G998B (p3sxxx)",
+  androidBuild: "G998BXXU4BULF",
+  adbSerial: "127.0.0.1:5555",
   runtime: "Expo Go 58.0.6",
+  physicalResolutionPx: { width: 540, height: 960 },
+  densityDpi: 240,
+  defaultViewportDp: { width: 360, height: 640 },
+  testOverrideResolutionPx: { width: 585, height: 1266 },
   viewportDp: { width: 390, height: 844 },
   secondaryWidthDp: 360,
+  largeFontScale: 1.3,
   agreedOn: "2026-12-02",
 };
 

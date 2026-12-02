@@ -86,7 +86,7 @@ const styles = StyleSheet.create({
   mascot: { width: 128, height: 122 },
   sub: { color: "#6B7F70", fontFamily: font.body, fontSize: 12, lineHeight: 18 },
   stats: { flexDirection: "row", gap: 8, marginTop: 13, marginBottom: 13 },
-  stat: { flex: 1, height: 82, backgroundColor: "#EAF8DE", borderRadius: 18, paddingHorizontal: 6, alignItems: "center", justifyContent: "center" },
+  stat: { flex: 1, minHeight: 82, backgroundColor: "#EAF8DE", borderRadius: 18, paddingHorizontal: 6, paddingVertical: 10, alignItems: "center", justifyContent: "center" },
   statValue: { color: green, fontFamily: font.heavy, fontSize: 22, lineHeight: 28 },
   statLabel: { color: "#64766A", fontFamily: font.bold, fontSize: 9, lineHeight: 14, marginTop: 3 },
   profileLink: { minHeight: 100, backgroundColor: "white", borderColor: "#DEE8D9", borderWidth: 1, borderRadius: 20, paddingHorizontal: 20, paddingVertical: 16, flexDirection: "row", alignItems: "center", gap: 10, marginBottom: 13 },

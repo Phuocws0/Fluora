@@ -8,6 +8,7 @@ const screenManifest = JSON.parse(await readFile(new URL("2026-12-01-figma-scree
 const controlInventory = JSON.parse(await readFile(new URL("2026-12-02-figma-control-inventory.json", directory)));
 const lessonPlayerSource = await readFile(new URL("../mobile/features/learning/player/LessonPlayerScreen.tsx", import.meta.url), "utf8");
 const gardenUiSource = await readFile(new URL("../mobile/features/profile/garden-ui.tsx", import.meta.url), "utf8");
+const profileScreenSource = await readFile(new URL("../mobile/app/(tabs)/profile.tsx", import.meta.url), "utf8");
 const releaseAcceptanceContract = await readFile(new URL("2026-12-01-release-acceptance-contract.md", directory), "utf8");
 
 test("Figma acceptance inventory covers every published baseline row once", () => {
@@ -110,11 +111,20 @@ test("switch contracts distinguish supported settings from unavailable capabilit
   }
 });
 
-test("issue 66 native acceptance is pinned to LDPlayer Android API 28", () => {
+test("issue 66 native acceptance is pinned to BlueStacks Android API 28", () => {
   assert.equal(screenManifest.design.androidAcceptance.apiLevel, 28);
-  assert.equal(screenManifest.design.androidAcceptance.device, "LDPlayer 9");
-  assert.match(releaseAcceptanceContract, /Issue #66.*Android API 28.*LDPlayer 9/s);
-  assert.doesNotMatch(releaseAcceptanceContract, /primary Android target is the API 35 Android 15 emulator/);
+  assert.equal(screenManifest.design.androidAcceptance.device, "BlueStacks 5");
+  assert.equal(screenManifest.design.androidAcceptance.emulatorBuild, "5.22.296.1002");
+  assert.equal(screenManifest.design.androidAcceptance.androidVersion, "Android 9");
+  assert.equal(screenManifest.design.androidAcceptance.runtime, "Expo Go 58.0.6");
+  assert.deepEqual(screenManifest.design.androidAcceptance.physicalResolutionPx, { width: 540, height: 960 });
+  assert.equal(screenManifest.design.androidAcceptance.densityDpi, 240);
+  assert.deepEqual(screenManifest.design.androidAcceptance.defaultViewportDp, { width: 360, height: 640 });
+  assert.deepEqual(screenManifest.design.androidAcceptance.testOverrideResolutionPx, { width: 585, height: 1266 });
+  assert.equal(screenManifest.design.androidAcceptance.largeFontScale, 1.3);
+  assert.match(releaseAcceptanceContract, /Issue #66's current emulator acceptance target is \*\*BlueStacks 5\.22\.296\.1002 on Android 9 \/ API 28/s);
+  assert.match(releaseAcceptanceContract, /D66-09.*BlueStacks 5\.22\.296\.1002/);
+  assert.doesNotMatch(releaseAcceptanceContract, /primary Android acceptance target is \*\*Android API 28 .*LDPlayer 9/);
 });
 
 test("API 28 app screenshots and footer overlays are recorded as partial evidence", async () => {
@@ -130,11 +140,20 @@ test("API 28 app screenshots and footer overlays are recorded as partial evidenc
     const row = [...screenManifest.primary, ...screenManifest.supporting, ...screenManifest.variants].find(item => item.id === id);
     assert.ok(row, `manifest row ${id}`);
     assert.equal(row.acceptance, "pending", `${id} full-row acceptance must not be inferred from a footer overlay`);
-    assert.equal(row.comparisonRegion, "shared-footer-only; full-screen acceptance remains pending");
-    assert.equal(row.appScreenshot, `assets/issue-66-ldplayer/ldplayer-api28-${stem}.png`);
-    assert.equal(row.overlay, `assets/issue-66-ldplayer/overlay-${stem}-footer.png`);
-    await readFile(new URL(row.appScreenshot, directory));
-    await readFile(new URL(row.overlay, directory));
+    assert.match(row.comparisonRegion, /^shared-footer-only;.*full-screen acceptance remains pending$/);
+    assert.equal(row.appScreenshot, `assets/issue-66-bluestacks/bluestacks-api28-${stem}-390x844.png`);
+    assert.equal(row.overlay, `assets/issue-66-bluestacks/overlay-${stem}-footer.png`);
+    const appScreenshot = await readFile(new URL(row.appScreenshot, directory));
+    const overlay = await readFile(new URL(row.overlay, directory));
+    assert.equal(appScreenshot.readUInt32BE(16), 390, `${id} app screenshot width`);
+    assert.equal(appScreenshot.readUInt32BE(20), 844, `${id} app screenshot height`);
+    assert.equal(overlay.readUInt32BE(16), 354, `${id} footer overlay width`);
+    assert.equal(overlay.readUInt32BE(20), 70, `${id} footer overlay height`);
+    const rawScreenshot = `assets/issue-66-bluestacks/raw-bluestacks-api28-${stem}-585x1266.png`;
+    const raw = await readFile(new URL(rawScreenshot, directory));
+    assert.equal(raw.toString("ascii", 12, 16), "IHDR", `${id} raw screenshot`);
+    assert.equal(raw.readUInt32BE(16), 585, `${id} raw screenshot width`);
+    assert.equal(raw.readUInt32BE(20), 1266, `${id} raw screenshot height`);
     assert.equal(row.overlay.startsWith("assets/issue-66/"), false, "runtime screenshots must stay outside the design hash inputs");
   }
 });
@@ -167,6 +186,13 @@ test("every control records its owner, domain contract and exact prototype react
   });
   assert.equal(controls.length, 2291);
   assert.equal(new Set(controls.map(control => control.contract.testCaseId)).size, controls.length);
+});
+
+test("profile statistic cards can grow when system font scale wraps a value", () => {
+  const stat = profileScreenSource.match(/stat:\s*\{([^}]+)\}/)?.[1] ?? "";
+  assert.match(stat, /minHeight:\s*82/);
+  assert.match(stat, /paddingVertical:\s*10/);
+  assert.doesNotMatch(stat, /(?:^|,)\s*height:\s*82(?:,|$)/);
 });
 
 test("offline lesson guidance stacks the reconnect action below its message", () => {

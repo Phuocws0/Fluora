@@ -22,13 +22,31 @@
     "androidAcceptance": {
       "apiLevel": 28,
       "androidVersion": "Android 9",
-      "device": "LDPlayer 9",
+      "device": "BlueStacks 5",
+      "emulatorBuild": "5.22.296.1002",
+      "deviceProfile": "SM-G998B (p3sxxx)",
+      "androidBuild": "G998BXXU4BULF",
+      "adbSerial": "127.0.0.1:5555",
       "runtime": "Expo Go 58.0.6",
+      "physicalResolutionPx": {
+        "width": 540,
+        "height": 960
+      },
+      "densityDpi": 240,
+      "defaultViewportDp": {
+        "width": 360,
+        "height": 640
+      },
+      "testOverrideResolutionPx": {
+        "width": 585,
+        "height": 1266
+      },
       "viewportDp": {
         "width": 390,
         "height": 844
       },
       "secondaryWidthDp": 360,
+      "largeFontScale": 1.3,
       "agreedOn": "2026-12-02"
     }
   },
@@ -431,11 +449,11 @@
       "fixture": "minh",
       "baseline": "verify",
       "figmaScreenshot": "assets/issue-66/figma-learning-home.png",
-      "appScreenshot": "assets/issue-66-ldplayer/ldplayer-api28-learning-home.png",
-      "overlay": "assets/issue-66-ldplayer/overlay-learning-home-footer.png",
+      "appScreenshot": "assets/issue-66-bluestacks/bluestacks-api28-learning-home-390x844.png",
+      "overlay": "assets/issue-66-bluestacks/overlay-learning-home-footer.png",
       "prototypeFooter": true,
       "acceptance": "pending",
-      "comparisonRegion": "shared-footer-only; full-screen acceptance remains pending"
+      "comparisonRegion": "shared-footer-only; BlueStacks controls/Expo Go dev chrome visible outside crop; full-screen acceptance remains pending"
     },
     {
       "id": "P09-10",
@@ -641,11 +659,11 @@
       "fixture": "linh",
       "baseline": "verify",
       "figmaScreenshot": "assets/issue-66/figma-practice-hub.png",
-      "appScreenshot": "assets/issue-66-ldplayer/ldplayer-api28-practice-hub.png",
-      "overlay": "assets/issue-66-ldplayer/overlay-practice-hub-footer.png",
+      "appScreenshot": "assets/issue-66-bluestacks/bluestacks-api28-practice-hub-390x844.png",
+      "overlay": "assets/issue-66-bluestacks/overlay-practice-hub-footer.png",
       "prototypeFooter": true,
       "acceptance": "pending",
-      "comparisonRegion": "shared-footer-only; full-screen acceptance remains pending"
+      "comparisonRegion": "shared-footer-only; BlueStacks controls/Expo Go dev chrome visible outside crop; full-screen acceptance remains pending"
     },
     {
       "id": "P09-21",
@@ -832,11 +850,11 @@
       "fixture": "linh",
       "baseline": "gap",
       "figmaScreenshot": "assets/issue-66/figma-league-overview.png",
-      "appScreenshot": "assets/issue-66-ldplayer/ldplayer-api28-league-overview.png",
-      "overlay": "assets/issue-66-ldplayer/overlay-league-overview-footer.png",
+      "appScreenshot": "assets/issue-66-bluestacks/bluestacks-api28-league-overview-390x844.png",
+      "overlay": "assets/issue-66-bluestacks/overlay-league-overview-footer.png",
       "prototypeFooter": true,
       "acceptance": "pending",
-      "comparisonRegion": "shared-footer-only; full-screen acceptance remains pending"
+      "comparisonRegion": "shared-footer-only; BlueStacks controls/Expo Go dev chrome visible outside crop; full-screen acceptance remains pending"
     },
     {
       "id": "P09-31",
@@ -1270,11 +1288,11 @@
       "fixture": "tutor",
       "baseline": "verify",
       "figmaScreenshot": "assets/issue-66/figma-tutor-home.png",
-      "appScreenshot": "assets/issue-66-ldplayer/ldplayer-api28-tutor-home.png",
-      "overlay": "assets/issue-66-ldplayer/overlay-tutor-home-footer.png",
+      "appScreenshot": "assets/issue-66-bluestacks/bluestacks-api28-tutor-home-390x844.png",
+      "overlay": "assets/issue-66-bluestacks/overlay-tutor-home-footer.png",
       "prototypeFooter": true,
       "acceptance": "pending",
-      "comparisonRegion": "shared-footer-only; full-screen acceptance remains pending"
+      "comparisonRegion": "shared-footer-only; BlueStacks controls/Expo Go dev chrome visible outside crop; full-screen acceptance remains pending"
     },
     {
       "id": "P09-54",
@@ -2508,11 +2526,11 @@
       "apiGroup": "connection",
       "open": "Sign in → cache a download → make API unreachable → open Profile",
       "figmaScreenshot": "assets/issue-66/figma-connection-error.png",
-      "appScreenshot": "assets/issue-66-ldplayer/ldplayer-api28-connection-error.png",
-      "overlay": "assets/issue-66-ldplayer/overlay-connection-error-footer.png",
+      "appScreenshot": "assets/issue-66-bluestacks/bluestacks-api28-connection-error-390x844.png",
+      "overlay": "assets/issue-66-bluestacks/overlay-connection-error-footer.png",
       "prototypeFooter": true,
       "acceptance": "pending",
-      "comparisonRegion": "shared-footer-only; full-screen acceptance remains pending"
+      "comparisonRegion": "shared-footer-only; BlueStacks controls/Expo Go dev chrome visible outside crop; full-screen acceptance remains pending"
     },
     {
       "id": "REF-294-10340",
@@ -6119,11 +6137,11 @@
       "apiGroup": "profile",
       "open": null,
       "figmaScreenshot": "assets/issue-66/figma-profile-home.png",
-      "appScreenshot": "assets/issue-66-ldplayer/ldplayer-api28-profile-home.png",
-      "overlay": "assets/issue-66-ldplayer/overlay-profile-home-footer.png",
+      "appScreenshot": "assets/issue-66-bluestacks/bluestacks-api28-profile-home-390x844.png",
+      "overlay": "assets/issue-66-bluestacks/overlay-profile-home-footer.png",
       "prototypeFooter": true,
       "acceptance": "pending",
-      "comparisonRegion": "shared-footer-only; full-screen acceptance remains pending"
+      "comparisonRegion": "shared-footer-only; BlueStacks controls/Expo Go dev chrome visible outside crop; full-screen acceptance remains pending"
     },
     {
       "id": "REF-262-3821",
