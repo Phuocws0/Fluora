@@ -1,0 +1,159 @@
+{
+  "date": "2026-12-03",
+  "repository": "Phuocws0/Fluora",
+  "pullRequest": 89,
+  "runtimeSourceCommit": "dbc3bcef602d126c0357865ea3be8dd679ad1e49",
+  "releaseVerdict": "BLOCKED",
+  "settings": {
+    "rulesetId": 26307247,
+    "bypassUser": "MinhKhoa2209",
+    "bypassMode": "pull_request",
+    "verified": true
+  },
+  "verification": {
+    "workspaceTypecheck": "PASS",
+    "prismaValidate": "PASS",
+    "backendBuild": "PASS",
+    "unitTests": {
+      "status": "PASS",
+      "count": 37
+    },
+    "assignedHttp": {
+      "status": "PASS",
+      "count": 273,
+      "freshDatabase": true,
+      "upgradeFrom": "7f37e273b7ffda1e7a336a558c038fede44971ff",
+      "seedTwice": true,
+      "ordinaryDataPreserved": true,
+      "accountIsolation": true,
+      "concurrentSelectionAndDraftVersions": true,
+      "backendRestart": true,
+      "dedicatedPostgresRestart": true,
+      "cascadeAndSharedOwnershipPreserved": true,
+      "timezone": "UTC connections on a PostgreSQL host configured in Asia/Ho_Chi_Minh",
+      "command": "FLUORA_TEST_UPGRADE=1 FLUORA_TEST_PGDATA=<dedicated acceptance cluster> DATABASE_URL=<disposable local server> node scripts/demo-seed-smoke.mjs"
+    },
+    "identityHttp": {
+      "status": "PASS",
+      "count": 123,
+      "command": "DATABASE_URL=<disposable local server> node scripts/identity-api-smoke.mjs"
+    },
+    "androidExport": "PASS",
+    "iosExport": "PASS_EXPORT_ONLY",
+    "remoteCI": "NOT_REPORTED"
+  },
+  "nativeSmoke": {
+    "status": "PASS_SMOKE_ONLY",
+    "device": "Read-only Fluora_QA_API35 emulator",
+    "android": "15 / API 35",
+    "viewportDp": {
+      "width": 390,
+      "height": 844
+    },
+    "physicalSamsung": "BLOCKED_NO_CONNECTED_DEVICE",
+    "iosNative": "BLOCKED_NO_NATIVE_EVIDENCE",
+    "package": "com.fluora.mobile",
+    "versionName": "1.0.0",
+    "versionCode": 1,
+    "abis": [
+      "arm64-v8a",
+      "x86_64"
+    ],
+    "artifact": "artifacts/demo/fluora-demo.apk",
+    "sha256": "30f1f61de73790b51fb5449e622a7b3f24138f2ede3c0fcc9f16a7ce01fa8100",
+    "bytes": 58082269,
+    "bundledJs": "assets/index.android.bundle",
+    "apiUrl": "http://127.0.0.1:4000",
+    "acceptanceTransport": "adb reverse tcp:4000 tcp:4491; isolated local API on 4491",
+    "metroListener": false,
+    "coldStartPidBefore": "4495",
+    "coldStartPidAfter": "4778",
+    "checks": [
+      "Installed dual-ABI release APK on read-only API35 emulator.",
+      "Stale prior token rejected; signed in as seeded Showcase.",
+      "Home selected Everyday Conversations / Experiences and travel, A2; six completions and 80 XP.",
+      "Force-stopped app and relaunched; retained session and selected course without a Metro listener.",
+      "Practice hub loaded for the same account."
+    ],
+    "httpPolicy": "Local Expo config plugin follows the build-time API URL scheme: HTTP true, HTTPS false. Direct mod checks and actual HTTP release acceptance passed.",
+    "priorAttempts": [
+      "An arm64-only APK failed to load on the x86 emulator translation layer; corrected by building x86_64 + arm64-v8a.",
+      "First release blocked the HTTP backend; fixed by the build-time Android manifest plugin and retested with real sign-in."
+    ],
+    "evidence": [
+      "assets/issue-85-assigned/showcase-home-390x844.png",
+      "assets/issue-85-assigned/showcase-cold-start-390x844.png",
+      "assets/issue-85-assigned/showcase-practice-390x844.png"
+    ],
+    "visualVerdict": "PENDING; no Figma overlay/full-state acceptance performed. Existing FE layout/contract gaps remain in their assigned issues."
+  },
+  "remainingByIssue": {
+    "79": [
+      "Non-author review and FE #68/#69/#70 acceptance of the new contracts."
+    ],
+    "80": [
+      "FE #71–#74 still use local samples and need contract integration.",
+      "Automatic free-text writing and pronunciation assessment remain unresolved capabilities; samples/self-assessment do not waive release requirements."
+    ],
+    "83": [
+      "Final exporter/deletion audit after #81/#82 models and semantics land. PR #88 introduces LeagueState, LeagueMembership, WeeklySummaryDelivery and version fields that must be included deliberately."
+    ],
+    "84": [
+      "Final all-domain migration/seed integration after #81/#82/#83.",
+      "333 fixture mappings are setup only; no native sign-off."
+    ],
+    "85": [
+      "Complete same-candidate physical Samsung flow, 117 primary +209 supporting +7 variants with visual/functional/evidence and reviewer.",
+      "No remote CI result has been reported.",
+      "No iOS native sign-off."
+    ],
+    "65": [
+      "All child gates and final product walkthrough/sign-off."
+    ]
+  },
+  "changedFiles": [
+    ".gitignore",
+    "README.md",
+    "backend/prisma/migrations/20261203000100_learning_selection/migration.sql",
+    "backend/prisma/migrations/20261203000200_practice_sessions/migration.sql",
+    "backend/prisma/schema.prisma",
+    "backend/src/db/demo-content.ts",
+    "backend/src/db/prisma.ts",
+    "backend/src/db/seed-demo.ts",
+    "backend/src/db/seed.ts",
+    "backend/src/features/activity/activity.routes.ts",
+    "backend/src/features/activity/activity.service.ts",
+    "backend/src/features/activity/calendar.controller.ts",
+    "backend/src/features/activity/calendar.service.ts",
+    "backend/src/features/learning/enrollment.controller.ts",
+    "backend/src/features/learning/enrollment.service.ts",
+    "backend/src/features/learning/learning.routes.ts",
+    "backend/src/features/learning/learning.service.ts",
+    "backend/src/features/practice/practice.routes.ts",
+    "backend/src/features/practice/practice.service.ts",
+    "backend/src/features/practice/sessions.controller.ts",
+    "backend/src/features/practice/sessions.service.ts",
+    "backend/src/features/practice/tool-content.ts",
+    "backend/src/features/support/support.controller.ts",
+    "backend/src/features/support/support.service.ts",
+    "docs/API.md",
+    "docs/DATABASE.md",
+    "docs/DEMO.md",
+    "docs/STATUS.md",
+    "docs/TESTING.md",
+    "docs/qa/2026-12-03-backend-fixtures.json",
+    "mobile/app.json",
+    "mobile/features/learning/insights/SkillBaselineSection.tsx",
+    "mobile/plugins/withDemoCleartext.js",
+    "mobile/types/learning.ts",
+    "scripts/assigned-backend-checks.mjs",
+    "scripts/build-demo-apk.sh",
+    "scripts/demo-seed-smoke.mjs",
+    "scripts/identity-api-smoke.mjs",
+    "scripts/learning-home.test.mjs",
+    "docs/qa/2026-12-03-assigned-backend-verification.json",
+    "docs/qa/assets/issue-85-assigned/showcase-home-390x844.png",
+    "docs/qa/assets/issue-85-assigned/showcase-cold-start-390x844.png",
+    "docs/qa/assets/issue-85-assigned/showcase-practice-390x844.png"
+  ]
+}
