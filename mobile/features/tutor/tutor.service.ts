@@ -1,3 +1,4 @@
+import { sendWithIntent } from "./send-intent";
 import { deleteJson, getJson, patchJson, postJson } from "../../services/api";
 import type {
   Chat,
@@ -18,6 +19,8 @@ type ApiTurn = {
 };
 
 type ApiChat = {
+  version: number;
+  expiresAt: string | null;
   id: string;
   title: string;
   saved: boolean;
@@ -27,12 +30,17 @@ type ApiChat = {
 };
 
 type ApiFeedback = {
+  source?: string; criterion?: string; rubricVersion?: string; referenceId?: string; turnKey?: string;
   verdict: "correct" | "almost" | "try_again";
   correction: string | null;
   explanation: string;
 };
 
 type ApiMessage = {
+  canEdit?: boolean; canDelete?: boolean;
+  version: number;
+  context: TutorMessage["context"];
+  provenance: TutorMessage["provenance"];
   id: string;
   role: "learner" | "tutor";
   body: string;
@@ -42,6 +50,7 @@ type ApiMessage = {
 };
 
 type ApiNote = {
+  sourceMessageVersion: number | null; sourceChanged: boolean | null;
   id: string;
   chatId: string | null;
   messageId: string | null;
@@ -50,7 +59,7 @@ type ApiNote = {
   personalExample: string | null;
 };
 
-type ApiChatDetail = { chat: ApiChat; messages: ApiMessage[] };
+type ApiChatDetail = { chat: ApiChat; messages: ApiMessage[]; nextCursor?: string | null };
 
 type ApiSendResult = {
   chat: ApiChat;
@@ -86,6 +95,7 @@ function mapChat(chat: ApiChat): Chat {
     title: chat.title,
     ...(scenarioId ? { scenarioId } : {}),
     saveHistory: chat.saved,
+    version: chat.version, expiresAt: chat.expiresAt,
     ...(nextTurn ? { nextTurn } : {}),
   };
 }
@@ -101,6 +111,8 @@ function mapFeedback(feedback: ApiFeedback | null): Feedback | undefined {
   return {
     summary: feedback.correction ? `${summary} ${feedback.correction}` : summary,
     explanation: feedback.explanation,
+    source: feedback.source, criterion: feedback.criterion, rubricVersion: feedback.rubricVersion,
+    referenceId: feedback.referenceId, turnKey: feedback.turnKey,
   };
 }
 
@@ -110,6 +122,8 @@ function mapMessage(message: ApiMessage): TutorMessage {
     role: message.role === "learner" ? "user" : "tutor",
     content: message.body,
     createdAt: message.createdAt,
+    version: message.version, context: message.context, provenance: message.provenance,
+    canEdit: message.canEdit, canDelete: message.canDelete,
     ...(message.replyToId ? { replyToId: message.replyToId } : {}),
     ...(message.feedback ? { feedback: mapFeedback(message.feedback) } : {}),
   };
@@ -120,10 +134,10 @@ function mapChatDetail(result: ApiChatDetail): ChatDetail {
   const messages = result.messages.map(mapMessage).reverse();
   const latestLearnerMessageId = [...messages].reverse().find((message) => message.role === "user")?.id;
   return {
-    chat,
+    chat, nextCursor: result.nextCursor,
     messages: messages.map((message) =>
       message.role === "user" && chat.scenarioId
-        ? { ...message, canEdit: message.id === latestLearnerMessageId, canDelete: message.id === latestLearnerMessageId }
+        ? { ...message, canEdit: message.canEdit ?? message.id === latestLearnerMessageId, canDelete: message.canDelete ?? message.id === latestLearnerMessageId }
         : message,
     ),
   };
@@ -134,6 +148,7 @@ function mapNote(note: ApiNote): TutorNote {
     id: note.id,
     chatId: note.chatId,
     messageId: note.messageId,
+    sourceMessageVersion: note.sourceMessageVersion, sourceChanged: note.sourceChanged,
     phrase: note.phrase,
     pattern: note.pattern,
     personalExample: note.personalExample ?? undefined,
@@ -160,23 +175,23 @@ export const tutorApi: TutorService = {
     const result = await getJson<{ scenarios: Scenario[] }>("/tutor/role-plays");
     return result;
   },
-  chats: async () => {
-    const result = await getJson<{ chats: ApiChat[] }>("/tutor/chats?limit=50");
-    return { chats: result.chats.map(mapChat) };
+  chats: async (cursor) => {
+    const result = await getJson<{ chats: ApiChat[]; nextCursor?: string | null }>(`/tutor/chats?limit=50${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`);
+    return { chats: result.chats.map(mapChat), nextCursor: result.nextCursor };
   },
   createChat: async (scenarioId) => {
     const result = await postJson<{ chat: ApiChat }>("/tutor/chats", scenarioId ? { scenarioId } : {});
     return { chat: mapChat(result.chat) };
   },
-  chat: async (chatId): Promise<ChatDetail> => {
-    const result = await getJson<ApiChatDetail>(`/tutor/chats/${id(chatId)}?limit=50`);
+  chat: async (chatId, cursor): Promise<ChatDetail> => {
+    const result = await getJson<ApiChatDetail>(`/tutor/chats/${id(chatId)}?limit=50${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`);
     return mapChatDetail(result);
   },
-  rename: (chatId, title) => patchJson(`/tutor/chats/${id(chatId)}`, { title }),
-  setChatSaving: (chatId, saveHistory) =>
-    patchJson(`/tutor/chats/${id(chatId)}`, { saved: saveHistory }),
+  rename: (chatId, title, expectedVersion) => patchJson(`/tutor/chats/${id(chatId)}`, { title, expectedVersion }),
+  setChatSaving: (chatId, saveHistory, expectedVersion) =>
+    patchJson(`/tutor/chats/${id(chatId)}`, { saved: saveHistory, expectedVersion }),
   hint: (chatId, step) =>
-    getJson<{ step: number; text: string; lastStep: boolean }>(
+    getJson<{ step: number; text: string; lastStep: boolean; chatVersion?: number; turnKey?: string }>(
       `/tutor/chats/${id(chatId)}/hints?step=${step}`,
     ),
   send: async (chatId, message, context) => {
@@ -186,24 +201,25 @@ export const tutorApi: TutorService = {
     const content = topic && !context?.turnId && availableTopicLength > 0
       ? `Context: ${topic.slice(0, availableTopicLength)}\n\n${message}`
       : message;
-    const result = await postJson<ApiSendResult>(`/tutor/chats/${id(chatId)}/messages`, { message: content }, 75000);
+    const input = { message: content, ...(context?.learningContext ? { context: context.learningContext } : {}) };
+    const result = await sendWithIntent(chatId, JSON.stringify(input), clientMutationId => postJson<ApiSendResult>(`/tutor/chats/${id(chatId)}/messages`, { ...input, clientMutationId, expectedVersion: context?.expectedVersion }, 75000));
     return mapSendResult(result);
   },
-  editMessage: async (chatId, messageId, message) => {
+  editMessage: async (chatId, messageId, message, expectedVersion) => {
     const result = await patchJson<ApiSendResult>(
       `/tutor/chats/${id(chatId)}/messages/${id(messageId)}`,
-      { message },
+      { message, expectedVersion },
       75000,
     );
     return mapSendResult(result);
   },
-  deleteMessage: (chatId, messageId) =>
-    deleteJson(`/tutor/chats/${id(chatId)}/messages/${id(messageId)}`),
+  deleteMessage: (chatId, messageId, expectedVersion) =>
+    deleteJson(`/tutor/chats/${id(chatId)}/messages/${id(messageId)}`, { expectedVersion }),
   deleteChat: (chatId) => deleteJson(`/tutor/chats/${id(chatId)}`),
   clearHistory: () => deleteJson("/tutor/chats", { confirm: true }),
-  notes: async () => {
-    const result = await getJson<{ notes: ApiNote[] }>("/tutor/notes?limit=50");
-    return { notes: result.notes.map(mapNote) };
+  notes: async (cursor) => {
+    const result = await getJson<{ notes: ApiNote[]; nextCursor?: string | null }>(`/tutor/notes?limit=50${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`);
+    return { notes: result.notes.map(mapNote), nextCursor: result.nextCursor };
   },
   saveNote: (note) => postJson("/tutor/notes", note),
   editNote: (noteId, note) => {
@@ -213,5 +229,7 @@ export const tutorApi: TutorService = {
   deleteNote: (noteId) => deleteJson(`/tutor/notes/${id(noteId)}`),
   privacy: async () =>
     (await getJson<{ settings: { saveTutorHistory: boolean } }>("/users/me/settings")).settings.saveTutorHistory,
+  privacyPreferences: async () => (await getJson<{ settings: import("./tutor.types").TutorPrivacy }>("/users/me/settings")).settings,
+  setPrivacyPreferences: input => patchJson("/users/me/settings", input),
   setPrivacy: (saveTutorHistory) => patchJson("/users/me/settings", { saveTutorHistory }),
 };

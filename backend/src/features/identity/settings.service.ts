@@ -160,8 +160,8 @@ export function getCapabilities(): Capabilities {
       notifyFriendActivity: "implemented",
       notifyPromotionalNews: "implemented",
       notifyWeeklySummaryEmail: mailSettings().configured ? "implemented" : "stored_only",
-      useChatsForPersonalization: "stored_only",
-      includePersonalDetails: "stored_only",
+      useChatsForPersonalization: "implemented",
+      includePersonalDetails: "implemented",
       progressVisibility: "implemented",
       discoverable: "implemented",
       saveTutorHistory: "implemented",
@@ -176,7 +176,7 @@ export function getCapabilities(): Capabilities {
     notes: [
       "Friend activity is independent of friend requests and uses consent-aware in-app lesson/achievement events.",
       "Promotional news is in-app; weekly email requires configured local SMTP preview. Check /notifications/delivery for actual submission status.",
-      "Chat personalization and personal-detail inclusion are saved preferences; LLM prompt enforcement is planned (#82).",
+      "Tutor inference independently gates same-chat history and whitelisted personal details using current consent; saved history does not authorize either.",
       "Voice recordings stay on the device; raw audio upload and raw chat/transcript sharing are not supported.",
     ],
   };

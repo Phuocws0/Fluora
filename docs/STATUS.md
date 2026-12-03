@@ -1,5 +1,13 @@
 # Current Status
 
+## Issue #82 — implemented locally; native acceptance/review pending
+
+2026-12-03: On codex/82-tutor-contracts (base main c440f95), Tutor inference independently gates same-chat history and whitelisted personal details, rechecks consent before outbound/commit, and exposes implemented settings capabilities. Additive revision/source-version/provenance fields and retry-intent tombstones protect concurrent sends/edits/deletes and prevent deleted-message replay; no network call holds a DB lock. Typed context, grammar/feedback/hints, note source-change metadata, stable cursor consumers and minimal privacy/context wiring are synchronized with mobile. New fixture provenance is explicit and existing data is preserved. Export includes public version/provenance and excludes operational retry hashes. No audio transcription or fabricated numeric grade is added.
+
+Local checks: FE/BE typecheck,48 unit tests, Android export,146 Tutor HTTP checks with real PostgreSQL/outbound HTTP substitute/migration/concurrency/forced-rollback/restart assertions,123 Identity and139 seed regressions passed. Community regression passed172 HTTP checks with dedicated PostgreSQL/Mailpit restart. One real9Router cx/gpt-5.6-luna request passed through backend, persisted and survived backend restart. Physical Samsung acceptance is pending: ADB currently detects no phone. These are local branch results, not merged-main or full9-screen Figma acceptance. Review/PR/FE contract acknowledgment and post-merge checks remain before closing #82; QA stays local.
+
+2026-12-03 update for #81: PR #88 merged at c440f95; merge CI and172 post-merge Community HTTP checks passed. #81 remains open only for the recorded League/polling contract acknowledgment at #66, not pending pixel parity or all FE work. Earlier entries below are historical pre-merge evidence.
+
 ## Issue #81 — technical/device checks passed, awaiting review and FE sign-off
 
 2026-12-03: Physical Samsung SM-G781U / Expo Go58.0.5 acceptance used an isolated persistent PostgreSQL/Mailpit runtime over USB. Two clients observed a room update in4843ms; polling stopped in background and resumed in264ms. Native task create/move, stale-edit409, note position/color persistence and revoked-access editor removal passed. A held lost redemption response followed by app/host restart reused the persisted intent with exactly one charge; native cancel refunded once. Test spending was refunded through the ledger, temporary group fixtures removed, and learner language/privacy restored. Notifications showed truthful local-mailbox status and read/unread mutations worked.

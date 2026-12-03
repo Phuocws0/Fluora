@@ -5,6 +5,7 @@ import { createdBefore, toPage, type PageQuery } from "../../http/pagination.js"
 import { getPrivacySettings } from "../identity/settings.service.js";
 import { parseFeedback, parseStoredContext } from "./context.js";
 import { findTurn, parseTurns, toPublicTurn } from "./role-play.js";
+import { lockPolicy } from "./consent.js";
 
 /** Unsaved chats are temporary: they are deleted this long after their last activity. */
 export const UNSAVED_CHAT_TTL_MS = 60 * 60 * 1000;
@@ -12,6 +13,7 @@ export const DEFAULT_CHAT_TITLE = "New chat";
 
 export const chatSelect = {
   id: true,
+  version: true,
   kind: true,
   title: true,
   saved: true,
@@ -31,6 +33,7 @@ export function toChat(row: ChatRow) {
   const currentTurn = turns && row.currentTurnKey && row.status === "active" ? toPublicTurn(findTurn(turns, row.currentTurnKey)) : null;
   return {
     id: row.id,
+    version: row.version,
     kind: row.kind,
     title: row.title,
     saved: row.saved,
@@ -47,10 +50,12 @@ export function toChat(row: ChatRow) {
 
 export const messageSelect = {
   id: true,
+  version: true,
   role: true,
   body: true,
   context: true,
   feedback: true,
+  provenance: true,
   turnKey: true,
   replyToId: true,
   editedAt: true,
@@ -116,7 +121,7 @@ export async function createChat(userId: string, input: { scenarioId?: string; t
       title: input.title ?? scenario.title,
       saved,
       currentTurnKey: start.key,
-      messages: { create: { role: "tutor", body: start.tutorLine, turnKey: start.key } },
+      messages: { create: { role: "tutor", body: start.tutorLine, turnKey: start.key, provenance: { source: "curated_roleplay", contextKind: "role_play", rubricVersion: "roleplay-v1" } } },
     },
     select: chatSelect,
   });
@@ -127,12 +132,12 @@ export async function listChats(userId: string, page: PageQuery) {
   await purgeExpiredChats(userId);
   const rows = await prisma.tutorConversation.findMany({
     where: { userId, ...createdBefore(page) },
-    orderBy: { createdAt: "desc" },
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
     take: page.limit + 1,
     select: chatSelect,
   });
   const result = toPage(rows, page);
-  return { chats: result.items.map(toChat), nextBefore: result.nextBefore };
+  return { chats: result.items.map(toChat), nextBefore: result.nextBefore, nextCursor: result.nextCursor };
 }
 
 export async function getChat(userId: string, chatId: string, page: PageQuery) {
@@ -140,29 +145,56 @@ export async function getChat(userId: string, chatId: string, page: PageQuery) {
   const chat = await loadChat(userId, chatId);
   const rows = await prisma.tutorMessage.findMany({
     where: { conversationId: chat.id, ...createdBefore(page) },
-    orderBy: { createdAt: "desc" },
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
     take: page.limit + 1,
     select: messageSelect,
   });
   const result = toPage(rows, page);
-  return { chat: toChat(chat), messages: result.items.map(toMessage), nextBefore: result.nextBefore };
+  const latest = chat.kind === "role_play" ? await prisma.tutorMessage.findFirst({
+    where: { conversationId: chat.id, role: "learner" },
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }], select: { id: true },
+  }) : null;
+  return { chat: toChat(chat), messages: result.items.map(row => {
+    const editable = row.role === "learner" && (chat.kind !== "role_play" || row.id === latest?.id);
+    return { ...toMessage(row), canEdit: editable, canDelete: editable };
+  }), nextBefore: result.nextBefore, nextCursor: result.nextCursor };
 }
 
-export async function updateChat(userId: string, chatId: string, input: { title?: string; saved?: boolean }) {
+export async function updateChat(userId: string, chatId: string, input: { title?: string; saved?: boolean; expectedVersion?: number }) {
   await purgeExpiredChats(userId);
   const chat = await loadChat(userId, chatId);
-  if (input.saved === true && !chat.saved && !(await savesHistory(userId))) {
-    throw new HttpError(409, "HISTORY_SAVING_OFF", "Turn on “Save tutor history” in privacy settings to save this chat.");
-  }
-
-  const becomesTemporary = input.saved === false && chat.saved;
-  const updated = await prisma.tutorConversation.update({
-    where: { id: chat.id },
-    // A chat that becomes temporary gets the full 60 minutes from now.
-    data: { ...input, ...(becomesTemporary ? { lastActivityAt: new Date() } : {}) },
-    select: chatSelect,
+  assertVersion(chat, input.expectedVersion);
+  const updated = await prisma.$transaction(async tx => {
+    const policy = await lockPolicy(tx, userId);
+    if (input.saved === true && !policy.saveTutorHistory) throw new HttpError(409, "HISTORY_SAVING_OFF", "Turn on “Save tutor history” in privacy settings to save this chat.");
+    await claimChatVersion(tx, chat, userId, {
+      ...(input.title !== undefined ? { title: input.title } : {}),
+      ...(input.saved !== undefined ? { saved: input.saved } : {}),
+    });
+    return tx.tutorConversation.findUniqueOrThrow({ where: { id: chat.id }, select: chatSelect });
   });
   return { chat: toChat(updated) };
+}
+
+export function assertVersion(chat: ChatRow, expected?: number): void {
+  if (expected !== undefined && expected !== chat.version) throw turnChanged();
+}
+
+export function turnChanged(): HttpError {
+  return new HttpError(409, "TURN_CHANGED", "The conversation changed. Refresh the chat and try again.");
+}
+
+/** Short write-side CAS. A network call never runs inside this transaction. */
+export async function claimChatVersion(tx: Prisma.TransactionClient, chat: ChatRow, userId: string, data: Prisma.TutorConversationUpdateManyMutationInput = {}) {
+  const updated = await tx.tutorConversation.updateMany({
+    where: { id: chat.id, userId, version: chat.version, OR: [{ saved: true }, { lastActivityAt: { gte: new Date(Date.now() - UNSAVED_CHAT_TTL_MS) } }] },
+    data: { ...data, version: { increment: 1 }, lastActivityAt: data.lastActivityAt ?? new Date() },
+  });
+  if (!updated.count) {
+    if (!(await tx.tutorConversation.findFirst({ where: { id: chat.id, userId }, select: { id: true } }))) throw chatNotFound();
+    if (!chat.saved && chat.lastActivityAt.getTime() < Date.now() - UNSAVED_CHAT_TTL_MS) throw chatNotFound();
+    throw turnChanged();
+  }
 }
 
 export async function deleteChat(userId: string, chatId: string) {

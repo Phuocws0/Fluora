@@ -152,9 +152,10 @@ The product owner has approved the missing learner CRUD actions for this local d
 Implemented models (table names in parentheses):
 
 - **TutorScenario** (`tutor_scenarios`): curated role-play scenarios. `turns` is a JSON array of turns, each with a tutor line, a three-step hint ladder, and suggested replies (`label`, grading keywords, explanation, and the `next` turn key, or `null` to end). The seed validates the graph (start turn exists, every `next` exists, every turn is reachable). Three A1 scenarios are seeded: meeting someone new, ordering at a café, and asking for directions.
-- **TutorConversation** (`tutor_conversations`): a learner's chat (`kind: "chat"`) or role-play (`kind: "role_play"`). `saved` is copied from `user_settings.saveTutorHistory` when the chat is created. Role-play state is `currentTurnKey` plus `status` (`active`/`completed`). `lastActivityAt` drives the 60-minute lifetime of unsaved chats.
-- **TutorMessage** (`tutor_messages`): learner and tutor messages. A learner message stores its optional `context` (a kind plus exercise, answer, or message IDs only) and the role-play `turnKey` it answered. A tutor reply stores `feedback` (`verdict`, `correction`, `explanation`) and links to its learner message through a unique `replyToId`.
-- **TutorNote** (`tutor_notes`): learner-saved phrase, pattern, and optional personal example, with optional links to a conversation and message.
+- **TutorConversation** (`tutor_conversations`): a versioned learner's chat (`kind: "chat"`) or role-play (`kind: "role_play"`). `saved` is copied from `user_settings.saveTutorHistory` when the chat is created. Role-play state is `currentTurnKey` plus `status` (`active`/`completed`). `lastActivityAt` drives the 60-minute lifetime of unsaved chats.
+- **TutorMessage** (`tutor_messages`): learner and tutor messages. A learner message stores its optional `context` (a kind plus exercise, answer, or message IDs only) and the role-play `turnKey` it answered. Each message has an integer version; a tutor reply stores provenance and `feedback` (`verdict`, `correction`, `explanation`, optional source/criterion/rubricVersion/reference) and links to its learner message through a unique `replyToId`.
+- **TutorNote** (`tutor_notes`): learner-saved phrase/pattern/example, optional conversation/message links and nullable sourceMessageVersion. Reply version comparison exposes sourceChanged without rewriting note text. Legacy source versions remain null.
+- **TutorSendIntent** (`tutor_send_intents`): unique owned-conversation/clientMutationId hash and nullable learner-message link. Message deletion leaves a tombstone; chat/account deletion cascades it. Contains no transcript and is excluded from learner exports.
 
 ```text
 User ── TutorConversation ── TutorMessage (learner) ── TutorMessage (tutor reply, replyToId)
@@ -166,6 +167,8 @@ Integrity rules:
 
 - `TutorConversation` and `TutorNote` cascade from `User`; messages cascade from their conversation, and a tutor reply cascades from its learner message.
 - `TutorConversation.scenarioId` uses `onDelete: Restrict`, like the other curated parents.
+- Conversation revision guards network-delayed mutations; no DB lock is held while a model responds. Message/pair writes and retry intent commit atomically. Consent is revalidated under the settings row lock.
+- Migration `20261203030000_tutor_release` is additive; old message content/links/consents stay unchanged, versions start at1, unknown provenance/source versions stay null.
 - Note links use `onDelete: SetNull`, so deleting a chat or clearing history keeps the learner's notes.
 - Unsaved chats are deleted lazily, on the learner's next tutor request, once `lastActivityAt` is more than 60 minutes old. No audio or voice sample is stored; messages hold text only.
 

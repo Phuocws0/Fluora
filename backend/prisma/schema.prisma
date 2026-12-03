@@ -903,6 +903,7 @@ model TutorScenario {
 
 model TutorConversation {
   id             String         @id @default(uuid()) @db.Uuid
+  version        Int            @default(1)
   userId         String         @db.Uuid
   scenarioId     String?        @db.Uuid
   kind           String
@@ -917,6 +918,7 @@ model TutorConversation {
   scenario       TutorScenario? @relation(fields: [scenarioId], references: [id], onDelete: Restrict)
   messages       TutorMessage[]
   notes          TutorNote[]
+  sendIntents    TutorSendIntent[]
 
   @@index([userId, createdAt])
   @@index([userId, saved, lastActivityAt])
@@ -925,11 +927,13 @@ model TutorConversation {
 
 model TutorMessage {
   id             String            @id @default(uuid()) @db.Uuid
+  version        Int               @default(1)
   conversationId String            @db.Uuid
   role           String
   body           String            @db.Text
   context        Json?
   feedback       Json?
+  provenance     Json?
   turnKey        String?
   replyToId      String?           @unique @db.Uuid
   editedAt       DateTime?
@@ -938,6 +942,7 @@ model TutorMessage {
   replyTo        TutorMessage?     @relation("TutorReply", fields: [replyToId], references: [id], onDelete: Cascade)
   reply          TutorMessage?     @relation("TutorReply")
   notes          TutorNote[]
+  sendIntent     TutorSendIntent?
 
   @@index([conversationId, createdAt])
   @@map("tutor_messages")
@@ -948,6 +953,7 @@ model TutorNote {
   userId          String             @db.Uuid
   conversationId  String?            @db.Uuid
   messageId       String?            @db.Uuid
+  sourceMessageVersion Int?
   phrase          String
   pattern         String
   personalExample String?            @db.Text
@@ -960,6 +966,20 @@ model TutorNote {
   @@index([userId, createdAt])
   @@index([messageId])
   @@map("tutor_notes")
+}
+
+// Retry tombstones survive message deletion, but contain no prompt or reply text.
+model TutorSendIntent {
+  id String @id @default(uuid()) @db.Uuid
+  conversationId String @db.Uuid
+  clientMutationId String @db.Uuid
+  requestHash String
+  messageId String? @unique @db.Uuid
+  createdAt DateTime @default(now())
+  conversation TutorConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  message TutorMessage? @relation(fields: [messageId], references: [id], onDelete: SetNull)
+  @@unique([conversationId, clientMutationId])
+  @@map("tutor_send_intents")
 }
 
 

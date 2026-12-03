@@ -163,6 +163,7 @@ export async function downloadExport(userId: string, id: string) {
         orderBy: { createdAt: "asc" },
         select: {
           id: true,
+          version: true,
           kind: true,
           title: true,
           saved: true,
@@ -174,7 +175,7 @@ export async function downloadExport(userId: string, id: string) {
           scenario: { select: { slug: true, title: true } },
           messages: {
             orderBy: { createdAt: "asc" },
-            select: { id: true, role: true, body: true, context: true, feedback: true, turnKey: true, replyToId: true, editedAt: true, createdAt: true },
+            select: { id: true, version: true, role: true, body: true, context: true, feedback: true, provenance: true, turnKey: true, replyToId: true, editedAt: true, createdAt: true },
           },
         },
       },
