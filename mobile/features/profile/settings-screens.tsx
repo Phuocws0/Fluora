@@ -250,7 +250,7 @@ function Preferences({ section }: { section: string }) {
     else router.back();
   };
 
-  return <Page title={titles[section] || "Preferences"} eyebrow={section === "low-bandwidth" || section === "wellbeing" ? "ACCESSIBILITY" : "YOUR PERSONAL SPACE"} onBack={back} action={{ label: action.busy ? "Saving…" : "Save preferences", onPress: () => void save(), disabled: action.busy || !dirty || (section === "wellbeing" && draft?.wellbeingTimerMinutes !== null && (!Number.isInteger(draft?.wellbeingTimerMinutes) || (draft?.wellbeingTimerMinutes ?? 0) < 5 || (draft?.wellbeingTimerMinutes ?? 0) > 180)) }}>
+  return <Page title={titles[section] || "Preferences"} footer={["language", "low-bandwidth", "wellbeing"].includes(section) ? "none" : "local"} eyebrow={section === "low-bandwidth" || section === "wellbeing" ? "ACCESSIBILITY" : "YOUR PERSONAL SPACE"} onBack={back} action={{ label: action.busy ? "Saving…" : "Save preferences", onPress: () => void save(), disabled: action.busy || !dirty || (section === "wellbeing" && draft?.wellbeingTimerMinutes !== null && (!Number.isInteger(draft?.wellbeingTimerMinutes) || (draft?.wellbeingTimerMinutes ?? 0) < 5 || (draft?.wellbeingTimerMinutes ?? 0) > 180)) }}>
     {subtitles[section] && <GardenSubtitle>{subtitles[section]}</GardenSubtitle>}<ResourceState resource={resource} />
     {draft && <>
       {section === "language" && <>
@@ -338,7 +338,7 @@ function Security() {
     try { await logout(); } finally { router.replace("/(auth)/welcome"); }
   }, "Signed out."));
 
-  return <Page title="Keep your account safe" action={{ label: action.busy ? "Updating…" : "Change password", onPress: () => void changePassword(), disabled: action.busy || !resource.data }}><GardenSubtitle>Manage your sign-in details and connected devices.</GardenSubtitle><ResourceState resource={resource} />
+  return <Page title="Keep your account safe" footer="none" action={{ label: action.busy ? "Updating…" : "Change password", onPress: () => void changePassword(), disabled: action.busy || !resource.data }}><GardenSubtitle>Manage your sign-in details and connected devices.</GardenSubtitle><ResourceState resource={resource} />
     {resource.data && <><View style={{ flexDirection: "row", alignItems: "center", gap: 20, marginTop: 8, marginBottom: 24 }}><View style={{ width: 76, height: 76, borderRadius: 38, backgroundColor: garden.mint, alignItems: "center", justifyContent: "center" }}><Text style={{ color: green, fontFamily: font.heavy, fontSize: 32 }}>✓</Text></View><View style={{ flex: 1 }}><Text style={{ color: green, fontFamily: font.heavy, fontSize: 24 }}>Account protected</Text><Text style={{ color: garden.muted, fontFamily: font.bold, fontSize: 12 }} translate={false}>{resource.data.hasPassword ? "Password set" : "Google sign-in"} · {resource.data.email}</Text></View></View>
       <GardenCaption>SIGNED-IN SESSIONS</GardenCaption><ResourceState resource={sessions} />
       {!sessions.loading && !sessions.error && (sessions.data?.length ? sessions.data.map(s => <GardenCard key={s.id} tint={s.current ? garden.mint : "white"}>

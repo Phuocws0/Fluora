@@ -10,7 +10,8 @@ import { getCourse, getCourses } from "./learning.service";
 import { getHomeSummary } from "./activity.service";
 import { firstUnfinishedLesson } from "./next-lesson";
 import type { CourseOverview, CourseSummary, HomeSummary } from "../../types/learning";
-import { font, garden } from "../profile/garden-ui";
+import { font, garden } from "../shared/garden-tokens";
+import { GardenButton } from "../shared/GardenButton";
 import { LocalizedPressable as Pressable } from "../i18n/i18n";
 
 type NextLessonInfo = {
@@ -101,7 +102,7 @@ function LearningHomeContent() {
   };
 
   return (
-    <ScreenContainer contentTopPadding={28} fixedFooter={!loading && !error && courseDetail ? <Pressable accessibilityRole="button" onPress={startLesson} style={styles.startButton}><Text style={styles.startButtonText}>{courseComplete ? "Practice what you learned" : nextLesson ? "Start next lesson" : "Explore units"}</Text></Pressable> : undefined}>
+    <ScreenContainer contentTopPadding={28} aboveTabs fixedFooter={!loading && !error && courseDetail ? <GardenButton label={courseComplete ? "Practice what you learned" : nextLesson ? "Start next lesson" : "Explore units"} onPress={startLesson} /> : undefined}>
       <View style={styles.topBar}>
         <View style={styles.brand}>
           <Ionicons name="grid-outline" size={22} color={garden.forest} />
@@ -214,8 +215,6 @@ const styles = StyleSheet.create({
   stepNumber: { color: garden.muted, fontFamily: font.heavy, fontSize: 15, lineHeight: 21 },
   stepNumberActive: { color: garden.ink },
   stepLabel: { color: garden.ink, flex: 1, fontFamily: font.bold, fontSize: 14, lineHeight: 20 },
-  startButton: { alignItems: "center", backgroundColor: garden.green, borderRadius: 16, height: 56, justifyContent: "center", marginTop: 2, shadowColor: garden.forest, shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.16, shadowRadius: 0, elevation: 3 },
-  startButtonText: { color: garden.ink, fontFamily: font.bold, fontSize: 16, lineHeight: 24 },
   secondaryActions: { gap: 4, marginTop: 18 },
   secondaryAction: { alignItems: "center", borderBottomColor: garden.line, borderBottomWidth: StyleSheet.hairlineWidth, flexDirection: "row", justifyContent: "space-between", minHeight: 48, paddingHorizontal: 4 },
   secondaryActionText: { color: garden.forest, fontFamily: font.bold, fontSize: 14, lineHeight: 20 },

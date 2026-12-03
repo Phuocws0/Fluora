@@ -7,6 +7,7 @@ import { getHomeSummary, getWeeklyLearningAnalytics } from "../../features/learn
 import { profileService } from "../../features/profile/service";
 import { font, GardenButton, ProfileAuthGate } from "../../features/profile/garden-ui";
 import { useAuth } from "../../features/auth/AuthContext";
+import { ProfileConnectionError } from "../../features/profile/ProfileConnectionError";
 import { LocalizedPressable as Pressable, LocalizedText as Text } from "../../features/i18n/i18n";
 
 const green = "#265E32";
@@ -22,7 +23,7 @@ function ProfileLink({ title, subtitle, onPress, featured = false, last = false 
 }
 
 function Home() {
-  const { user } = useAuth();
+  const { user, offlineSession, refreshSession } = useAuth();
   const resource = useResource(profileService.profile);
   const progress = useResource(profileService.progress);
   const home = useResource(getHomeSummary);
@@ -35,7 +36,17 @@ function Home() {
     if (user?.id) router.push({ pathname: "/community/users/[userId]", params: { userId: user.id } });
   };
 
-  return <ScreenContainer contentTopPadding={25} fixedFooterBottom={82} fixedFooter={<View style={styles.fixedAction}><GardenButton label="Edit profile" onPress={() => go("edit-profile")} /></View>}>
+  if (resource.connectionError) {
+    return <ProfileConnectionError loading={resource.loading} retry={() => {
+      void resource.refresh().then(connected => {
+        if (!connected) return;
+        if (offlineSession) void refreshSession();
+        router.navigate("/(tabs)/learn");
+      });
+    }} />;
+  }
+
+  return <ScreenContainer contentTopPadding={25} aboveTabs fixedFooter={<GardenButton label="Edit profile" onPress={() => go("edit-profile")} />}>
     <View style={styles.eyebrowRow}>
       <Text style={styles.eyebrow}>YOUR PERSONAL SPACE</Text>
     </View>
@@ -62,7 +73,8 @@ function Home() {
 }
 
 export default function ProfileScreen() {
-  return <ProfileAuthGate inTab><Home /></ProfileAuthGate>;
+  const { user } = useAuth();
+  return <ProfileAuthGate inTab><Home key={user?.id} /></ProfileAuthGate>;
 }
 
 const styles = StyleSheet.create({
@@ -74,7 +86,7 @@ const styles = StyleSheet.create({
   mascot: { width: 128, height: 122 },
   sub: { color: "#6B7F70", fontFamily: font.body, fontSize: 12, lineHeight: 18 },
   stats: { flexDirection: "row", gap: 8, marginTop: 13, marginBottom: 13 },
-  stat: { flex: 1, height: 82, backgroundColor: "#EAF8DE", borderRadius: 18, paddingHorizontal: 6, alignItems: "center", justifyContent: "center" },
+  stat: { flex: 1, minHeight: 82, backgroundColor: "#EAF8DE", borderRadius: 18, paddingHorizontal: 6, paddingVertical: 10, alignItems: "center", justifyContent: "center" },
   statValue: { color: green, fontFamily: font.heavy, fontSize: 22, lineHeight: 28 },
   statLabel: { color: "#64766A", fontFamily: font.bold, fontSize: 9, lineHeight: 14, marginTop: 3 },
   profileLink: { minHeight: 100, backgroundColor: "white", borderColor: "#DEE8D9", borderWidth: 1, borderRadius: 20, paddingHorizontal: 20, paddingVertical: 16, flexDirection: "row", alignItems: "center", gap: 10, marginBottom: 13 },
@@ -84,5 +96,4 @@ const styles = StyleSheet.create({
   settingsLink: { height: 38, flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   settingsLinkText: { color: green, fontFamily: font.bold, fontSize: 14, lineHeight: 20 },
   settingsChevron: { color: green, fontFamily: font.body, fontSize: 24, lineHeight: 28 },
-  fixedAction: { paddingBottom: 0 },
 });

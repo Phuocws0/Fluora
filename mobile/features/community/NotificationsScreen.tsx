@@ -24,7 +24,7 @@ export default function NotificationsScreen() {
   const cursor = r.data?.nextBefore ?? null;
   const items = r.data?.items ?? [];
   return (
-    <Page title="Notifications" back>
+    <Page activeTab="League" title="Notifications" back>
       <ResourceState resource={r} />
       <ActionState action={a} />
       {r.data && (

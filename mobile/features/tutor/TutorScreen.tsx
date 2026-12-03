@@ -49,7 +49,7 @@ export default function TutorScreen() {
       </SessionGate>
     );
   if (mode === "preview") return <TutorPreview exit={() => setMode(null)} />;
-  return <Page title="Meet your AI tutor" back={false} eyebrow="YOUR PERSONAL SPACE" activeTab="Tutor" showFooter={false}
+  return <Page title="Meet your AI tutor" back={false} eyebrow="YOUR PERSONAL SPACE" activeTab="Tutor" footer="navigator"
     action={{ label: "Chat with Flo", onPress: startTutor }}>
     <GardenSubtitle>Ask questions, practice conversations and learn from mistakes.</GardenSubtitle>
     <Image source={require("../../assets/fluora-flo-sprout.png")} style={styles.homeMascot} resizeMode="contain" accessibilityLabel="Flo, the Fluora garden mascot" />
@@ -289,7 +289,7 @@ function TutorWorkspace({
       exit,
     );
   return (
-    <Page title="Flo Tutor" back={false} showFooter={false} scrollRef={chatScrollRef}>
+    <Page title="Flo Tutor" back={false} footer="navigator" scrollRef={chatScrollRef}>
       {preview && <Text style={ui.error}>PREVIEW · These example chats are not saved to your account.</Text>}
       <View style={ui.row}>
         <Button label="Exit" disabled={a.busy} onPress={leave} />
