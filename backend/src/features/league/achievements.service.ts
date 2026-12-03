@@ -1,3 +1,4 @@
+import { notifyFriendActivity } from "../community/notifications.service.js";
 import { prisma } from "../../db/prisma.js";
 import { HttpError } from "../../http/errors.js";
 import { friendIds } from "../community/visibility.js";
@@ -28,9 +29,11 @@ async function evaluate(userId: string) {
   const [achievements, values] = await Promise.all([prisma.achievement.findMany({ orderBy: { order: "asc" } }), metrics(userId)]);
   const qualified = achievements.filter((achievement) => (values[achievement.metric] ?? 0) >= achievement.target);
   if (qualified.length > 0) {
-    await prisma.userAchievement.createMany({
-      data: qualified.map((achievement) => ({ userId, achievementId: achievement.id })),
-      skipDuplicates: true,
+    await prisma.$transaction(async tx => {
+      for (const achievement of qualified) {
+        const added = await tx.userAchievement.createMany({ data: [{ userId, achievementId: achievement.id }], skipDuplicates: true });
+        if (added.count) await notifyFriendActivity(userId, `achievement:${achievement.id}`, `earned ${achievement.title}.`, tx);
+      }
     });
   }
 

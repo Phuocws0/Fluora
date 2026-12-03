@@ -23,13 +23,15 @@ Git contains the schema, migrations, curated content, and seed functions in `bac
 
 ## Sign-in accounts
 
-The deliberately public **local test password is `FluoraDemo123!`** for all four accounts. These are fixtures, never real credentials. Set optional `DEMO_PASSWORD` before first seeding to use a different local password. Re-seeding preserves an existing account's password; changing the override later does not reset it. Older password-less fixtures are upgraded for email sign-in.
+The deliberately public **local test password is `FluoraDemo123!`** for the six presenter accounts and the synthetic League fixtures. These are fixtures, never real credentials. Set optional `DEMO_PASSWORD` before first seeding to use a different local password. Re-seeding preserves an existing account's password; changing the override later does not reset it. Older password-less fixtures are upgraded for email sign-in.
 
 | Email | Starting state | Useful demonstrations |
 | --- | --- | --- |
 | `demo.linh@fluora.local` | Beginner, no completed lessons | Full learning journey, due review, unvoted polls, incoming friend request; member of the main group, owner of Conversation circle |
 | `demo.minh@fluora.local` | Two starter lessons completed | Continue learning, claimable quests, open/closed support, owner/host of Fluora demo garden |
 | `demo.an@fluora.local` | All 12 lessons complete | Completed Home/Practice action, analytics/evidence/passport, earned achievements, gem wallet and redemption history; owner of private Writing lab |
+| `demo.showcase@fluora.local` | Main presentation account with partial learning, prior-season promotion, cohort30, review-derived wallet, read/unread inbox, groups/rooms/board and Tutor examples | Primary video walkthrough; new weekly email goes to configured local Mailpit |
+| `demo.private@fluora.local` | Non-discoverable/private progress | Permission/private-profile comparisons |
 | `demo.new@fluora.local` | Onboarding unfinished | Fresh onboarding and placement; no prefilled personal learning/community history |
 
 Register another account for destructive account deletion or a completely empty-state walkthrough. Do not delete a fixture account when another presenter is using it.
@@ -41,7 +43,7 @@ A fresh database contains:
 - Three English courses (A1, A2, B1), six units, 12 lessons, 22 exercises across seven modes: choice, listening choice, sentence tiles, transcript gap, dictation, matching, speaking.
 - Four learning paths, five story/article/dialogue reads with comprehension/challenge content, four can-do goals and three passport missions.
 - Four daily quests, six achievements, four shop items, two peer-review samples, three Tutor role-play scenarios; 30 curated dictionary terms.
-- Six personal decks/90 cards, due and future reviews, correct/incorrect history, bookmarks, partial/completed reading, planner entries, and learning evidence across the three established learners.
+- Ten personal decks/150 cards, due and future reviews, correct/incorrect history, bookmarks, partial/completed reading, planner entries, and learning evidence across the three established learners.
 - Three study groups (two public, one private), members/owners, discussion/comments, active challenges, task lanes and whiteboard notes. Six rooms include open/closed sessions; polls include open/closed/voted/unvoted states. The main group has enough posts/messages for pagination.
 - Accepted/pending friendships, read/unread notifications, support requests in open/closed states, personal export requests, normal chat history, active/completed branching role-play, and saved Tutor notes.
 - An's quest/charge/refund ledger starts at 85 gems on a fresh seed, with fulfilled, pending, and cancelled redemption examples. Claims reflect seeded learning/review/reading activity. Amounts change normally when you interact.
@@ -61,7 +63,7 @@ Fixtures supply data for implemented flows; they do not add automatic speech/wri
 | Downloads | Download an actual lesson/story on this device, inspect ready data, switch offline and reopen it; reconnect and sync reading. Test cancel/retry/remove separately. Downloads are account/device-local and cannot be pre-seeded in PostgreSQL. Offline practice does not award XP. |
 | Audio/speaking/tools | Open listening/speaking, allow the microphone, record/stop/play locally and enter self-assessment. Try dictation, sentence tiles, grammar/writing/situation tools. Device TTS voices and real microphone quality depend on the device. |
 | Friends/community | Linh: inspect pending request, accept/decline/cancel using the corresponding account; compare public/private visibility. Main-group owner Minh can manage the group/room/challenge/poll; members manage their own content. |
-| Discussion/rooms | Create/edit/delete a post/comment/message, load another page, vote/change/withdraw in an open poll and compare a closed poll. Try plan lanes, whiteboard and peer-review comments. Refresh to see another account's updates. |
+| Discussion/rooms | Create/edit/delete a post/comment/message, load another page, vote/change/withdraw in an open poll and compare a closed poll. Try plan lanes, whiteboard and peer-review comments. Focused foreground screens refresh every5 seconds; compare another account's updates within10 seconds on a healthy connection. |
 | Rewards | Minh can claim eligible quests; An can redeem/cancel a deferred reward and inspect transactions/achievements. Linh shows locked/unearned states. |
 | Profile/settings/support | Edit a profile, privacy/goals/reminders/companion; compare Minh's open/closed support, submit/edit/cancel a request, download/share/cancel an export. Use a disposable account for password/reset/session/account-deletion checks. Verification/reset tokens appear only in local backend logs. |
 | Flo Tutor | Linh: inspect seeded chat/notes, continue active role-play, compare completed history, send/edit/delete a message, save/edit a note, exercise history privacy. Seeded replies are explicitly examples. New replies use the configured provider. |
@@ -75,3 +77,14 @@ Re-running seed uses stable IDs/unique keys; it does not truncate tables, delete
 Deleted fixture rows may be recreated on re-seed; existing edits/statuses/passwords are generally preserved. Seed is an additive refresh, not a reset to a pristine account. Use a separate local database if you need an exact pristine fixture state; never erase a teammate's data to achieve it.
 
 `npm run test:seed` creates a uniquely named disposable database on the configured **local** PostgreSQL server, applies migrations, seeds twice, checks preservation/counts, and exercises all seven exercise modes plus ownership, community, rewards and Tutor APIs. It requires a local DB role with permission to create databases, builds the backend, uses the local Tutor, and removes only its own test DB. It never resets the configured project database. Other checks: [TESTING](TESTING.md).
+
+
+## Community/League demo expansion (#81)
+
+A fresh seed now has six presenter accounts plus29 **period-scoped synthetic learners**, giving Showcase a30-member cohort. League names are demo labels, XP derives from their completed lessons with source answer records, and Showcase sits near the Top10 cutoff on a fresh fixture. Previous-season results are generated through the actual settlement path. Cohort membership/rank are not frontend samples. Existing presenter preferences/passwords/edits stay intact; each new UTC week gets period-namespaced peers so replaying seed twice in one week does not duplicate users or move already-promoted learners into the wrong tier. Old cohorts/results remain historical. On an already-used database, fixture joins share the League lock and fill only the available places; existing memberships stay in place and no cohort exceeds30. A fixture's dedicated activity dates refresh; this does not fabricate activity for ordinary accounts.
+
+Showcase gets14 previous days of actual review outcomes keyed by UTC date (past source outcomes stay intact on later-day seeds) and corresponding daily-review claim/ledger records, with fulfilled/pending/refunded redemptions; today's quests remain available for live claiming. It joins the public demo groups/rooms and has tasks/notes in all lanes. Main Showcase preferences opt in to friend activity, promo and weekly email **only when first created**; re-seeding never re-enables a setting a presenter turned off. Private/empty/completed scenarios are separate accounts. Upgraded fixture state or user interactions can change the initial rank/balance; never reset a database to force a number.
+
+Optional Mailpit inbox (local SMTP preview, not Internet mail): set `MAILPIT_HOST=mailpit` in the ignored environment, then `docker compose --profile demo-mail up --build -d --wait` followed by the normal seed command. View the inbox at `http://127.0.0.1:8025` (or configured MAILPIT_UI_PORT). The SMTP port is internal to Compose; its inbox data uses a local volume. With SMTP unconfigured/unreachable the delivery API reports off/failed/unknown rather than sent. Capture the actual summary in the local inbox; turning weekly email off prevents new submissions. Existing auth/reset dev-mail behavior is unchanged.
+
+For collaboration video, sign in as Showcase on one client and Minh on the other, open the same public room/board, send a message/vote/move a task and observe the foreground update. Repeat after leaving a group and on private content. Database seed cannot populate native Downloads or microphone files: prepare those through the real device UI. LLM inference/privacy belongs to #82 and is not proven by seeded chat history. Full cross-domain/native/Figma acceptance remains #75/#77/#84/#85.

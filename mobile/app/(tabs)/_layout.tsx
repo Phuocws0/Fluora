@@ -1,13 +1,15 @@
 import { Ionicons } from "@expo/vector-icons";
 import { Tabs } from "expo-router";
-import { font } from "../../features/profile/garden-ui";
-import { t, useAppLanguage } from "../../features/i18n/i18n";
+import { useWindowDimensions } from "react-native";
+import { font, gardenTabBarHeight, GARDEN_TAB_BAR } from "../../features/profile/garden-ui";
+import { LocalizedText as Text, t, useAppLanguage } from "../../features/i18n/i18n";
 
 const ACTIVE = "#236c19";
 const MUTED = "#65766c";
 
 export default function TabLayout() {
   useAppLanguage();
+  const { fontScale } = useWindowDimensions();
   return (
     <Tabs
       screenOptions={{
@@ -16,14 +18,15 @@ export default function TabLayout() {
         tabBarActiveTintColor: ACTIVE,
         tabBarInactiveTintColor: MUTED,
         tabBarActiveBackgroundColor: "#eaf8de",
-        tabBarLabelStyle: { fontFamily: font.bold, fontSize: 10 },
-        tabBarItemStyle: { borderRadius: 14, marginHorizontal: 2, marginVertical: 4 },
+        tabBarLabel: ({ children, color }) => <Text numberOfLines={2} style={{ color, fontFamily: font.bold, fontSize: 10, lineHeight: 14, textAlign: "center" }}>{children}</Text>,
+        tabBarIconStyle: { height: 24 },
+        tabBarItemStyle: { borderRadius: 14, marginHorizontal: 2, marginVertical: 2 },
         tabBarStyle: {
           backgroundColor: "#ffffff",
           borderTopWidth: 0,
           borderRadius: 20,
-          height: 54,
-          marginBottom: 16,
+          height: gardenTabBarHeight(fontScale),
+          marginBottom: GARDEN_TAB_BAR.bottomMargin,
           marginHorizontal: 24,
           paddingHorizontal: 4,
           position: "absolute",

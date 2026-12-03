@@ -14,6 +14,7 @@ communityRouter.post("/friend-requests", requireUser, controller.sendRequest);
 communityRouter.patch("/friend-requests/:requestId", requireUser, controller.respondToRequest);
 communityRouter.delete("/friend-requests/:requestId", requireUser, controller.deleteRequest);
 
+communityRouter.get("/notifications/delivery", requireUser, controller.notificationDelivery);
 communityRouter.get("/notifications", requireUser, controller.listNotifications);
 communityRouter.delete("/notifications", requireUser, controller.clearNotifications);
 communityRouter.patch("/notifications/read-all", requireUser, controller.markAllRead);

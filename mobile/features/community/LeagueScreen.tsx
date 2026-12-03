@@ -1,6 +1,7 @@
+import { useLiveResource } from "./useLiveResource";
 import { useCallback, useState } from "react";
 import { router } from "expo-router";
-import { StyleSheet, View } from "react-native";
+import { StyleSheet, useWindowDimensions, View } from "react-native";
 import { community } from "./community.service";
 import {
   ActionState,
@@ -12,7 +13,6 @@ import {
   ResourceState,
   SessionGate,
   useAction,
-  useResource,
 } from "../shared/feature-ui";
 import { font, garden, GardenCard, Page } from "../profile/garden-ui";
 import { formatUiDate, LocalizedPressable as Pressable, LocalizedText as Text, useAppLanguage } from "../i18n/i18n";
@@ -23,10 +23,11 @@ export default function LeagueScreen() {
 
 function LeagueHome() {
   const { language } = useAppLanguage();
+  const { fontScale } = useWindowDimensions();
   const [scope, setScope] = useState<"league" | "friends">("league");
   const [detailsVisible, setDetailsVisible] = useState(false);
   const action = useAction();
-  const resource = useResource(
+  const resource = useLiveResource(
     useCallback(async () => {
       const [league, board, quests, achievements] = await Promise.all([
         community.league(),
@@ -38,19 +39,20 @@ function LeagueHome() {
     }, [scope]),
   );
   const d = resource.data;
-  const daysLeft = d ? Math.max(0, Math.ceil((new Date(d.league.period.endsAt).getTime() - Date.now()) / 86_400_000)) : null;
+  const daysLeft = d ? Math.max(0, Math.ceil((new Date(d.league.period.endsAt).getTime() - new Date(d.league.serverNow).getTime()) / 86_400_000)) : null;
   const currentRank = d?.entries.find((entry) => entry.isCurrentUser)?.rank ?? d?.league.rank;
 
   return <Page title="Grow with your community" back={false} eyebrow="GROW TOGETHER" activeTab="League" showFooter={false}
     action={d ? { label: detailsVisible ? "Hide league details" : "View league details", onPress: () => setDetailsVisible((visible) => !visible) } : undefined}>
     {d ? <>
+      <ResourceState resource={resource} />
       <Text style={styles.leagueSubtitle}>{d.league.tier.name.toLocaleUpperCase()} LEAGUE · {daysLeft} {daysLeft === 1 ? "DAY" : "DAYS"} LEFT</Text>
-      <View style={styles.rankPill}><Text style={styles.rankPillText}>{currentRank ? `TOP 10 ADVANCE · YOUR RANK: ${currentRank}` : "TOP 10 ADVANCE · KEEP PRACTICING"}</Text></View>
+      <View style={styles.rankPill}><Text style={styles.rankPillText}>{currentRank ? (scope === "friends" ? `FRIENDS · YOUR RANK: ${currentRank}` : d.league.nextTier ? `TOP ${d.league.rules.cutoff} ADVANCE · YOUR RANK: ${currentRank}` : `HIGHEST LEAGUE · YOUR RANK: ${currentRank}`) : "TOP 10 ADVANCE · KEEP PRACTICING"}</Text></View>
 
       <View style={styles.board}>
         {!d.entries.length && <Empty text="No visible standings yet." />}
         {d.entries.slice(0, detailsVisible ? d.entries.length : 5).map((row) => <View key={row.user.id} style={[styles.entryRow, row.isCurrentUser && styles.entryCurrent]}>
-          <Text style={styles.entryRank}>{String(row.rank).padStart(2, "0")}</Text>
+          <Text numberOfLines={1} style={[styles.entryRank, { width: 24 * Math.max(1, fontScale) }]}>{String(row.rank).padStart(2, "0")}</Text>
           <Pressable accessibilityRole="button" disabled={row.isCurrentUser} onPress={() => router.push({ pathname: "/community/users/[userId]", params: { userId: row.user.id } })} style={styles.entryNameButton}>
             <Text numberOfLines={1} style={styles.entryName}>{row.user.displayName ?? "Learner"}{row.isCurrentUser ? " · You" : ""}</Text>
           </Pressable>
@@ -65,7 +67,6 @@ function LeagueHome() {
           <Button label="Refresh" onPress={() => void resource.refresh()} disabled={resource.loading || action.busy} />
         </View>
         <ActionState action={action} />
-        <ResourceState resource={resource} />
 
         <Heading>More ways to grow together</Heading>
         <View style={styles.detailControls}>
@@ -79,9 +80,14 @@ function LeagueHome() {
         <GardenCard tint={garden.mint}>
           <Heading>{d.league.tier.name} League</Heading>
           <Copy>#{d.league.rank ?? "—"} · {d.league.weeklyXp.toLocaleString()} XP this week</Copy>
-          <Copy>{d.league.nextTier ? `${d.league.xpToNextTier} XP to ${d.league.nextTier.name}` : "You reached the highest league. Keep growing!"}</Copy>
+          <Copy>{d.league.nextTier ? `Top ${d.league.rules.cutoff} with weekly XP advance to ${d.league.nextTier.name}` : "You reached the highest league. Keep growing!"}</Copy>
         </GardenCard>
 
+        {d.league.previousSeason && <Card>
+          <Heading>Previous season</Heading>
+          <Copy>{`Rank ${d.league.previousSeason.rank} · ${d.league.previousSeason.weeklyXp} XP`}</Copy>
+          <Copy>{d.league.previousSeason.promotedTier ? `Promoted to ${d.league.previousSeason.promotedTier.name}` : "Your tier stayed the same."}</Copy>
+        </Card>}
         <Heading>Daily quests</Heading>
         {!d.quests.length && <Empty />}
         {d.quests.map((quest) => <Card key={quest.id}>
@@ -105,8 +111,8 @@ function LeagueHome() {
 
 const styles = StyleSheet.create({
   leagueSubtitle: { color: garden.muted, fontFamily: font.body, fontSize: 15, lineHeight: 22, marginTop: 12 },
-  rankPill: { alignItems: "center", backgroundColor: garden.mint, borderRadius: 16, height: 30, justifyContent: "center", marginTop: 19 },
-  rankPillText: { color: garden.forest, fontFamily: font.bold, fontSize: 10, lineHeight: 15 },
+  rankPill: { alignItems: "center", backgroundColor: garden.mint, borderRadius: 16, minHeight: 30, paddingHorizontal: 8, paddingVertical: 6, justifyContent: "center", marginTop: 19 },
+  rankPillText: { color: garden.forest, fontFamily: font.bold, fontSize: 10, lineHeight: 15, textAlign: "center" },
   board: { gap: 12, marginTop: 26 },
   entryRow: { alignItems: "center", borderRadius: 16, flexDirection: "row", gap: 14, minHeight: 52, paddingHorizontal: 16 },
   entryCurrent: { backgroundColor: garden.mint, minHeight: 66 },

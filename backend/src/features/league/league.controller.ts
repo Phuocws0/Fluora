@@ -1,6 +1,6 @@
 import type { Request, Response } from "express";
 import { currentUserId } from "../../http/auth.js";
-import { readQueryText, readUuidParam, validationError } from "../../http/validation.js";
+import { readBody, readQueryText, readUuidParam, validationError } from "../../http/validation.js";
 import * as achievements from "./achievements.service.js";
 import * as league from "./league.service.js";
 import * as quests from "./quests.service.js";
@@ -44,7 +44,9 @@ export async function listRewards(_request: Request, response: Response): Promis
 
 export async function redeemReward(request: Request, response: Response): Promise<void> {
   const rewardId = readUuidParam(request.params.rewardId, "rewardId");
-  response.status(201).json(await wallet.redeem(currentUserId(response), rewardId));
+  const body = readBody(request.body, ["clientMutationId"]);
+  const key = body.clientMutationId === undefined ? undefined : readUuidParam(body.clientMutationId, "clientMutationId");
+  response.status(201).json(await wallet.redeem(currentUserId(response), rewardId, key));
 }
 
 export async function listRedemptions(_request: Request, response: Response): Promise<void> {

@@ -1,4 +1,5 @@
-import { useCallback, useState } from "react";
+import { useLiveResource } from "./useLiveResource";
+import { useCallback, useEffect, useState } from "react";
 import { router } from "expo-router";
 import { View } from "react-native";
 import { community } from "./community.service";
@@ -16,7 +17,6 @@ import {
   confirmAction,
   ui,
   useAction,
-  useResource,
   type EditorSpec,
 } from "../shared/feature-ui";
 import type { Challenge, Group } from "./community.types";
@@ -25,7 +25,7 @@ export default function GroupScreen({ groupId }: { groupId: string }) {
   const { language } = useAppLanguage();
   const [editor, setEditor] = useState<EditorSpec | null>(null);
   const a = useAction();
-  const r = useResource(
+  const r = useLiveResource(
     useCallback(async () => {
       const { group } = await community.group(groupId);
       if (!group.myRole) return { group, members: [], challenge: null };
@@ -40,6 +40,7 @@ export default function GroupScreen({ groupId }: { groupId: string }) {
       return { group, ...members, ...challenge };
     }, [groupId]),
   );
+  useEffect(() => { if (r.error && !r.data) setEditor(null); }, [r.error, r.data]);
   const g = r.data?.group;
   const c = r.data?.challenge;
   const owner = g?.myRole === "owner";

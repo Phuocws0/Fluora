@@ -1,13 +1,14 @@
+import type { Prisma } from "../../generated/prisma/client.js";
 import { prisma } from "../../db/prisma.js";
 import { isUniqueViolation } from "../../db/prisma-errors.js";
 import { HttpError } from "../../http/errors.js";
-import { assertRoomOpen, loadRoomForMember, requireHost } from "../groups/access.js";
+import { withRoomMutation, assertRoomOpen, loadRoomForMember, requireHost } from "../groups/access.js";
 
 export type PollInput = { question: string; choices: string[] };
 export type PollUpdate = { question?: string; choices?: string[]; closed?: true };
 
-async function pollViews(roomId: string, userId: string, pollId?: string) {
-  const polls = await prisma.poll.findMany({
+async function pollViews(roomId: string, userId: string, pollId?: string, db: Prisma.TransactionClient = prisma) {
+  const polls = await db.poll.findMany({
     where: { roomId, ...(pollId ? { id: pollId } : {}) },
     orderBy: { createdAt: "desc" },
     select: {
@@ -32,8 +33,8 @@ async function pollViews(roomId: string, userId: string, pollId?: string) {
   });
 }
 
-async function findPoll(roomId: string, pollId: string) {
-  const poll = await prisma.poll.findFirst({ where: { id: pollId, roomId }, select: { id: true, closedAt: true, _count: { select: { votes: true } } } });
+async function findPoll(roomId: string, pollId: string, db: Prisma.TransactionClient = prisma) {
+  const poll = await db.poll.findFirst({ where: { id: pollId, roomId }, select: { id: true, closedAt: true, _count: { select: { votes: true } } } });
   if (!poll) throw new HttpError(404, "NOT_FOUND", "Poll not found.");
   return poll;
 }
@@ -44,93 +45,111 @@ function assertChoicesUnique(choices: string[]): void {
 }
 
 export async function listPolls(userId: string, roomId: string) {
-  await loadRoomForMember(roomId, userId);
+  await loadRoomForMember(roomId, userId, prisma);
   return { polls: await pollViews(roomId, userId) };
 }
 
 export async function createPoll(userId: string, roomId: string, input: PollInput) {
-  const access = await loadRoomForMember(roomId, userId);
-  requireHost(access);
-  assertRoomOpen(access.room);
-  assertChoicesUnique(input.choices);
-  const poll = await prisma.poll.create({
-    data: { roomId, question: input.question, choices: { create: input.choices.map((label, order) => ({ label, order })) } },
-    select: { id: true },
+  return withRoomMutation(roomId, async (prisma) => {
+    const access = await loadRoomForMember(roomId, userId, prisma);
+    requireHost(access);
+    assertRoomOpen(access.room);
+    assertChoicesUnique(input.choices);
+    const poll = await prisma.poll.create({
+      data: { roomId, question: input.question, choices: { create: input.choices.map((label, order) => ({ label, order })) } },
+      select: { id: true },
+    });
+    const [view] = await pollViews(roomId, userId, poll.id, prisma);
+    return { poll: view };
   });
-  const [view] = await pollViews(roomId, userId, poll.id);
-  return { poll: view };
 }
 
 /** Choices can be replaced only while the poll has no votes; closing is one-way. */
 export async function updatePoll(userId: string, roomId: string, pollId: string, input: PollUpdate) {
-  requireHost(await loadRoomForMember(roomId, userId));
-  const poll = await findPoll(roomId, pollId);
-  if (input.choices) {
-    if (poll._count.votes > 0) throw new HttpError(409, "POLL_HAS_VOTES", "Choices can't change after votes are cast.");
-    assertChoicesUnique(input.choices);
-  }
-
-  await prisma.$transaction(async (tx) => {
-    if (input.choices) {
-      await tx.pollChoice.deleteMany({ where: { pollId } });
-      await tx.pollChoice.createMany({ data: input.choices.map((label, order) => ({ pollId, label, order })) });
+  return withRoomMutation(roomId, async (prisma) => {
+    const access = await loadRoomForMember(roomId, userId, prisma);
+    requireHost(access);
+    const poll = await findPoll(roomId, pollId, prisma);
+    if (input.question !== undefined || input.choices !== undefined) {
+      assertRoomOpen(access.room);
+      if (poll.closedAt) throw new HttpError(409, "POLL_CLOSED", "This poll is closed.");
     }
-    await tx.poll.update({
-      where: { id: pollId },
-      data: { ...(input.question ? { question: input.question } : {}), ...(input.closed && !poll.closedAt ? { closedAt: new Date() } : {}) },
-    });
+    if (input.choices) {
+      if (poll._count.votes > 0) throw new HttpError(409, "POLL_HAS_VOTES", "Choices can't change after votes are cast.");
+      assertChoicesUnique(input.choices);
+    }
+
+    const tx = prisma;
+    {
+      if (input.choices) {
+        await tx.pollChoice.deleteMany({ where: { pollId } });
+        await tx.pollChoice.createMany({ data: input.choices.map((label, order) => ({ pollId, label, order })) });
+      }
+      await tx.poll.update({
+        where: { id: pollId },
+        data: { ...(input.question ? { question: input.question } : {}), ...(input.closed && !poll.closedAt ? { closedAt: new Date() } : {}) },
+      });
+    }
+    const [view] = await pollViews(roomId, userId, pollId, prisma);
+    return { poll: view };
   });
-  const [view] = await pollViews(roomId, userId, pollId);
-  return { poll: view };
 }
 
 export async function deletePoll(userId: string, roomId: string, pollId: string) {
-  requireHost(await loadRoomForMember(roomId, userId));
-  await findPoll(roomId, pollId);
-  await prisma.poll.delete({ where: { id: pollId } });
-  return { deleted: true };
+  return withRoomMutation(roomId, async (prisma) => {
+    requireHost(await loadRoomForMember(roomId, userId, prisma));
+    await findPoll(roomId, pollId, prisma);
+    await prisma.poll.delete({ where: { id: pollId } });
+    return { deleted: true };
+  });
 }
 
-async function openPollForVoting(userId: string, roomId: string, pollId: string) {
-  const access = await loadRoomForMember(roomId, userId);
-  const poll = await findPoll(roomId, pollId);
+async function openPollForVoting(userId: string, roomId: string, pollId: string, db: Prisma.TransactionClient = prisma) {
+  const access = await loadRoomForMember(roomId, userId, db);
+  const poll = await findPoll(roomId, pollId, db);
   if (poll.closedAt || access.room.closedAt) throw new HttpError(409, "POLL_CLOSED", "This poll is closed.");
 }
 
-async function assertChoice(pollId: string, choiceId: string) {
-  const choice = await prisma.pollChoice.findFirst({ where: { id: choiceId, pollId }, select: { id: true } });
+async function assertChoice(pollId: string, choiceId: string, db: Prisma.TransactionClient = prisma) {
+  const choice = await db.pollChoice.findFirst({ where: { id: choiceId, pollId }, select: { id: true } });
   if (!choice) throw new HttpError(400, "VALIDATION_ERROR", "choiceId must be one of this poll's choices.");
 }
 
-async function voteResult(roomId: string, userId: string, pollId: string) {
-  const [view] = await pollViews(roomId, userId, pollId);
+async function voteResult(roomId: string, userId: string, pollId: string, db: Prisma.TransactionClient = prisma) {
+  const [view] = await pollViews(roomId, userId, pollId, db);
   const selected = view?.choices.find((choice) => choice.id === view.myChoiceId) ?? null;
   return { voteCount: view?.totalVotes ?? 0, selectedChoice: selected ? { id: selected.id, label: selected.label } : null };
 }
 
 export async function vote(userId: string, roomId: string, pollId: string, choiceId: string) {
-  await openPollForVoting(userId, roomId, pollId);
-  await assertChoice(pollId, choiceId);
-  try {
-    await prisma.pollVote.create({ data: { pollId, choiceId, userId } });
-  } catch (error) {
-    if (isUniqueViolation(error)) throw new HttpError(409, "ALREADY_VOTED", "You already voted; change your vote instead.");
-    throw error;
-  }
-  return voteResult(roomId, userId, pollId);
+  return withRoomMutation(roomId, async (prisma) => {
+    await openPollForVoting(userId, roomId, pollId, prisma);
+    await assertChoice(pollId, choiceId, prisma);
+    try {
+      await prisma.pollVote.create({ data: { pollId, choiceId, userId } });
+    } catch (error) {
+      if (isUniqueViolation(error)) throw new HttpError(409, "ALREADY_VOTED", "You already voted; change your vote instead.");
+      throw error;
+    }
+    return voteResult(roomId, userId, pollId, prisma);
+  });
 }
 
 export async function changeVote(userId: string, roomId: string, pollId: string, choiceId: string) {
-  await openPollForVoting(userId, roomId, pollId);
-  await assertChoice(pollId, choiceId);
-  const result = await prisma.pollVote.updateMany({ where: { pollId, userId }, data: { choiceId } });
-  if (result.count === 0) throw new HttpError(404, "NOT_FOUND", "You haven't voted in this poll.");
-  return voteResult(roomId, userId, pollId);
+  return withRoomMutation(roomId, async (prisma) => {
+    await openPollForVoting(userId, roomId, pollId, prisma);
+    await assertChoice(pollId, choiceId, prisma);
+    const result = await prisma.pollVote.updateMany({ where: { pollId, userId }, data: { choiceId } });
+    if (result.count === 0) throw new HttpError(404, "NOT_FOUND", "You haven't voted in this poll.");
+    return voteResult(roomId, userId, pollId, prisma);
+  });
 }
 
 export async function withdrawVote(userId: string, roomId: string, pollId: string) {
-  await openPollForVoting(userId, roomId, pollId);
-  const result = await prisma.pollVote.deleteMany({ where: { pollId, userId } });
-  if (result.count === 0) throw new HttpError(404, "NOT_FOUND", "You haven't voted in this poll.");
-  return { deleted: true };
+  return withRoomMutation(roomId, async (prisma) => {
+    await openPollForVoting(userId, roomId, pollId, prisma);
+    const result = await prisma.pollVote.deleteMany({ where: { pollId, userId } });
+    if (result.count === 0) throw new HttpError(404, "NOT_FOUND", "You haven't voted in this poll.");
+    return { deleted: true };
+  });
 }

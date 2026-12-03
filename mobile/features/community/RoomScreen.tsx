@@ -1,4 +1,5 @@
-import { useCallback, useState } from "react";
+import { useLiveResource } from "./useLiveResource";
+import { useCallback, useEffect, useState } from "react";
 import { router } from "expo-router";
 import { View } from "react-native";
 import { community } from "./community.service";
@@ -17,13 +18,12 @@ import {
   confirmAction,
   ui,
   useAction,
-  useResource,
   type EditorSpec,
 } from "../shared/feature-ui";
 import { formatUiDate, useAppLanguage } from "../i18n/i18n";
 export default function RoomScreen({ roomId }: { roomId: string }) {
   const { language } = useAppLanguage();
-  const r = useResource(
+  const r = useLiveResource(
     useCallback(
       async () => ({
         ...(await community.room(roomId)),
@@ -34,6 +34,7 @@ export default function RoomScreen({ roomId }: { roomId: string }) {
   );
   const a = useAction();
   const [editor, setEditor] = useState<EditorSpec | null>(null);
+  useEffect(() => { if (r.error && !r.data) setEditor(null); }, [r.error, r.data]);
   const room = r.data?.room;
   const editPoll = (poll?: Poll) =>
     setEditor({
@@ -44,7 +45,7 @@ export default function RoomScreen({ roomId }: { roomId: string }) {
           label: "Question",
           value: poll?.question,
           min: 3,
-          max: 200,
+          max: 120,
           required: true,
         },
         ...(!poll || poll.totalVotes === 0
@@ -148,13 +149,13 @@ export default function RoomScreen({ roomId }: { roomId: string }) {
                           label: "Name",
                           value: room.name,
                           required: true,
-                          max: 80,
+                          max: 60,
                         },
                         {
                           key: "focus",
                           label: "Focus",
                           value: room.focus ?? "",
-                          max: 200,
+                          max: 120,
                         },
                         {
                           key: "startsAt",

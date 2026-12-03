@@ -1,3 +1,4 @@
+import { mailSettings } from "../community/mail-config.js";
 import { prisma } from "../../db/prisma.js";
 import type { Prisma, UserSettings } from "../../generated/prisma/client.js";
 import { HttpError } from "../../http/errors.js";
@@ -156,9 +157,9 @@ export function getCapabilities(): Capabilities {
       notifyFriendRequests: "implemented",
       notifyRewards: "implemented",
       notifyReminders: "implemented",
-      notifyFriendActivity: "stored_only",
-      notifyPromotionalNews: "stored_only",
-      notifyWeeklySummaryEmail: "stored_only",
+      notifyFriendActivity: "implemented",
+      notifyPromotionalNews: "implemented",
+      notifyWeeklySummaryEmail: mailSettings().configured ? "implemented" : "stored_only",
       useChatsForPersonalization: "stored_only",
       includePersonalDetails: "stored_only",
       progressVisibility: "implemented",
@@ -173,8 +174,8 @@ export function getCapabilities(): Capabilities {
       rawChatTranscriptSharing: "unsupported",
     },
     notes: [
-      "Friend activity is a separate preference from friend-request notifications; friend activity delivery is planned (#81).",
-      "Promotional news and weekly summary email are saved preferences; no background email is sent in this demo (#81).",
+      "Friend activity is independent of friend requests and uses consent-aware in-app lesson/achievement events.",
+      "Promotional news is in-app; weekly email requires configured local SMTP preview. Check /notifications/delivery for actual submission status.",
       "Chat personalization and personal-detail inclusion are saved preferences; LLM prompt enforcement is planned (#82).",
       "Voice recordings stay on the device; raw audio upload and raw chat/transcript sharing are not supported.",
     ],

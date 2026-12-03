@@ -35,6 +35,7 @@ export async function getWallet(userId: string) {
   ]);
 
   return {
+    ownerId: userId,
     balance,
     transactions: transactions.map(({ questClaim, redemption, ...transaction }) => ({
       ...transaction,
@@ -71,34 +72,26 @@ function toRedemption(row: RedemptionRow) {
   return { ...row, cancellable: row.status === "pending" };
 }
 
-export async function redeem(userId: string, rewardId: string) {
-  const reward = await prisma.reward.findFirst({ where: { id: rewardId, isActive: true } });
-  if (!reward) throw new HttpError(404, "NOT_FOUND", "Reward not found.");
-
-  const result = await prisma.$transaction(async (tx) => {
+export async function redeem(userId: string, rewardId: string, clientMutationId?: string) {
+  return prisma.$transaction(async tx => {
     await lockWallet(tx, userId);
-    const balance = await getWalletBalance(userId, tx);
-    if (balance < reward.costGems) {
-      throw new HttpError(409, "INSUFFICIENT_GEMS", `This reward costs ${reward.costGems} gems; you have ${balance}.`);
+    if (clientMutationId) {
+      const existing = await tx.rewardRedemption.findUnique({ where: { userId_clientMutationId: { userId, clientMutationId } }, select: { ...redemptionSelect, rewardId: true } });
+      if (existing) {
+        if (existing.rewardId !== rewardId) throw new HttpError(409, "IDEMPOTENCY_CONFLICT", "This action key was already used for another reward.");
+        const { rewardId: _rewardId, ...row } = existing;
+        return { redemption: toRedemption(row), balance: await getWalletBalance(userId, tx), replayed: true };
+      }
     }
-
-    const redemption = await tx.rewardRedemption.create({
-      data: { userId, rewardId, costGems: reward.costGems, status: reward.fulfillment === "instant" ? "fulfilled" : "pending" },
-      select: redemptionSelect,
-    });
+    const reward = await tx.reward.findFirst({ where: { id: rewardId, isActive: true } });
+    if (!reward) throw new HttpError(404, "NOT_FOUND", "Reward not found.");
+    const balance = await getWalletBalance(userId, tx);
+    if (balance < reward.costGems) throw new HttpError(409, "INSUFFICIENT_GEMS", `This reward costs ${reward.costGems} gems; you have ${balance}.`);
+    const redemption = await tx.rewardRedemption.create({ data: { userId, rewardId, clientMutationId, costGems: reward.costGems, status: reward.fulfillment === "instant" ? "fulfilled" : "pending" }, select: redemptionSelect });
     await tx.walletTransaction.create({ data: { userId, amount: -reward.costGems, reason: "redemption", redemptionId: redemption.id } });
-    return { redemption: toRedemption(redemption), balance: balance - reward.costGems };
+    await notify({ userId, type: "reward_redeemed", title: "Reward redeemed", body: `You redeemed ${reward.name} for ${reward.costGems} gems.`, data: { rewardId, redemptionId: redemption.id }, dedupeKey: `redemption:${redemption.id}` }, tx);
+    return { redemption: toRedemption(redemption), balance: balance-reward.costGems, replayed: false };
   });
-
-  await notify({
-    userId,
-    type: "reward_redeemed",
-    title: "Reward redeemed",
-    body: `You redeemed ${reward.name} for ${reward.costGems} gems.`,
-    data: { rewardId, redemptionId: result.redemption.id },
-    dedupeKey: `redemption:${result.redemption.id}`,
-  });
-  return result;
 }
 
 export async function listRedemptions(userId: string) {
