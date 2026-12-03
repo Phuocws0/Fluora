@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useState } from "react";
+import { useLivePages } from "./useLiveResource";
+import { useCallback } from "react";
 import { View } from "react-native";
 import { community } from "./community.service";
-import type { Notice } from "./community.types";
 import {
   ActionState,
   Button,
@@ -14,20 +14,15 @@ import {
   confirmAction,
   ui,
   useAction,
-  useResource,
 } from "../shared/feature-ui";
 import { formatUiDate, useAppLanguage } from "../i18n/i18n";
+const deliveryLabels: Record<string,string> = { pending: "Waiting to send", sending: "Sending", accepted_by_smtp: "In the local demo mailbox", failed: "Could not send", unknown: "Check the local demo mailbox", cancelled: "Email switched off" };
 export default function NotificationsScreen() {
   const { language } = useAppLanguage();
-  const r = useResource(useCallback(() => community.notices(), []));
+  const r = useLivePages(useCallback(async (cursor?: string | null) => { const [page,delivery] = await Promise.all([community.notices(cursor),community.deliveryStatus()]); return { ...page, delivery, items: page.notifications }; }, []));
   const a = useAction();
-  const [older, setOlder] = useState<Notice[]>([]);
-  const [cursor, setCursor] = useState<string | null>(null);
-  useEffect(() => {
-    setOlder([]);
-    setCursor(r.data?.nextBefore ?? null);
-  }, [r.data]);
-  const items = [...(r.data?.notifications ?? []), ...older];
+  const cursor = r.data?.nextBefore ?? null;
+  const items = r.data?.items ?? [];
   return (
     <Page activeTab="League" title="Notifications" back>
       <ResourceState resource={r} />
@@ -35,6 +30,10 @@ export default function NotificationsScreen() {
       {r.data && (
         <>
           <Heading>{r.data.unreadCount} unread</Heading>
+          <Card><Heading>Weekly email</Heading>
+            <Copy>{!r.data.delivery.enabled ? "Weekly email is switched off." : r.data.delivery.configured ? "Weekly summaries go to the local demo mailbox." : "The local demo mailbox is not configured."}</Copy>
+            {r.data.delivery.deliveries.slice(0,3).map(mail => <View key={mail.id}><Copy translate={false}>{formatUiDate(mail.periodStart,language)}</Copy><Copy>{deliveryLabels[mail.status] ?? "Check the local demo mailbox"}</Copy></View>)}
+          </Card>
           <View style={ui.row}>
             <Button
               label="Refresh"
@@ -113,14 +112,7 @@ export default function NotificationsScreen() {
               disabled={a.busy}
               onPress={() =>
                 void a.run(async () => {
-                  const page = await community.notices(cursor);
-                  setOlder((v) => [
-                    ...v,
-                    ...page.notifications.filter(
-                      (n) => !items.some((old) => old.id === n.id),
-                    ),
-                  ]);
-                  setCursor(page.nextBefore);
+                  await r.loadMore();
                 }, "")
               }
             />

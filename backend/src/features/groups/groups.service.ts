@@ -3,7 +3,7 @@ import { isUniqueViolation } from "../../db/prisma-errors.js";
 import type { Prisma } from "../../generated/prisma/client.js";
 import { HttpError } from "../../http/errors.js";
 import { userSummarySelect } from "../community/user-summary.js";
-import { loadGroupForMember, requireGroupOwner } from "./access.js";
+import { withGroupMutation, loadGroupForMember, requireGroupOwner } from "./access.js";
 
 export const GROUP_VISIBILITY = ["public", "private"] as const;
 
@@ -121,9 +121,11 @@ export async function updateGroup(userId: string, groupId: string, input: GroupU
 }
 
 export async function deleteGroup(userId: string, groupId: string) {
-  await requireGroupOwner(groupId, userId);
-  await prisma.studyGroup.delete({ where: { id: groupId } });
-  return { deleted: true };
+  return withGroupMutation(groupId, async (prisma) => {
+    await requireGroupOwner(groupId, userId, prisma);
+    await prisma.studyGroup.delete({ where: { id: groupId } });
+    return { deleted: true };
+  });
 }
 
 export async function listMembers(userId: string, groupId: string) {
@@ -137,23 +139,25 @@ export async function listMembers(userId: string, groupId: string) {
 }
 
 export async function joinGroup(userId: string, groupId: string) {
-  const group = await prisma.studyGroup.findUnique({ where: { id: groupId }, select: { visibility: true } });
-  if (!group) throw new HttpError(404, "NOT_FOUND", "Study group not found.");
+  return withGroupMutation(groupId, async (prisma) => {
+    const group = await prisma.studyGroup.findUnique({ where: { id: groupId }, select: { visibility: true } });
+    if (!group) throw new HttpError(404, "NOT_FOUND", "Study group not found.");
 
-  const existing = await prisma.groupMembership.findUnique({ where: { groupId_userId: { groupId, userId } } });
-  if (existing) throw new HttpError(409, "ALREADY_MEMBER", "You are already a member of this group.");
-  if (group.visibility === "private") throw new HttpError(403, "GROUP_PRIVATE", "This group is private.");
+    const existing = await prisma.groupMembership.findUnique({ where: { groupId_userId: { groupId, userId } } });
+    if (existing) throw new HttpError(409, "ALREADY_MEMBER", "You are already a member of this group.");
+    if (group.visibility === "private") throw new HttpError(403, "GROUP_PRIVATE", "This group is private.");
 
-  try {
-    const membership = await prisma.groupMembership.create({
-      data: { groupId, userId },
-      select: { id: true, groupId: true, role: true, joinedAt: true },
-    });
-    return { membership };
-  } catch (error) {
-    if (isUniqueViolation(error)) throw new HttpError(409, "ALREADY_MEMBER", "You are already a member of this group.");
-    throw error;
-  }
+    try {
+      const membership = await prisma.groupMembership.create({
+        data: { groupId, userId },
+        select: { id: true, groupId: true, role: true, joinedAt: true },
+      });
+      return { membership };
+    } catch (error) {
+      if (isUniqueViolation(error)) throw new HttpError(409, "ALREADY_MEMBER", "You are already a member of this group.");
+      throw error;
+    }
+  });
 }
 
 /** Gives every room the learner hosts in `groupId` (or in all groups) to that group's current owner. */
@@ -174,24 +178,21 @@ async function handOverHostedRooms(tx: Prisma.TransactionClient, userId: string,
  * case the group is deleted. Authored posts, comments, tasks, and notes stay.
  */
 export async function leaveGroup(userId: string, groupId: string) {
-  const membership = await prisma.groupMembership.findUnique({ where: { groupId_userId: { groupId, userId } } });
-  if (!membership) throw new HttpError(404, "NOT_FOUND", "You are not a member of this group.");
-
-  if (membership.role === "owner") {
-    const others = await prisma.groupMembership.count({ where: { groupId, userId: { not: userId } } });
-    if (others > 0) throw new HttpError(409, "OWNER_MUST_TRANSFER", "Transfer ownership or delete the group before leaving.");
-    await prisma.studyGroup.delete({ where: { id: groupId } });
+  return withGroupMutation(groupId, async tx => {
+    const membership = await tx.groupMembership.findUnique({ where: { groupId_userId: { groupId, userId } } });
+    if (!membership) throw new HttpError(404, "NOT_FOUND", "You are not a member of this group.");
+    if (membership.role === "owner") {
+      if (await tx.groupMembership.count({ where: { groupId, userId: { not: userId } } })) throw new HttpError(409, "OWNER_MUST_TRANSFER", "Transfer ownership or delete the group before leaving.");
+      await tx.studyGroup.delete({ where: { id: groupId } });
+    } else {
+      await tx.challengeParticipant.deleteMany({ where: { userId, challenge: { groupId } } });
+      await tx.roomParticipant.deleteMany({ where: { userId, room: { groupId } } });
+      await tx.pollVote.deleteMany({ where: { userId, poll: { closedAt: null, room: { groupId } } } });
+      await handOverHostedRooms(tx,userId,groupId);
+      await tx.groupMembership.delete({ where: { id: membership.id } });
+    }
     return { left: true };
-  }
-
-  await prisma.$transaction(async (tx) => {
-    await tx.challengeParticipant.deleteMany({ where: { userId, challenge: { groupId } } });
-    await tx.roomParticipant.deleteMany({ where: { userId, room: { groupId } } });
-    await tx.pollVote.deleteMany({ where: { userId, poll: { closedAt: null, room: { groupId } } } });
-    await handOverHostedRooms(tx, userId, groupId);
-    await tx.groupMembership.delete({ where: { id: membership.id } });
   });
-  return { left: true };
 }
 
 /**
@@ -199,6 +200,9 @@ export async function leaveGroup(userId: string, groupId: string) {
  * the group when nobody else is left), then hand hosted rooms to each group's owner.
  */
 export async function releaseOwnedGroups(userId: string, tx: Prisma.TransactionClient): Promise<void> {
+  const groups = await tx.groupMembership.findMany({ where: { userId }, select: { groupId: true }, orderBy: { groupId: "asc" } });
+  for (const {groupId} of groups) await tx.$queryRaw`SELECT id FROM study_groups WHERE id=${groupId}::uuid FOR UPDATE`;
+
   const owned = await tx.groupMembership.findMany({ where: { userId, role: "owner" }, select: { groupId: true } });
   for (const { groupId } of owned) {
     const successor = await tx.groupMembership.findFirst({

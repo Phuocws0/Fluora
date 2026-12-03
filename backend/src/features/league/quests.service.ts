@@ -1,3 +1,4 @@
+import type { Prisma } from "../../generated/prisma/client.js";
 import { prisma } from "../../db/prisma.js";
 import { isUniqueViolation } from "../../db/prisma-errors.js";
 import { HttpError } from "../../http/errors.js";
@@ -9,16 +10,16 @@ import { getWalletBalance, lockWallet } from "./wallet.service.js";
 export const QUEST_METRICS = ["lessons_completed", "xp_earned", "review_answers", "stories_completed"] as const;
 
 /** Daily progress derived from activity; nothing is stored until the learner claims. */
-async function questProgress(userId: string, metric: string, period: Period): Promise<number> {
+async function questProgress(userId: string, metric: string, period: Period, db: Prisma.TransactionClient = prisma): Promise<number> {
   switch (metric) {
     case "lessons_completed":
-      return (await lessonsBetween([userId], period.startsAt, period.endsAt)).get(userId) ?? 0;
+      return (await lessonsBetween([userId], period.startsAt, period.endsAt, db)).get(userId) ?? 0;
     case "xp_earned":
-      return (await xpBetween([userId], period.startsAt, period.endsAt)).get(userId) ?? 0;
+      return (await xpBetween([userId], period.startsAt, period.endsAt, db)).get(userId) ?? 0;
     case "review_answers":
-      return reviewAnswersBetween(userId, period.startsAt, period.endsAt);
+      return reviewAnswersBetween(userId, period.startsAt, period.endsAt, db);
     case "stories_completed":
-      return storiesCompletedBetween(userId, period.startsAt, period.endsAt);
+      return storiesCompletedBetween(userId, period.startsAt, period.endsAt, db);
     default:
       return 0;
   }
@@ -61,7 +62,7 @@ export async function claimQuest(userId: string, questId: string) {
     await lockWallet(tx, userId);
     const existing = await tx.questClaim.findUnique({ where: { userId_questId_periodKey: { userId, questId, periodKey: period.key } } });
     if (existing) throw new HttpError(409, "ALREADY_CLAIMED", "You already claimed this quest today.");
-    if ((await questProgress(userId, quest.metric, period)) < quest.target) {
+    if ((await questProgress(userId, quest.metric, period, tx)) < quest.target) {
       throw new HttpError(409, "QUEST_NOT_COMPLETE", "Complete the quest before claiming it.");
     }
 
@@ -72,9 +73,6 @@ export async function claimQuest(userId: string, questId: string) {
       if (isUniqueViolation(error)) throw new HttpError(409, "ALREADY_CLAIMED", "You already claimed this quest today.");
       throw error;
     }
-    return getWalletBalance(userId, tx);
-  });
-
   await notify({
     userId,
     type: "reward_earned",
@@ -82,6 +80,10 @@ export async function claimQuest(userId: string, questId: string) {
     body: `You earned ${quest.rewardGems} gems for "${quest.title}".`,
     data: { questId, gems: quest.rewardGems },
     dedupeKey: `quest:${questId}:${period.key}`,
+  }, tx);
+
+    return getWalletBalance(userId, tx);
   });
+
   return { reward: { gems: quest.rewardGems, balance } };
 }

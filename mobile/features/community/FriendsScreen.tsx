@@ -1,3 +1,4 @@
+import { useLiveResource } from "./useLiveResource";
 import { useCallback, useState } from "react";
 import { router } from "expo-router";
 import { View } from "react-native";
@@ -15,7 +16,6 @@ import {
   confirmAction,
   ui,
   useAction,
-  useResource,
 } from "../shared/feature-ui";
 import { LocalizedTextInput as TextInput } from "../i18n/i18n";
 export default function FriendsScreen() {
@@ -23,7 +23,7 @@ export default function FriendsScreen() {
   const [users, setUsers] = useState<
     (Person & { relationship: Relationship })[] | null
   >(null);
-  const r = useResource(
+  const r = useLiveResource(
     useCallback(
       async () => ({
         ...(await community.friends()),
@@ -202,7 +202,7 @@ export default function FriendsScreen() {
   );
 }
 export function FriendProfileScreen({ userId }: { userId: string }) {
-  const r = useResource(useCallback(() => community.profile(userId), [userId]));
+  const r = useLiveResource(useCallback(() => community.profile(userId), [userId]));
   const a = useAction();
   const u = r.data?.user;
   return (
@@ -215,6 +215,7 @@ export function FriendProfileScreen({ userId }: { userId: string }) {
           <Copy translate={!u.bio}>{u.bio ?? "No bio yet."}</Copy>
           <Copy>Connection: {u.relationship}</Copy>
           <Card>
+            {u.progress && <Copy translate={false}>CEFR: {u.progress.startingLevel ?? "—"}</Copy>}
             <Copy>
               {u.progress
                 ? `${u.progress.totalXp} XP · ${u.progress.weeklyXp} weekly XP · ${u.progress.currentStreak} day streak`

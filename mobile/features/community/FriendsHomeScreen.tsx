@@ -1,3 +1,4 @@
+import { useLiveResource } from "./useLiveResource";
 import { useCallback } from "react";
 import { StyleSheet, View } from "react-native";
 import { router } from "expo-router";
@@ -11,7 +12,7 @@ export default function FriendsHomeScreen() {
 }
 
 function FriendsHome() {
-  const resource = useResource(useCallback(() => community.friends(), []));
+  const resource = useLiveResource(useCallback(() => community.friends(), []));
   const friends = resource.data?.friends ?? [];
 
   return <Page title="Learn with friends" eyebrow="GROW TOGETHER" activeTab="League" action={{ label: "Find more friends", onPress: () => router.push("/community/friends/find") }}>

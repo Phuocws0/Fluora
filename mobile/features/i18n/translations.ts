@@ -4,6 +4,24 @@ let selectedLanguage: AppLanguage = "en";
 
 /** UI copy only. Course, exercise, story, and learner-authored content stays as stored. */
 const VI: Record<string, string> = {
+  "Updates every 5 seconds while this screen is open.": "Cập nhật mỗi 5 giây khi màn hình này đang mở.",
+  "Weekly email is switched off.": "Email hằng tuần đang tắt.",
+  "Waiting to send": "Đang chờ gửi",
+  "Sending": "Đang gửi",
+  "In the local demo mailbox": "Đã vào hộp thư demo cục bộ",
+  "Could not send": "Không gửi được",
+  "Check the local demo mailbox": "Kiểm tra hộp thư demo cục bộ",
+  "Email switched off": "Email đang tắt",
+  "Weekly email": "Email hằng tuần",
+  "Weekly summaries go to the local demo mailbox.": "Tóm tắt hằng tuần được gửi đến hộp thư demo cục bộ.",
+  "The local demo mailbox is not configured.": "Hộp thư demo cục bộ chưa được cấu hình.",
+  "Previous season": "Mùa trước",
+  "✓ Friends": "✓ Bạn bè",
+  "✓ League": "✓ Xếp hạng",
+  "Get streak protection": "Bảo vệ chuỗi ngày học",
+  "Redeem reward?": "Đổi phần thưởng?",
+  "Please refresh your wallet before redeeming.": "Hãy làm mới ví trước khi đổi phần thưởng.",
+  "Your tier stayed the same.": "Bạn giữ nguyên hạng.",
   // Navigation and shared actions
   "Learn": "Học",
   "Practice": "Luyện tập",
@@ -1280,6 +1298,12 @@ const DYNAMIC: Array<[RegExp, (match: RegExpMatchArray) => string]> = [
   [/^(\d+) units · (\d+) lessons$/, ([, units, lessons]) => `${units} chủ đề · ${lessons} bài học`],
   [/^(.+) LEAGUE · (\d+) DAYS? LEFT$/, ([, tier, days]) => `Giải đấu ${tier[0]}${tier.slice(1).toLocaleLowerCase()} · còn ${days} ngày`],
   [/^TOP 10 ADVANCE · YOUR RANK: (.+)$/, ([, rank]) => `10 NGƯỜI ĐẦU THĂNG HẠNG · HẠNG CỦA BẠN: ${rank}`],
+  [/^FRIENDS · YOUR RANK: (.+)$/, ([, rank]) => `BẠN BÈ · HẠNG CỦA BẠN: ${rank}`],
+  [/^HIGHEST LEAGUE · YOUR RANK: (.+)$/, ([, rank]) => `GIẢI ĐẤU CAO NHẤT · HẠNG CỦA BẠN: ${rank}`],
+  [/^Top (\d+) with weekly XP advance to (.+)$/, ([, cutoff, tier]) => `${cutoff} người đầu có XP trong tuần thăng lên ${tier}`],
+  [/^Promoted to (.+)$/, ([, tier]) => `Thăng lên ${tier}`],
+  [/^Rank (\d+) · (\d+) XP$/, ([, rank, xp]) => `Hạng ${rank} · ${xp} XP`],
+  [/^Spend (\d+) gems on (.+)\?$/, ([, gems, reward]) => `Dùng ${gems} ngọc để đổi ${reward}?`],
   [/^(\d+) words are ready for a quick recall\.$/, ([, count]) => `Có ${count} từ sẵn sàng để bạn ôn nhanh.`],
   [/^Flo is unavailable right now\. You can continue ordinary lessons from Learn\. Try again later\.$/, () => "Flo hiện chưa khả dụng. Bạn vẫn có thể tiếp tục bài học thông thường trong mục Học. Hãy thử lại sau."],
   [/^Flo is unavailable right now\. You can continue ordinary lessons from Learn\. Try again later, or exit and explicitly choose interface preview\.$/, () => "Flo hiện chưa khả dụng. Bạn vẫn có thể tiếp tục bài học thông thường trong mục Học. Hãy thử lại sau hoặc thoát rồi chọn chế độ xem trước giao diện."],
@@ -1331,6 +1355,8 @@ export function translateApiError(message: string, code?: string): string {
     ALREADY_JOINED: "Bạn đã tham gia hoạt động này rồi.",
     ALREADY_MEMBER: "Bạn đã là thành viên của nhóm này.",
     ALREADY_VOTED: "Bạn đã bình chọn rồi.",
+    STALE_VERSION: "Nội dung đã thay đổi trên thiết bị khác. Đóng rồi mở lại trình chỉnh sửa để tải bản mới nhất.",
+    IDEMPOTENCY_CONFLICT: "Thao tác đổi thưởng này đã được dùng cho phần thưởng khác.",
     CONFLICT: "Thao tác này đang xung đột với trạng thái hiện tại. Hãy làm mới rồi thử lại.",
   };
   return code ? byCode[code] ?? "Không thể hoàn tất yêu cầu. Vui lòng thử lại." : "Không thể hoàn tất yêu cầu. Vui lòng thử lại.";

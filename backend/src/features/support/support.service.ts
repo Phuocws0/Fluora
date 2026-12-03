@@ -72,6 +72,9 @@ export async function downloadExport(userId: string, id: string) {
       createdAt: true,
       updatedAt: true,
       settings: true,
+      leagueState: true,
+      leagueMemberships: { include: { cohort: { select: { periodStart: true, tierKey: true, sequence: true, settledAt: true } } } },
+      weeklySummaryDeliveries: { select: { periodStart: true, status: true, attemptedAt: true, acceptedAt: true, errorCode: true } },
       placementAttempts: { orderBy: { createdAt: "asc" } },
       supportRequests: { orderBy: { createdAt: "asc" } },
       vocabularySets: {

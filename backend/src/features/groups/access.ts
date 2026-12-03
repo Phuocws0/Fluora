@@ -1,3 +1,4 @@
+import type { Prisma } from "../../generated/prisma/client.js";
 import { prisma } from "../../db/prisma.js";
 import { HttpError } from "../../http/errors.js";
 
@@ -17,11 +18,11 @@ function notFound(): HttpError {
 }
 
 /** Members only. Private groups are hidden from non-members (404); public ones return 403. */
-export async function loadGroupForMember(groupId: string, userId: string): Promise<GroupAccess> {
-  const group = await prisma.studyGroup.findUnique({ where: { id: groupId }, select: { id: true, name: true, visibility: true } });
+export async function loadGroupForMember(groupId: string, userId: string, db: Prisma.TransactionClient = prisma): Promise<GroupAccess> {
+  const group = await db.studyGroup.findUnique({ where: { id: groupId }, select: { id: true, name: true, visibility: true } });
   if (!group) throw notFound();
 
-  const membership = await prisma.groupMembership.findUnique({
+  const membership = await db.groupMembership.findUnique({
     where: { groupId_userId: { groupId, userId } },
     select: { id: true, role: true, joinedAt: true },
   });
@@ -33,8 +34,8 @@ export async function loadGroupForMember(groupId: string, userId: string): Promi
   return { group, membership, isOwner: membership.role === "owner" };
 }
 
-export async function requireGroupOwner(groupId: string, userId: string): Promise<GroupAccess> {
-  const access = await loadGroupForMember(groupId, userId);
+export async function requireGroupOwner(groupId: string, userId: string, db: Prisma.TransactionClient = prisma): Promise<GroupAccess> {
+  const access = await loadGroupForMember(groupId, userId, db);
   if (!access.isOwner) throw new HttpError(403, "OWNER_ONLY", "Only the group owner can do this.");
   return access;
 }
@@ -44,13 +45,13 @@ export type RoomAccess = GroupAccess & {
   isHost: boolean;
 };
 
-export async function loadRoomForMember(roomId: string, userId: string): Promise<RoomAccess> {
-  const room = await prisma.studyRoom.findUnique({ where: { id: roomId }, select: { id: true, groupId: true, hostId: true, closedAt: true } });
+export async function loadRoomForMember(roomId: string, userId: string, db: Prisma.TransactionClient = prisma): Promise<RoomAccess> {
+  const room = await db.studyRoom.findUnique({ where: { id: roomId }, select: { id: true, groupId: true, hostId: true, closedAt: true } });
   if (!room) throw new HttpError(404, "NOT_FOUND", "Study room not found.");
 
   let access: GroupAccess;
   try {
-    access = await loadGroupForMember(room.groupId, userId);
+    access = await loadGroupForMember(room.groupId, userId, db);
   } catch (error) {
     if (error instanceof HttpError && error.status === 404) throw new HttpError(404, "NOT_FOUND", "Study room not found.");
     throw error;
@@ -65,4 +66,18 @@ export function requireHost(access: RoomAccess): void {
 
 export function assertRoomOpen(room: { closedAt: Date | null }): void {
   if (room.closedAt) throw new HttpError(409, "ROOM_CLOSED", "This study room is closed.");
+}
+
+/** Serialize all membership/role-dependent writes with group transfer/leave/delete. */
+export async function withGroupMutation<T>(groupId: string, operation: (db: Prisma.TransactionClient) => Promise<T>): Promise<T> {
+  return prisma.$transaction(async tx => {
+    const locked = await tx.$queryRaw<{id: string}[]>`SELECT id FROM study_groups WHERE id=${groupId}::uuid FOR UPDATE`;
+    if (!locked.length) throw notFound();
+    return operation(tx);
+  }, { timeout: 15000 });
+}
+export async function withRoomMutation<T>(roomId: string, operation: (db: Prisma.TransactionClient) => Promise<T>): Promise<T> {
+  const room = await prisma.studyRoom.findUnique({ where: { id: roomId }, select: { groupId: true } });
+  if (!room) throw new HttpError(404, "NOT_FOUND", "Study room not found.");
+  return withGroupMutation(room.groupId, operation);
 }

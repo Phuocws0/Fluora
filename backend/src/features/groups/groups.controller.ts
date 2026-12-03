@@ -218,12 +218,15 @@ export async function createTask(request: Request, response: Response): Promise<
 
 export async function updateTask(request: Request, response: Response): Promise<void> {
   const taskId = readUuidParam(request.params.taskId, "taskId");
-  const body = readBody(request.body, ["title", "lane", "order"]);
+  const body = readBody(request.body, ["title", "lane", "order", "expectedVersion"]);
   requireSomeField(body);
   const title = readOptionalText(body, "title", { max: 120 });
   const lane = readOptionalEnum(body, "lane", board.TASK_LANES);
   const order = readOptionalInt(body, "order", { min: 0, max: 10000 });
+  if (Object.keys(body).every(key => key === "expectedVersion")) throw validationError("Provide a field to update besides expectedVersion.");
+  const expectedVersion = readOptionalInt(body, "expectedVersion", { min: 1, max: 2147483647 });
   const input: board.TaskUpdate = {
+    ...(expectedVersion !== undefined ? { expectedVersion } : {}),
     ...(title !== undefined ? { title } : {}),
     ...(lane !== undefined ? { lane } : {}),
     ...(order !== undefined ? { order } : {}),
@@ -261,9 +264,10 @@ export async function createNote(request: Request, response: Response): Promise<
 
 export async function updateNote(request: Request, response: Response): Promise<void> {
   const noteId = readUuidParam(request.params.noteId, "noteId");
-  const body = readBody(request.body, ["text", "x", "y", "color"]);
+  const body = readBody(request.body, ["text", "x", "y", "color", "expectedVersion"]);
   requireSomeField(body);
-  response.json(await board.updateNote(currentUserId(response), groupId(request), noteId, readNoteFields(body)));
+  if (Object.keys(body).every(key => key === "expectedVersion")) throw validationError("Provide a field to update besides expectedVersion.");
+  response.json(await board.updateNote(currentUserId(response), groupId(request), noteId, { ...readNoteFields(body), expectedVersion: readOptionalInt(body, "expectedVersion", { min: 1, max: 2147483647 }) }));
 }
 
 export async function deleteNote(request: Request, response: Response): Promise<void> {

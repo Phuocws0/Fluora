@@ -1,6 +1,6 @@
 /**
- * Curated League tiers derived from lifetime XP. Thresholds are calibrated to the demo seed,
- * where all four lessons together give 52 XP; scale them when more content is seeded.
+ * Legacy lifetime-XP thresholds used only for adoption of existing learners.
+ * Ongoing membership and promotion are persisted by the weekly League service.
  */
 export type Tier = { key: string; name: string; minXp: number };
 

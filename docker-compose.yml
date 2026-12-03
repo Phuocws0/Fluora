@@ -27,6 +27,8 @@ services:
       LLM_BASE_URL: "${LLM_BASE_URL:-}"
       LLM_API_KEY: "${LLM_API_KEY:-}"
       LLM_MODEL: "${LLM_MODEL:-}"
+      MAILPIT_HOST: "${MAILPIT_HOST:-}"
+      MAILPIT_SMTP_PORT: "${MAILPIT_SMTP_PORT:-1025}"
       DEMO_PASSWORD: "${DEMO_PASSWORD:-}"
     extra_hosts:
       - "host.docker.internal:host-gateway"
@@ -46,5 +48,17 @@ services:
       retries: 5
       start_period: 20s
 
+  mailpit:
+    image: axllent/mailpit:v1.34.1
+    profiles: [demo-mail]
+    environment:
+      MP_DATABASE: /data/mailpit.db
+      MP_MAX_MESSAGES: "500"
+    ports:
+      - "127.0.0.1:${MAILPIT_UI_PORT:-8025}:8025"
+    volumes:
+      - fluora-mailpit:/data
+
 volumes:
+  fluora-mailpit:
   fluora-postgres:

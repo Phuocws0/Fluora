@@ -3,7 +3,7 @@ import type { Prisma } from "../../generated/prisma/client.js";
 import { HttpError } from "../../http/errors.js";
 import { createdBefore, toPage, type PageQuery } from "../../http/pagination.js";
 import { userSummarySelect } from "../community/user-summary.js";
-import { loadGroupForMember, type GroupAccess } from "./access.js";
+import { withGroupMutation, loadGroupForMember, type GroupAccess } from "./access.js";
 
 const postSelect = {
   id: true,
@@ -44,14 +44,14 @@ function authorOnly(): HttpError {
   return new HttpError(403, "AUTHOR_ONLY", "Only the author can edit this.");
 }
 
-async function findPost(groupId: string, postId: string) {
-  const post = await prisma.groupPost.findFirst({ where: { id: postId, groupId }, select: { id: true, authorId: true } });
+async function findPost(groupId: string, postId: string, db: Prisma.TransactionClient = prisma) {
+  const post = await db.groupPost.findFirst({ where: { id: postId, groupId }, select: { id: true, authorId: true } });
   if (!post) throw new HttpError(404, "NOT_FOUND", "Post not found.");
   return post;
 }
 
-async function findComment(groupId: string, postId: string, commentId: string) {
-  const comment = await prisma.groupComment.findFirst({
+async function findComment(groupId: string, postId: string, commentId: string, db: Prisma.TransactionClient = prisma) {
+  const comment = await db.groupComment.findFirst({
     where: { id: commentId, postId, post: { groupId } },
     select: { id: true, authorId: true },
   });
@@ -60,71 +60,83 @@ async function findComment(groupId: string, postId: string, commentId: string) {
 }
 
 export async function listPosts(userId: string, groupId: string, page: PageQuery) {
-  const access = await loadGroupForMember(groupId, userId);
+  const access = await loadGroupForMember(groupId, userId, prisma);
   const rows = await prisma.groupPost.findMany({
     where: { groupId, ...createdBefore(page) },
-    orderBy: { createdAt: "desc" },
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
     take: page.limit + 1,
     select: postSelect,
   });
   const result = toPage(rows, page);
-  return { posts: result.items.map((row) => toPost(row, userId, access)), nextBefore: result.nextBefore };
+  return { posts: result.items.map((row) => toPost(row, userId, access)), nextBefore: result.nextBefore, nextCursor: result.nextCursor };
 }
 
 export async function createPost(userId: string, groupId: string, body: string) {
-  const access = await loadGroupForMember(groupId, userId);
-  const post = await prisma.groupPost.create({ data: { groupId, authorId: userId, body }, select: postSelect });
-  return { post: toPost(post, userId, access) };
+  return withGroupMutation(groupId, async (prisma) => {
+    const access = await loadGroupForMember(groupId, userId, prisma);
+    const post = await prisma.groupPost.create({ data: { groupId, authorId: userId, body }, select: postSelect });
+    return { post: toPost(post, userId, access) };
+  });
 }
 
 export async function updatePost(userId: string, groupId: string, postId: string, body: string) {
-  const access = await loadGroupForMember(groupId, userId);
-  const post = await findPost(groupId, postId);
-  if (post.authorId !== userId) throw authorOnly();
-  const updated = await prisma.groupPost.update({ where: { id: postId }, data: { body, editedAt: new Date() }, select: postSelect });
-  return { post: toPost(updated, userId, access) };
+  return withGroupMutation(groupId, async (prisma) => {
+    const access = await loadGroupForMember(groupId, userId, prisma);
+    const post = await findPost(groupId, postId, prisma);
+    if (post.authorId !== userId) throw authorOnly();
+    const updated = await prisma.groupPost.update({ where: { id: postId }, data: { body, editedAt: new Date() }, select: postSelect });
+    return { post: toPost(updated, userId, access) };
+  });
 }
 
 export async function deletePost(userId: string, groupId: string, postId: string) {
-  const access = await loadGroupForMember(groupId, userId);
-  const post = await findPost(groupId, postId);
-  if (post.authorId !== userId && !access.isOwner) throw new HttpError(403, "AUTHOR_ONLY", "Only the author or the group owner can delete this.");
-  await prisma.groupPost.delete({ where: { id: postId } });
-  return { deleted: true };
+  return withGroupMutation(groupId, async (prisma) => {
+    const access = await loadGroupForMember(groupId, userId, prisma);
+    const post = await findPost(groupId, postId, prisma);
+    if (post.authorId !== userId && !access.isOwner) throw new HttpError(403, "AUTHOR_ONLY", "Only the author or the group owner can delete this.");
+    await prisma.groupPost.delete({ where: { id: postId } });
+    return { deleted: true };
+  });
 }
 
 export async function listComments(userId: string, groupId: string, postId: string, page: PageQuery) {
-  const access = await loadGroupForMember(groupId, userId);
-  await findPost(groupId, postId);
+  const access = await loadGroupForMember(groupId, userId, prisma);
+  await findPost(groupId, postId, prisma);
   const rows = await prisma.groupComment.findMany({
     where: { postId, ...createdBefore(page) },
-    orderBy: { createdAt: "desc" },
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
     take: page.limit + 1,
     select: commentSelect,
   });
   const result = toPage(rows, page);
-  return { comments: result.items.map((row) => toComment(row, userId, access)), nextBefore: result.nextBefore };
+  return { comments: result.items.map((row) => toComment(row, userId, access)), nextBefore: result.nextBefore, nextCursor: result.nextCursor };
 }
 
 export async function createComment(userId: string, groupId: string, postId: string, body: string) {
-  const access = await loadGroupForMember(groupId, userId);
-  await findPost(groupId, postId);
-  const comment = await prisma.groupComment.create({ data: { postId, authorId: userId, body }, select: commentSelect });
-  return { comment: toComment(comment, userId, access) };
+  return withGroupMutation(groupId, async (prisma) => {
+    const access = await loadGroupForMember(groupId, userId, prisma);
+    await findPost(groupId, postId, prisma);
+    const comment = await prisma.groupComment.create({ data: { postId, authorId: userId, body }, select: commentSelect });
+    return { comment: toComment(comment, userId, access) };
+  });
 }
 
 export async function updateComment(userId: string, groupId: string, postId: string, commentId: string, body: string) {
-  const access = await loadGroupForMember(groupId, userId);
-  const comment = await findComment(groupId, postId, commentId);
-  if (comment.authorId !== userId) throw authorOnly();
-  const updated = await prisma.groupComment.update({ where: { id: commentId }, data: { body, editedAt: new Date() }, select: commentSelect });
-  return { comment: toComment(updated, userId, access) };
+  return withGroupMutation(groupId, async (prisma) => {
+    const access = await loadGroupForMember(groupId, userId, prisma);
+    const comment = await findComment(groupId, postId, commentId, prisma);
+    if (comment.authorId !== userId) throw authorOnly();
+    const updated = await prisma.groupComment.update({ where: { id: commentId }, data: { body, editedAt: new Date() }, select: commentSelect });
+    return { comment: toComment(updated, userId, access) };
+  });
 }
 
 export async function deleteComment(userId: string, groupId: string, postId: string, commentId: string) {
-  const access = await loadGroupForMember(groupId, userId);
-  const comment = await findComment(groupId, postId, commentId);
-  if (comment.authorId !== userId && !access.isOwner) throw new HttpError(403, "AUTHOR_ONLY", "Only the author or the group owner can delete this.");
-  await prisma.groupComment.delete({ where: { id: commentId } });
-  return { deleted: true };
+  return withGroupMutation(groupId, async (prisma) => {
+    const access = await loadGroupForMember(groupId, userId, prisma);
+    const comment = await findComment(groupId, postId, commentId, prisma);
+    if (comment.authorId !== userId && !access.isOwner) throw new HttpError(403, "AUTHOR_ONLY", "Only the author or the group owner can delete this.");
+    await prisma.groupComment.delete({ where: { id: commentId } });
+    return { deleted: true };
+  });
 }

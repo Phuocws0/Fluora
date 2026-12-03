@@ -1,3 +1,4 @@
+import { deliveryStatus } from "./delivery.service.js";
 import type { Request, Response } from "express";
 import { currentUserId } from "../../http/auth.js";
 import { readPageQuery } from "../../http/pagination.js";
@@ -74,4 +75,8 @@ export async function deleteNotification(request: Request, response: Response): 
 
 export async function clearNotifications(_request: Request, response: Response): Promise<void> {
   response.json(await notifications.clearNotifications(currentUserId(response)));
+}
+
+export async function notificationDelivery(_request: Request, response: Response): Promise<void> {
+  response.json(await deliveryStatus(currentUserId(response)));
 }

@@ -1,3 +1,4 @@
+import { useLiveResource } from "./useLiveResource";
 import { useCallback, useState } from "react";
 import { router } from "expo-router";
 import { View } from "react-native";
@@ -14,7 +15,6 @@ import {
   ResourceState,
   ui,
   useAction,
-  useResource,
   type EditorSpec,
 } from "../shared/feature-ui";
 import { LocalizedTextInput as TextInput } from "../i18n/i18n";
@@ -23,7 +23,7 @@ export default function GroupsScreen() {
   const [search, setSearch] = useState("");
   const [mine, setMine] = useState(false);
   const [editor, setEditor] = useState<EditorSpec | null>(null);
-  const r = useResource(
+  const r = useLiveResource(
     useCallback(() => community.groups(search, mine), [search, mine]),
   );
   const a = useAction();

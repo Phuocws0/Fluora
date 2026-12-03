@@ -22,7 +22,7 @@ const admin = new Client({ connectionString: original.href });
 let db, server, base, checks = 0;
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 function run(args, stage) {
-  const result = spawnSync("npm", args, { cwd: root, env, encoding: "utf8", timeout: 120000 });
+  const result = spawnSync(process.execPath, args[1] === "db:deploy" ? [fileURLToPath(new URL("../node_modules/prisma/build/index.js",import.meta.url)),"migrate","deploy","--config","backend/prisma.config.ts"] : [fileURLToPath(new URL("../node_modules/tsx/dist/cli.mjs",import.meta.url)),"backend/src/db/seed.ts"], { cwd: root, env, encoding: "utf8", timeout: 120000 });
   if (result.status !== 0) {
     const sensitive = [original.href, target.href, decodeURIComponent(original.password), password].filter(Boolean);
     let output = String(result.stderr || result.stdout || result.error || "");
@@ -54,7 +54,7 @@ try {
   db = new Client({ connectionString: target.href }); await db.connect();
   const first = await counts();
   assert.equal(first.courses, 3); assert.equal(first.units, 6); assert.equal(first.lessons, 12); assert.equal(first.exercises, 22);
-  assert.equal(first.stories, 5); assert.equal(first.User, 4); assert.equal(first.vocabulary_sets, 6); assert.equal(first.vocabulary_cards, 90);
+  assert.equal(first.stories, 5); assert.equal(first.User, 35); assert.equal(first.vocabulary_sets, 10); assert.equal(first.vocabulary_cards, 150);
   assert.equal(first.study_groups, 3); assert.equal(first.study_rooms, 6); assert.equal(first.polls, 6);
   assert(first.tutor_conversations >= 9 && first.tutor_notes >= 3 && first.wallet_transactions > 0);
   assert.deepEqual((await db.query("SELECT DISTINCT type FROM exercises ORDER BY type")).rows.map(r => r.type), ["dictation", "listening_choice", "matching", "multiple_choice", "sentence_tiles", "speaking", "transcript_gap"]);

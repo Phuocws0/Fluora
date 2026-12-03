@@ -2,9 +2,12 @@ import { prisma } from "../../db/prisma.js";
 import type { Prisma } from "../../generated/prisma/client.js";
 import { HttpError } from "../../http/errors.js";
 import { createdBefore, toPage, type PageQuery } from "../../http/pagination.js";
+import { friendIds, progressVisibleTo } from "./visibility.js";
 import { getNotificationPreferences } from "../identity/settings.service.js";
 
 export type NotificationType =
+  | "friend_activity"
+  | "promotional_news"
   | "friend_request_received"
   | "friend_request_accepted"
   | "reward_earned"
@@ -21,18 +24,38 @@ export type NotificationInput = {
 };
 
 /** The single creation path. Respects the learner's notification preferences and never duplicates a key. */
-export async function notify(input: NotificationInput): Promise<void> {
-  const preferences = await getNotificationPreferences(input.userId);
-  const allowed =
-    input.type.startsWith("friend_") ? preferences.notifyFriendRequests
-    : input.type.startsWith("reward_") ? preferences.notifyRewards
-    : preferences.notifyReminders;
+export async function notify(input: NotificationInput, db: Prisma.TransactionClient = prisma): Promise<void> {
+  const p = await db.userSettings.findUnique({ where: { userId: input.userId } });
+  const gates: Record<NotificationType,boolean> = {
+    friend_request_received: p?.notifyFriendRequests ?? true,
+    friend_request_accepted: p?.notifyFriendRequests ?? true,
+    friend_activity: p?.notifyFriendActivity ?? false,
+    promotional_news: p?.notifyPromotionalNews ?? false,
+    reward_earned: p?.notifyRewards ?? true,
+    reward_redeemed: p?.notifyRewards ?? true,
+    study_reminder: p?.notifyReminders ?? true,
+  };
+  const allowed = gates[input.type];
   if (!allowed) return;
+  await db.notification.createMany({ data: [{ ...input, data: input.data ?? {} }], skipDuplicates: true });
+}
 
-  await prisma.notification.createMany({
-    data: [{ userId: input.userId, type: input.type, title: input.title, body: input.body, data: input.data ?? {}, dedupeKey: input.dedupeKey }],
-    skipDuplicates: true,
-  });
+/** Called only in the transaction that first records a completion/achievement. */
+export async function notifyFriendActivity(actorId: string, sourceId: string, action: string, db: Prisma.TransactionClient): Promise<void> {
+  const actor = await db.user.findUnique({ where: { id: actorId }, select: { displayName: true, settings: { select: { progressVisibility: true } } } });
+  if (!actor || actor.settings?.progressVisibility === "private") return;
+  const pairs = await db.friendRequest.findMany({ where: { status: "accepted", OR: [{ requesterId: actorId }, { addresseeId: actorId }] } });
+  for (const pair of pairs) {
+    const userId = pair.requesterId === actorId ? pair.addresseeId : pair.requesterId;
+    await notify({ userId, type: "friend_activity", title: "A friend is growing", body: `${actor.displayName ?? "Your friend"} ${action}`, data: { actorId }, dedupeKey: `activity:${sourceId}:${userId}` }, db);
+  }
+}
+
+/** Re-check current consent to progress sharing and friendship when reading historical activity. */
+async function visibleNotifications(userId: string): Promise<Prisma.NotificationWhereInput> {
+  const friends = await friendIds(userId);
+  const visible = await progressVisibleTo(userId, friends);
+  return { userId, OR: [{ type: { not: "friend_activity" } }, ...[...visible].map(actorId => ({ type: "friend_activity", data: { path: ["actorId"], equals: actorId } }))] };
 }
 
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -97,17 +120,18 @@ function toNotification({ readAt, ...row }: NotificationRow) {
 
 export async function listNotifications(userId: string, options: { unreadOnly: boolean; page: PageQuery }) {
   await ensureStudyReminder(userId);
+  const visible = await visibleNotifications(userId);
   const [rows, unreadCount] = await Promise.all([
     prisma.notification.findMany({
-      where: { userId, ...(options.unreadOnly ? { readAt: null } : {}), ...createdBefore(options.page) },
-      orderBy: { createdAt: "desc" },
+      where: { AND: [visible, createdBefore(options.page)], ...(options.unreadOnly ? { readAt: null } : {}) },
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
       take: options.page.limit + 1,
       select: notificationSelect,
     }),
-    prisma.notification.count({ where: { userId, readAt: null } }),
+    prisma.notification.count({ where: { ...visible, readAt: null } }),
   ]);
   const page = toPage(rows, options.page);
-  return { notifications: page.items.map(toNotification), unreadCount, nextBefore: page.nextBefore };
+  return { notifications: page.items.map(toNotification), unreadCount, nextBefore: page.nextBefore, nextCursor: page.nextCursor };
 }
 
 export async function markAllRead(userId: string) {
@@ -116,7 +140,8 @@ export async function markAllRead(userId: string) {
 }
 
 export async function setRead(userId: string, notificationId: string, read: boolean) {
-  const result = await prisma.notification.updateMany({ where: { id: notificationId, userId }, data: { readAt: read ? new Date() : null } });
+  const visible = await visibleNotifications(userId);
+  const result = await prisma.notification.updateMany({ where: { ...visible, id: notificationId }, data: { readAt: read ? new Date() : null } });
   if (result.count === 0) throw new HttpError(404, "NOT_FOUND", "Notification not found.");
   const row = await prisma.notification.findUniqueOrThrow({ where: { id: notificationId }, select: notificationSelect });
   return { notification: toNotification(row) };

@@ -1,3 +1,4 @@
+import { seedCommunityRelease } from "./seed-community-release.js";
 import { REFERENCE_VOCABULARY } from "../features/practice/reference-vocabulary.js";
 import { createHash } from "node:crypto";
 import type { Prisma } from "../generated/prisma/client.js";
@@ -13,6 +14,8 @@ export const DEMO_USERS = [
   { key: "linh", email: "demo.linh@fluora.local", name: "Linh (demo)", level: "A1", completions: 0 },
   { key: "minh", email: "demo.minh@fluora.local", name: "Minh (demo)", level: "A1", completions: 2 },
   { key: "an", email: "demo.an@fluora.local", name: "An (demo)", level: "B1", completions: Infinity },
+  { key: "showcase", email: "demo.showcase@fluora.local", name: "Showcase (demo)", level: "A2", completions: 5 },
+  { key: "private", email: "demo.private@fluora.local", name: "Private learner (demo)", level: "B1", completions: 1 },
   { key: "new", email: "demo.new@fluora.local", name: "New learner (demo)", level: "A1", completions: 0 },
 ] as const;
 
@@ -61,8 +64,9 @@ async function seedAccounts() {
     const settings = await prisma.userSettings.findUnique({ where: { userId: user.id } });
     await prisma.userSettings.upsert({ where: { userId: user.id }, create: {
       userId: user.id, courseLanguage: "en", startingLevel: definition.level, dailyGoalMinutes: 10, dailyTimeBudgetMinutes: 15,
-      learningPromise: "A little practice every day.", floCompanion: "flo-sprout", timezone: "Asia/Ho_Chi_Minh", discoverable: true,
-      progressVisibility: "public", onboardingCompletedAt: definition.key === "new" ? null : now(),
+      learningPromise: "A little practice every day.", floCompanion: "flo-sprout", timezone: "Asia/Ho_Chi_Minh", discoverable: definition.key !== "private",
+      notifyFriendActivity: definition.key === "showcase", notifyPromotionalNews: definition.key === "showcase", notifyWeeklySummaryEmail: definition.key === "showcase",
+      progressVisibility: definition.key === "private" ? "private" : "public", onboardingCompletedAt: definition.key === "new" ? null : now(),
     }, update: {
       ...(!settings?.courseLanguage ? { courseLanguage: "en" } : {}),
       ...(!settings?.startingLevel ? { startingLevel: definition.level } : {}),
@@ -160,7 +164,7 @@ async function seedCommunity(users: DemoUser[]) {
   for (const [requester, addressee, status] of [[an, linh, "accepted"], [minh, linh, "pending"], [an, minh, "pending"]] as const) {
     const pairKey = friendPairKey(requester.id, addressee.id);
     const request = await prisma.friendRequest.upsert({ where: { pairKey }, create: { requesterId: requester.id, addresseeId: addressee.id, pairKey, status, respondedAt: status === "accepted" ? dateAt(-1) : null }, update: {} });
-    if (request.status === "pending") {
+    if (request.status === "pending" && (await prisma.userSettings.findUnique({ where: { userId: addressee.id } }))?.notifyFriendRequests !== false) {
       const dedupeKey = `demo:friend:${pairKey}`;
       await prisma.notification.upsert({ where: { userId_dedupeKey: { userId: addressee.id, dedupeKey } }, create: { userId: addressee.id, dedupeKey, type: "friend_request_received", title: "A demo study buddy request", body: `${requester.name} wants to learn with you.`, data: { requestId: request.id, fromUserId: requester.id } }, update: {} });
     }
@@ -191,7 +195,7 @@ async function seedCommunity(users: DemoUser[]) {
     for (const user of members) await prisma.challengeParticipant.upsert({ where: { challengeId_userId: { challengeId: challenge.id, userId: user.id } }, create: { challengeId: challenge.id, userId: user.id }, update: {} });
     for (const [taskIndex, lane] of ["todo", "doing", "done"].entries()) {
       const taskId = demoId(`group:${index}:task:${taskIndex}`);
-      await prisma.groupPlanTask.upsert({ where: { id: taskId }, create: { id: taskId, groupId: id, createdById: members[taskIndex % members.length].id, title: ["Choose a topic", "Practise a dialogue", "Share useful phrases"][taskIndex], lane, order: 1 }, update: {} });
+      await prisma.groupPlanTask.upsert({ where: { id: taskId }, create: { id: taskId, groupId: id, createdById: members[taskIndex % members.length].id, title: ["Choose a topic", "Practise a dialogue", "Share useful phrases"][taskIndex], lane, order: 0 }, update: {} });
       const noteId = demoId(`group:${index}:note:${taskIndex}`);
       await prisma.whiteboardNote.upsert({ where: { id: noteId }, create: { id: noteId, groupId: id, authorId: members[taskIndex % members.length].id, text: words[taskIndex + 5][2], x: taskIndex * 130, y: taskIndex * 30, color: ["yellow", "green", "blue"][taskIndex] }, update: {} });
     }
@@ -278,6 +282,7 @@ export async function seedFullDemo() {
   for (const user of users.filter(user => user.key !== "new")) { await seedLearningState(user); await seedPracticeAndProfile(user); await seedTutorHistory(user); }
   await seedCommunity(users);
   await seedWallet(users[2]);
-  for (const user of users.slice(0, 3)) await listAchievements(user.id);
-  console.log("Full local demo fixtures ready: four sign-in accounts, learning/review/planner, groups/rooms/polls, wallet, profile/support and Tutor history. Existing non-demo users are untouched.");
+  await seedCommunityRelease(users, demoId, DEMO_PASSWORD, answerFor);
+  for (const user of users.filter(u => u.key !== "new")) await listAchievements(user.id);
+  console.log("Full local demo fixtures ready: six presenter accounts and a 30-member weekly League cohort, learning/review/planner, groups/rooms/polls, wallet, profile/support and Tutor history. Existing non-demo users are untouched.");
 }

@@ -1,9 +1,10 @@
+import type { Prisma } from "../../generated/prisma/client.js";
 import { prisma } from "../../db/prisma.js";
 import { isUniqueViolation } from "../../db/prisma-errors.js";
 import { HttpError } from "../../http/errors.js";
 import { userSummarySelect } from "../community/user-summary.js";
 import { lessonsBetween, xpBetween } from "../league/activity.js";
-import { loadGroupForMember, requireGroupOwner } from "./access.js";
+import { withGroupMutation, loadGroupForMember, requireGroupOwner } from "./access.js";
 import { challengeStatus } from "./groups.service.js";
 
 export const CHALLENGE_METRICS = ["xp", "lessons"] as const;
@@ -23,9 +24,9 @@ function notFound(): HttpError {
 }
 
 /** Progress is derived from lesson activity inside the challenge window. */
-export async function getChallenge(userId: string, groupId: string) {
-  await loadGroupForMember(groupId, userId);
-  const challenge = await prisma.groupChallenge.findUnique({
+export async function getChallenge(userId: string, groupId: string, db: Prisma.TransactionClient = prisma) {
+  await loadGroupForMember(groupId, userId, db);
+  const challenge = await db.groupChallenge.findUnique({
     where: { groupId },
     select: {
       id: true,
@@ -44,8 +45,8 @@ export async function getChallenge(userId: string, groupId: string) {
   const until = now < challenge.endsAt ? now : challenge.endsAt;
   const progress =
     now < challenge.startsAt ? new Map<string, number>()
-    : challenge.metric === "lessons" ? await lessonsBetween(ids, challenge.startsAt, until)
-    : await xpBetween(ids, challenge.startsAt, until);
+    : challenge.metric === "lessons" ? await lessonsBetween(ids, challenge.startsAt, until, db)
+    : await xpBetween(ids, challenge.startsAt, until, db);
 
   const participants = challenge.participants.map(({ user, joinedAt }) => ({ ...user, joinedAt, progress: progress.get(user.id) ?? 0 }));
   const joined = participants.some((participant) => participant.id === userId);
@@ -63,56 +64,66 @@ export async function getChallenge(userId: string, groupId: string) {
 }
 
 export async function createChallenge(userId: string, groupId: string, input: ChallengeInput) {
-  await requireGroupOwner(groupId, userId);
-  assertWindow(input.startsAt, input.endsAt);
-  try {
-    await prisma.groupChallenge.create({ data: { ...input, groupId } });
-  } catch (error) {
-    if (isUniqueViolation(error)) throw new HttpError(409, "CHALLENGE_EXISTS", "This group already has a challenge.");
-    throw error;
-  }
-  return getChallenge(userId, groupId);
+  return withGroupMutation(groupId, async (prisma) => {
+    await requireGroupOwner(groupId, userId, prisma);
+    assertWindow(input.startsAt, input.endsAt);
+    try {
+      await prisma.groupChallenge.create({ data: { ...input, groupId } });
+    } catch (error) {
+      if (isUniqueViolation(error)) throw new HttpError(409, "CHALLENGE_EXISTS", "This group already has a challenge.");
+      throw error;
+    }
+    return getChallenge(userId, groupId, prisma);
+  });
 }
 
 export async function updateChallenge(userId: string, groupId: string, input: Partial<ChallengeInput>) {
-  await requireGroupOwner(groupId, userId);
-  const current = await prisma.groupChallenge.findUnique({ where: { groupId }, include: { _count: { select: { participants: true } } } });
-  if (!current) throw notFound();
-  if (input.metric && input.metric !== current.metric && current._count.participants > 0) {
-    throw new HttpError(409, "CHALLENGE_STARTED", "The metric can't change after learners have joined.");
-  }
-  assertWindow(input.startsAt ?? current.startsAt, input.endsAt ?? current.endsAt);
-  await prisma.groupChallenge.update({ where: { groupId }, data: input });
-  return getChallenge(userId, groupId);
+  return withGroupMutation(groupId, async (prisma) => {
+    await requireGroupOwner(groupId, userId, prisma);
+    const current = await prisma.groupChallenge.findUnique({ where: { groupId }, include: { _count: { select: { participants: true } } } });
+    if (!current) throw notFound();
+    if (input.metric && input.metric !== current.metric && current._count.participants > 0) {
+      throw new HttpError(409, "CHALLENGE_STARTED", "The metric can't change after learners have joined.");
+    }
+    assertWindow(input.startsAt ?? current.startsAt, input.endsAt ?? current.endsAt);
+    await prisma.groupChallenge.update({ where: { groupId }, data: input });
+    return getChallenge(userId, groupId, prisma);
+  });
 }
 
 export async function deleteChallenge(userId: string, groupId: string) {
-  await requireGroupOwner(groupId, userId);
-  const result = await prisma.groupChallenge.deleteMany({ where: { groupId } });
-  if (result.count === 0) throw notFound();
-  return { deleted: true };
+  return withGroupMutation(groupId, async (prisma) => {
+    await requireGroupOwner(groupId, userId, prisma);
+    const result = await prisma.groupChallenge.deleteMany({ where: { groupId } });
+    if (result.count === 0) throw notFound();
+    return { deleted: true };
+  });
 }
 
 export async function joinChallenge(userId: string, groupId: string) {
-  await loadGroupForMember(groupId, userId);
-  const challenge = await prisma.groupChallenge.findUnique({ where: { groupId }, select: { id: true, endsAt: true } });
-  if (!challenge) throw notFound();
-  if (challenge.endsAt <= new Date()) throw new HttpError(409, "CHALLENGE_ENDED", "This challenge has ended.");
-  try {
-    const participant = await prisma.challengeParticipant.create({
-      data: { challengeId: challenge.id, userId },
-      select: { id: true, challengeId: true, joinedAt: true },
-    });
-    return { participant };
-  } catch (error) {
-    if (isUniqueViolation(error)) throw new HttpError(409, "ALREADY_JOINED", "You already joined this challenge.");
-    throw error;
-  }
+  return withGroupMutation(groupId, async (prisma) => {
+    await loadGroupForMember(groupId, userId, prisma);
+    const challenge = await prisma.groupChallenge.findUnique({ where: { groupId }, select: { id: true, endsAt: true } });
+    if (!challenge) throw notFound();
+    if (challenge.endsAt <= new Date()) throw new HttpError(409, "CHALLENGE_ENDED", "This challenge has ended.");
+    try {
+      const participant = await prisma.challengeParticipant.create({
+        data: { challengeId: challenge.id, userId },
+        select: { id: true, challengeId: true, joinedAt: true },
+      });
+      return { participant };
+    } catch (error) {
+      if (isUniqueViolation(error)) throw new HttpError(409, "ALREADY_JOINED", "You already joined this challenge.");
+      throw error;
+    }
+  });
 }
 
 export async function leaveChallenge(userId: string, groupId: string) {
-  await loadGroupForMember(groupId, userId);
-  const result = await prisma.challengeParticipant.deleteMany({ where: { userId, challenge: { groupId } } });
-  if (result.count === 0) throw new HttpError(404, "NOT_FOUND", "You haven't joined this challenge.");
-  return { left: true };
+  return withGroupMutation(groupId, async (prisma) => {
+    await loadGroupForMember(groupId, userId, prisma);
+    const result = await prisma.challengeParticipant.deleteMany({ where: { userId, challenge: { groupId } } });
+    if (result.count === 0) throw new HttpError(404, "NOT_FOUND", "You haven't joined this challenge.");
+    return { left: true };
+  });
 }
