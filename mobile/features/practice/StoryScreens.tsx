@@ -28,14 +28,14 @@ export function StoryLibraryScreen() {
     {featured && <View style={storyStyles.layout}>
       <Pressable accessibilityRole="button" accessibilityLabel={`Featured story: ${featured.title}`} onPress={() => openStory(featured.id)} style={storyStyles.featured}>
         <Text style={storyStyles.featuredLabel}>FEATURED / {featured.kind.toUpperCase()}</Text>
-        <Text numberOfLines={2} style={storyStyles.featuredTitle} translate={false}>{featured.title}</Text>
-        <Text numberOfLines={1} style={storyStyles.featuredDescription}>A short {featured.kind} to practice your English.</Text>
+        <Text style={storyStyles.featuredTitle} translate={false}>{featured.title}</Text>
+        <Text style={storyStyles.featuredDescription}>A short {featured.kind} to practice your English.</Text>
         <Text style={storyStyles.featuredMeta}>OPEN STORY · ENGLISH</Text>
       </Pressable>
       <Text style={storyStyles.sectionTitle}>SHORT READS FOR YOUR DAY</Text>
       <View style={storyStyles.shortReads}>
         {shortReads.map((story, index) => <Pressable key={story.id} accessibilityRole="button" accessibilityLabel={`Read ${story.title}`} onPress={() => openStory(story.id)} style={[storyStyles.shortRead, index % 2 === 0 ? storyStyles.shortReadBlue : storyStyles.shortReadMint]}>
-          <Text numberOfLines={2} style={storyStyles.shortReadTitle} translate={false}>{story.title}</Text>
+          <Text style={storyStyles.shortReadTitle} translate={false}>{story.title}</Text>
           <Text style={storyStyles.shortReadMeta}>{story.kind.toUpperCase()} · READ</Text>
         </Pressable>)}
         {shortReads.length === 1 && <View style={storyStyles.shortReadPlaceholder} />}
@@ -50,20 +50,20 @@ export function StoryLibraryScreen() {
 
 const storyStyles = StyleSheet.create({
   layout: { minHeight: 450, position: "relative", width: "100%" },
-  featured: { backgroundColor: "#236c19", borderRadius: 16, height: 220, left: 0, overflow: "hidden", padding: 14, position: "absolute", top: 0, width: "100%" },
+  featured: { backgroundColor: "#236c19", borderRadius: 16, minHeight: 220, overflow: "hidden", padding: 14, width: "100%" },
   featuredLabel: { color: "#eaf8de", fontFamily: font.bold, fontSize: 12, lineHeight: 18 },
-  featuredTitle: { color: "#ffffff", fontFamily: font.heavy, fontSize: 32, lineHeight: 40, height: 80, marginTop: 6, width: 260 },
-  featuredDescription: { color: "#ffffff", fontFamily: font.bold, fontSize: 15, lineHeight: 22, marginTop: 6, width: 270 },
+  featuredTitle: { color: "#ffffff", fontFamily: font.heavy, fontSize: 32, lineHeight: 40, marginTop: 6, maxWidth: 260 },
+  featuredDescription: { color: "#ffffff", fontFamily: font.bold, fontSize: 15, lineHeight: 22, marginTop: 6, maxWidth: 270 },
   featuredMeta: { color: "#eaf8de", fontFamily: font.bold, fontSize: 12, lineHeight: 18, marginTop: 6 },
-  sectionTitle: { color: "#65766c", fontFamily: font.bold, fontSize: 12, lineHeight: 18, left: 0, position: "absolute", top: 246, width: "100%" },
-  shortReads: { flexDirection: "row", gap: 12, left: 0, position: "absolute", top: 280, width: "100%" },
-  shortRead: { borderRadius: 16, height: 136, padding: 14, width: "48.25%" },
+  sectionTitle: { color: "#65766c", fontFamily: font.bold, fontSize: 12, lineHeight: 18, marginTop: 26, width: "100%" },
+  shortReads: { flexDirection: "row", gap: 12, marginTop: 16, width: "100%" },
+  shortRead: { borderRadius: 16, minHeight: 136, padding: 14, flex: 1 },
   shortReadBlue: { backgroundColor: "#eaf4ff" },
   shortReadMint: { backgroundColor: "#eaf8de" },
   shortReadTitle: { color: "#236c19", fontFamily: font.bold, fontSize: 15, lineHeight: 22 },
   shortReadMeta: { color: "#65766c", fontFamily: font.bold, fontSize: 12, lineHeight: 18, marginTop: 6 },
   shortReadPlaceholder: { flex: 1 },
-  moreStories: { marginTop: 450 },
+  moreStories: { marginTop: 24 },
 });
 
 type LocalProgress = ReadingProgress & { dirty: boolean; reset?: boolean };
@@ -74,7 +74,7 @@ export function StoryReaderScreen() {
 }
 function Reader({ id, forceOffline }: { id: string; forceOffline: boolean }) {
   const scrollRef = useRef<ScrollViewInstance | null>(null), paragraphOffsets = useRef<Record<number, number>>({});
-  const { user, settings } = useAuth(), action = useAction(), { speak, stop, isSpeaking } = useSpeechPrompt();
+  const { user } = useAuth(), action = useAction(), { speak, stop, isSpeaking } = useSpeechPrompt();
   const [mode, setMode] = useState("article"), [position, setPosition] = useState(0), [progressReady, setProgressReady] = useState(false), [pending, setPending] = useState<LocalProgress | null>(null), [progressError, setProgressError] = useState("");
   const [word, setWord] = useState<string | null>(null), [selections, setSelections] = useState<Record<number, string>>({}), [evidence, setEvidence] = useState<Record<number, string>>({});
   const resource = useResource(useCallback(async () => {
@@ -83,7 +83,7 @@ function Reader({ id, forceOffline }: { id: string; forceOffline: boolean }) {
     if (!story) throw new Error("This story is not downloaded. Connect to Fluora or download it first.");
     return { story, offline: true };
   }, [id, forceOffline, user?.id]));
-  const marks = useResource(useCallback(() => user && !resource.data?.offline ? practiceApi.bookmarks() : Promise.resolve([] as Bookmark[]), [user?.id, resource.data?.offline]));
+  const marks = useResource(useCallback(() => user && resource.data && !resource.data.offline ? practiceApi.bookmarks() : Promise.resolve([] as Bookmark[]), [user?.id, resource.data]));
   const content = parseReading(resource.data?.story.content);
   const bookmark = marks.data?.find(m => m.targetType === "story" && m.targetId === id);
   useEffect(() => {
@@ -99,7 +99,10 @@ function Reader({ id, forceOffline }: { id: string; forceOffline: boolean }) {
         let progress: ReadingProgress | null = null;
         const local = user ? await readDraft(user.id, `reading-${id}`) as LocalProgress | null : null;
         if (local?.dirty || loaded.offline) { progress = local; if (alive) setPending(local?.dirty ? local : null); }
-        else if (user) progress = await practiceApi.reading(id);
+        else if (user) {
+          progress = await practiceApi.reading(id);
+          if (alive) writeDraft(user.id, `reading-${id}`, progress && { ...progress, dirty: false });
+        }
         if (alive) { setPosition(Math.min(Math.max(0, progress?.position ?? 0), Math.max(0, content.paragraphs.length - 1))); setProgressError(""); }
       } catch (cause) { if (alive) setProgressError(cause instanceof Error ? cause.message : "Could not restore your reading position."); }
       finally { if (alive) setProgressReady(true); }
@@ -123,11 +126,18 @@ function Reader({ id, forceOffline }: { id: string; forceOffline: boolean }) {
   }, "Reading progress synchronized.");
   const reset = () => confirmAction("Reset reading progress?", "This removes your saved position for this story.", () => void action.run(async () => {
     stop();
-    setPosition(0);
     if (user) {
       const local: LocalProgress = { position: 0, completed: false, dirty: true, reset: true };
       writeDraft(user.id, `reading-${id}`, local); setPending(local);
-      if (!resource.data?.offline) { await practiceApi.resetReading(id); writeDraft(user.id, `reading-${id}`, { ...local, dirty: false }); setPending(null); }
+      if (!resource.data?.offline) {
+        try {
+          await practiceApi.resetReading(id);
+          writeDraft(user.id, `reading-${id}`, { ...local, dirty: false });
+          setPending(null);
+        } catch (cause) {
+          if (!isConnectionError(cause)) throw cause;
+        }
+      }
     }
     setPosition(0);
   }, "Reading position reset."));
@@ -150,12 +160,20 @@ function Reader({ id, forceOffline }: { id: string; forceOffline: boolean }) {
       </>}
       {mode === "comprehension" && <>
         <GardenSubtitle>Follow the story → choose your response → open the graded lesson challenge. These reflection choices are not automatically graded.</GardenSubtitle>
-        {content.questions.map((question, i) => <Card key={i}><Text style={s.cardTitle} translate={false}>{question.question}</Text><View style={{ height: 24, width: 2, alignSelf: "center", backgroundColor: "#236c19" }} /><Choice value={selections[i] ?? ""} options={question.options.map(o => ({ id: o, label: o, translate: false }))} onChange={v => setSelections(s => ({ ...s, [i]: v }))} />{selections[i] && <><Text style={s.label}>Find the sentence that proves your choice</Text><Choice value={evidence[i] ?? ""} options={content.paragraphs.map((p, index) => ({ id: String(index), label: p.text, translate: false }))} onChange={v => setEvidence(e => ({ ...e, [i]: v }))} />{evidence[i] !== undefined && <Text style={s.caption}>You linked “{selections[i]}” to paragraph {Number(evidence[i]) + 1}. Reread it to check your reasoning.</Text>}</>}</Card>)}
+        {content.questions.map((question, i) => <Card key={i}><Text style={s.cardTitle} translate={false}>{question.question}</Text><View style={{ height: 24, width: 2, alignSelf: "center", backgroundColor: "#236c19" }} /><Choice value={selections[i] ?? ""} options={question.options.map(o => ({ id: o, label: o, translate: false }))} onChange={v => {
+          if (v === selections[i]) return;
+          setSelections(current => ({ ...current, [i]: v }));
+          setEvidence(current => {
+            const next = { ...current };
+            delete next[i];
+            return next;
+          });
+        }} />{selections[i] && <><Text style={s.label}>Find the sentence that proves your choice</Text><Choice value={evidence[i] ?? ""} options={content.paragraphs.map((p, index) => ({ id: String(index), label: p.text, translate: false }))} onChange={v => setEvidence(e => ({ ...e, [i]: v }))} />{evidence[i] !== undefined && <Text style={s.caption}>You linked “{selections[i]}” to paragraph {Number(evidence[i]) + 1}. Reread it to check your reasoning.</Text>}</>}</Card>)}
         {!content.questions.length && <Empty text="No comprehension prompts are published for this story." />}
-        {content.challenge && <Button primary label="Open graded challenge in lesson player" onPress={() => { stop(); router.push({ pathname: "/lesson/[lessonId]", params: { lessonId: content.challenge!.lessonId } }); }} />}
+        {content.challenge && <Button primary label={resource.data.offline ? "Connect to open the graded challenge" : "Open graded challenge in lesson player"} disabled={resource.data.offline} onPress={() => { stop(); router.push({ pathname: "/lesson/[lessonId]", params: { lessonId: content.challenge!.lessonId } }); }} />}
       </>}
       {user && <><ResourceState resource={marks} /><Button label={bookmark ? "Remove story bookmark" : "Save story bookmark"} disabled={action.busy || marks.loading || Boolean(marks.error) || resource.data.offline} onPress={() => void action.run(async () => { if (bookmark) await practiceApi.removeBookmark(bookmark.id); else await practiceApi.bookmark("story", id); await marks.refresh(); }, "Bookmarks updated.")} /></>}
-      <Button label="Reset reading position" disabled={action.busy} danger onPress={reset} />
+      <Button label="Reset reading position" disabled={action.busy || !progressReady} danger onPress={reset} />
       <ActionState action={action} />
     </>}
     {word !== null && <Modal visible animationType="slide" onRequestClose={() => setWord(null)}><PracticePage title="A word in context" onBack={() => setWord(null)}><Button label="Back to reading" onPress={() => setWord(null)} /><DictionaryPanel initialWord={word} /></PracticePage></Modal>}

@@ -817,6 +817,7 @@ const VI: Record<string, string> = {
   "Previous": "Trước",
   "Next / save position": "Tiếp / lưu vị trí",
   "Mark read": "Đánh dấu đã đọc",
+  "Connect to open the graded challenge": "Kết nối mạng để mở thử thách có chấm điểm",
   "Open graded challenge in lesson player": "Mở thử thách có chấm điểm trong trình phát bài học",
   "Reset reading position": "Đặt lại vị trí đọc",
   "Back to reading": "Quay lại bài đọc",
