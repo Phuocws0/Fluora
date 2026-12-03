@@ -42,7 +42,7 @@ function LeagueHome() {
   const daysLeft = d ? Math.max(0, Math.ceil((new Date(d.league.period.endsAt).getTime() - new Date(d.league.serverNow).getTime()) / 86_400_000)) : null;
   const currentRank = d?.entries.find((entry) => entry.isCurrentUser)?.rank ?? d?.league.rank;
 
-  return <Page title="Grow with your community" back={false} eyebrow="GROW TOGETHER" activeTab="League" showFooter={false}
+  return <Page title="Grow with your community" back={false} eyebrow="GROW TOGETHER" activeTab="League" footer="navigator"
     action={d ? { label: detailsVisible ? "Hide league details" : "View league details", onPress: () => setDetailsVisible((visible) => !visible) } : undefined}>
     {d ? <>
       <ResourceState resource={resource} />

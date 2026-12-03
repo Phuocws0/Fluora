@@ -21,6 +21,8 @@ Page 09 is the primary source for the application flow, navigation, main UI, imp
 
 The approved Page 09 footer has five tabs in fixed order: **Learn, Practice, Tutor, League, Profile**. Home is the Learn landing screen; community/leaderboard and rewards are reached within League/Profile flows.
 
+See the [release baseline](qa/2026-12-01-release-acceptance-contract.md) for the implementation manifest, control inventory and Android evidence requirements.
+
 ## Page 09 selected release screen inventory
 
 The prototype directory labels a 100-screen selected release. This grouped list preserves all 100 numbered screen names; use it with [PRODUCT.md](PRODUCT.md) for product behavior and [ROUTES.md](ROUTES.md) for logical navigation.

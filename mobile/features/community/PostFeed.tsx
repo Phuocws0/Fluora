@@ -201,7 +201,7 @@ export default function DiscussionScreen({
   postId?: string;
 }) {
   return (
-    <Page title={postId ? "Comments" : "Group discussion"} back>
+    <Page activeTab="League" title={postId ? "Comments" : "Group discussion"} back>
       <PostFeed
         key={`${groupId}/${postId ?? ""}`}
         parentId={groupId}

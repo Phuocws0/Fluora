@@ -7,7 +7,8 @@ import { ScreenContainer } from "../../components/ScreenContainer";
 import { ContentState } from "../../components/ContentState";
 import { ApiError, getJson, postJson } from "../../services/api";
 import { getAccessToken, saveAccessToken } from "../../services/session";
-import { font, garden } from "../profile/garden-ui";
+import { font, garden } from "./garden-tokens";
+import { GardenNavigation, gardenTabs, type GardenTab } from "./garden-navigation";
 import { formatUiDate, useAppLanguage, LocalizedAlert as Alert, LocalizedPressable as Pressable, LocalizedText as Text, LocalizedTextInput as TextInput } from "../i18n/i18n";
 
 export const ui = StyleSheet.create({
@@ -124,15 +125,18 @@ export function Page({
   title,
   children,
   back = false,
+  activeTab,
   onBack,
   translateTitle = true,
 }: {
   title: string;
   children: ReactNode;
   back?: boolean;
+  activeTab?: GardenTab;
   onBack?: () => void;
   translateTitle?: boolean;
 }) {
+  const tab = gardenTabs.find(candidate => candidate.label === activeTab);
   return (
     <KeyboardAvoidingView
       style={{ flex: 1 }}
@@ -147,7 +151,7 @@ export function Page({
               (() =>
                 router.canGoBack()
                   ? router.back()
-                  : router.replace("/(tabs)/learn")
+                  : router.replace(tab?.href ?? "/(tabs)/learn")
               )
             }
           />
@@ -155,6 +159,7 @@ export function Page({
         <Text translate={translateTitle} style={ui.title}>{title}</Text>
         {children}
       </ScreenContainer>
+      {tab && <GardenNavigation active={tab.name} onPress={destination => router.dismissTo(destination.href)} />}
     </KeyboardAvoidingView>
   );
 }
@@ -244,6 +249,7 @@ export function useResource<T>(load: () => Promise<T>) {
   const [data, setData] = useState<T | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [connectionError, setConnectionError] = useState(false);
   const serial = useRef(0);
   const refresh = useCallback(async () => {
     const ticket = ++serial.current;
@@ -251,12 +257,17 @@ export function useResource<T>(load: () => Promise<T>) {
     setError(null);
     try {
       const value = await load();
-      if (ticket === serial.current) setData(value);
+      if (ticket !== serial.current) return false;
+      setData(value);
+      setConnectionError(false);
+      return true;
     } catch (e) {
       if (ticket === serial.current) {
         setData(null);
         setError(failure(e));
+        setConnectionError(e instanceof ApiError && e.status === undefined);
       }
+      return false;
     } finally {
       if (ticket === serial.current) setLoading(false);
     }
@@ -270,7 +281,7 @@ export function useResource<T>(load: () => Promise<T>) {
       };
     }, [refresh]),
   );
-  return { data, loading, error, refresh };
+  return { data, loading, error, connectionError, refresh };
 }
 export function ResourceState({
   resource,
@@ -278,7 +289,7 @@ export function ResourceState({
   resource: {
     loading: boolean;
     error: string | null;
-    refresh: () => Promise<void>;
+    refresh: () => Promise<unknown>;
     lastUpdated?: string | null;
     polling?: boolean;
   };
