@@ -49,7 +49,7 @@ test("Tutor adapter sends typed context/revision/key and preserves feedback, sou
     "../../services/api": {
       postJson: async (url, body, timeout) => { calls.push({ url, body: json(body), timeout }); return { chat, userMessage: { ...message, id: "learner", role: "learner", feedback: null }, tutorMessage: message, feedback: message.feedback }; },
       getJson: async url => { calls.push({ url }); return url.includes("/notes") ? { notes: [], nextCursor: "notes2" } : url.includes("chats/") ? { chat, messages: [message], nextCursor: "page2" } : { chats: [chat], nextCursor: "chats2" }; },
-      patchJson: async (url, body) => { calls.push({ url, body: json(body) }); return {}; }, deleteJson: async () => ({}),
+      patchJson: async (url, body) => { calls.push({ url, body: json(body) }); return url.includes("/chats/") ? { chat: { ...chat, version: chat.version + 1, title: body.title ?? chat.title, saved: body.saved ?? chat.saved } } : {}; }, deleteJson: async () => ({}),
     },
     "./send-intent": { sendWithIntent: async (_id, _input, submit) => submit("synthetic-uuid") },
   });
@@ -61,9 +61,60 @@ test("Tutor adapter sends typed context/revision/key and preserves feedback, sou
   assert.equal(page.nextCursor, "page2"); assert(calls.at(-1).url.endsWith("cursor=opaque%2Bcursor"));
   assert.equal((await module.tutorApi.chats("older")).nextCursor, "chats2");
   assert.equal((await module.tutorApi.notes("older")).nextCursor, "notes2");
-  await module.tutorApi.rename("chat", "Renamed", 8); assert.deepEqual(calls.at(-1).body, { title: "Renamed", expectedVersion: 8 });
-  await module.tutorApi.setChatSaving("chat", false, 8); assert.deepEqual(calls.at(-1).body, { saved: false, expectedVersion: 8 });
+  const renamed = await module.tutorApi.rename("chat", "Renamed", 8);
+  assert.deepEqual(calls.at(-1).body, { title: "Renamed", expectedVersion: 8 });
+  assert.equal(renamed.chat.title, "Renamed");
+  assert.equal(renamed.chat.version, 9);
+  const saved = await module.tutorApi.setChatSaving("chat", false, 8);
+  assert.deepEqual(calls.at(-1).body, { saved: false, expectedVersion: 8 });
+  assert.equal(saved.chat.saveHistory, false);
+  assert.equal(saved.chat.version, 9);
 });
+async function stateModule() {
+  return load("../mobile/features/tutor/tutor-state.ts", {});
+}
+test("tutor send preserves pagination and appends one deduped pair", async () => {
+  const { appendSendResult } = await stateModule();
+  const base = {
+    chat: { id: "c", title: "t", saveHistory: true, version: 4 },
+    messages: [{ id: "m1", role: "user", content: "hi", createdAt: "2026-12-03" }],
+    nextCursor: "older-page-2",
+  };
+  const detail = appendSendResult(base, {
+    userMessage: { id: "m2", role: "user", content: "again", createdAt: "2026-12-03" },
+    tutorMessage: { id: "r2", role: "tutor", content: "reply", createdAt: "2026-12-03" },
+    chat: { ...base.chat, version: 5 },
+    nextTurn: null,
+  });
+  assert.equal(detail.nextCursor, "older-page-2");
+  assert.equal(JSON.stringify(detail.messages.map(m => m.id)), JSON.stringify(["m1", "m2", "r2"]));
+  assert.equal(detail.chat.version, 5);
+});
+
+test("tutor send dedupes an existing message id without duplicating it", async () => {
+  const { appendSendResult } = await stateModule();
+  const existing = { id: "m2", role: "user", content: "again", createdAt: "2026-12-03" };
+  const detail = appendSendResult(
+    { chat: { id: "c", title: "t", saveHistory: true, version: 1 }, messages: [existing], nextCursor: null },
+    { userMessage: existing, tutorMessage: { id: "r2", role: "tutor", content: "reply", createdAt: "2026-12-03" }, chat: { id: "c", title: "t", saveHistory: true, version: 2 } },
+  );
+  assert.equal(JSON.stringify(detail.messages.map(m => m.id)), JSON.stringify(["m2", "r2"]));
+});
+
+test("tutor rename applies the bumped chat version without dropping messages or pagination", async () => {
+  const { applyChatMetadata } = await stateModule();
+  const detail = {
+    chat: { id: "c", title: "Old", saveHistory: true, version: 7 },
+    messages: [{ id: "m1", role: "user", content: "x", createdAt: "2026-12-03" }],
+    nextCursor: "page-3",
+  };
+  const next = applyChatMetadata(detail, { id: "c", title: "Renamed", saveHistory: true, version: 8 });
+  assert.equal(next.chat.title, "Renamed");
+  assert.equal(next.chat.version, 8);
+  assert.equal(next.nextCursor, "page-3");
+  assert.equal(JSON.stringify(next.messages.map(m => m.id)), JSON.stringify(["m1"]));
+});
+
 test("Tutor API failures propagate instead of silently selecting preview data", async () => {
   const error = Object.assign(new Error("Unavailable"), { status: 503 });
   const fail = async () => { throw error; };

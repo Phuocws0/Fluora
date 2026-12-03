@@ -187,9 +187,14 @@ export const tutorApi: TutorService = {
     const result = await getJson<ApiChatDetail>(`/tutor/chats/${id(chatId)}?limit=50${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`);
     return mapChatDetail(result);
   },
-  rename: (chatId, title, expectedVersion) => patchJson(`/tutor/chats/${id(chatId)}`, { title, expectedVersion }),
-  setChatSaving: (chatId, saveHistory, expectedVersion) =>
-    patchJson(`/tutor/chats/${id(chatId)}`, { saved: saveHistory, expectedVersion }),
+  rename: async (chatId, title, expectedVersion) => {
+    const result = await patchJson<{ chat: ApiChat }>(`/tutor/chats/${id(chatId)}`, { title, expectedVersion });
+    return { chat: mapChat(result.chat) };
+  },
+  setChatSaving: async (chatId, saveHistory, expectedVersion) => {
+    const result = await patchJson<{ chat: ApiChat }>(`/tutor/chats/${id(chatId)}`, { saved: saveHistory, expectedVersion });
+    return { chat: mapChat(result.chat) };
+  },
   hint: (chatId, step) =>
     getJson<{ step: number; text: string; lastStep: boolean; chatVersion?: number; turnKey?: string }>(
       `/tutor/chats/${id(chatId)}/hints?step=${step}`,

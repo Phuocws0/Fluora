@@ -12,6 +12,7 @@ import type {
   TutorNote,
   TutorService,
 } from "./tutor.types";
+import { appendSendResult, applyChatMetadata } from "./tutor-state";
 import {
   ActionState,
   Button,
@@ -195,28 +196,7 @@ function TutorWorkspace({
         ...(turn ? { turnId: turn.id, branchId: turn.branchId } : {}),
         ...(choice ? { choiceId: choice.id } : {}),
       });
-      const tutorMessage = {
-        ...result.tutorMessage,
-        feedback: result.tutorMessage.feedback ?? result.feedback,
-      };
-      const nextMessages = [...new Map([...current.messages, result.userMessage, tutorMessage].map(item => [item.id, item])).values()];
-      const latestLearnerMessageId = [...nextMessages].reverse().find((item) => item.role === "user")?.id;
-      setActive({
-        chat: {
-          ...current.chat,
-          ...(result.chat ?? {}),
-          nextTurn: result.nextTurn ?? null,
-        },
-        messages: nextMessages.map((item) =>
-          current.chat.scenarioId && item.role === "user"
-            ? {
-                ...item,
-                canEdit: item.id === latestLearnerMessageId,
-                canDelete: item.id === latestLearnerMessageId,
-              }
-            : item,
-        ),
-      });
+      setActive(appendSendResult(current, result));
       setHintSteps({});
       setLiveHints({});
       setMessage("");
@@ -288,8 +268,26 @@ function TutorWorkspace({
         : "Unsent text will be discarded. Saved chats remain subject to your privacy preference.",
       exit,
     );
+  const composerVisible =
+    tab === "chat" &&
+    !!active &&
+    (!active.chat.nextTurn?.completed || learningContext.kind === "explain");
   return (
-    <Page title="Flo Tutor" back={false} footer="navigator" scrollRef={chatScrollRef}>
+    <Page
+      title="Flo Tutor"
+      back={false}
+      footer="navigator"
+      scrollRef={chatScrollRef}
+      action={
+        composerVisible
+          ? {
+              label: a.busy ? "Waiting for Flo…" : "Send",
+              onPress: () => send(),
+              disabled: a.busy || !message.trim(),
+            }
+          : undefined
+      }
+    >
       {preview && <Text style={ui.error}>PREVIEW · These example chats are not saved to your account.</Text>}
       <View style={ui.row}>
         <Button label="Exit" disabled={a.busy} onPress={leave} />
@@ -381,12 +379,16 @@ function TutorWorkspace({
                           const update = () =>
                             void a.run(
                               async () => {
-                                await service.setChatSaving(
+                                const result = await service.setChatSaving(
                                   active.chat.id,
                                   value,
                                   active.chat.version,
                                 );
-                                setActive(await service.chat(active.chat.id));
+                                setActive((current) =>
+                                  current?.chat.id === active.chat.id
+                                    ? applyChatMetadata(current, result.chat)
+                                    : current,
+                                );
                                 await r.refresh();
                               },
                               value
@@ -441,11 +443,16 @@ function TutorWorkspace({
                               },
                             ],
                             save: async (v) => {
-                              await service.rename(active.chat.id, v.title);
-                              setActive({
-                                ...active,
-                                chat: { ...active.chat, title: v.title },
-                              });
+                              const result = await service.rename(
+                                active.chat.id,
+                                v.title,
+                                active.chat.version,
+                              );
+                              setActive((value) =>
+                                value?.chat.id === active.chat.id
+                                  ? applyChatMetadata(value, result.chat)
+                                  : value,
+                              );
                               await r.refresh();
                             },
                           })
@@ -647,11 +654,6 @@ function TutorWorkspace({
                         style={ui.input}
                         editable={!a.busy}
                       />
-                      <Button
-                        label={a.busy ? "Waiting for Flo…" : "Send"}
-                        disabled={a.busy || !message.trim()}
-                        onPress={() => send()}
-                      />
                     </>
                   )}
                 </>
@@ -739,8 +741,12 @@ function TutorWorkspace({
                             },
                           ],
                           save: async (v) => {
-                            await service.rename(c.id, v.title, c.version);
-                            if (active?.chat.id === c.id) setActive(await service.chat(c.id));
+                            const result = await service.rename(c.id, v.title, c.version);
+                            setActive((current) =>
+                              current?.chat.id === c.id
+                                ? applyChatMetadata(current, result.chat)
+                                : current,
+                            );
                             await r.refresh();
                           },
                         })

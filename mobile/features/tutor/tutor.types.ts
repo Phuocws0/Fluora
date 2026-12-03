@@ -73,8 +73,8 @@ export interface TutorService {
   chats(cursor?: string): Promise<{ chats: Chat[]; nextCursor?: string | null }>;
   createChat(scenarioId?: string): Promise<{ chat: Chat }>;
   chat(chatId: string, cursor?: string): Promise<ChatDetail>;
-  rename(chatId: string, title: string, expectedVersion?: number): Promise<unknown>;
-  setChatSaving(chatId: string, saveHistory: boolean, expectedVersion?: number): Promise<unknown>;
+  rename(chatId: string, title: string, expectedVersion?: number): Promise<{ chat: Chat }>;
+  setChatSaving(chatId: string, saveHistory: boolean, expectedVersion?: number): Promise<{ chat: Chat }>;
   hint?(chatId: string, step: number): Promise<{ step: number; text: string; lastStep: boolean; chatVersion?: number; turnKey?: string }>;
   send(
     chatId: string,
