@@ -1,7 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import type { ReactNode, RefObject } from "react";
-import { ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View, type ScrollViewInstance } from "react-native";
+import { ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, useWindowDimensions, View, type ScrollViewInstance } from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAuth } from "../auth/AuthContext";
 import { LocalizedPressable as Pressable, LocalizedText as Text } from "../i18n/i18n";
@@ -21,6 +21,10 @@ export const font = {
   bold: "Nunito_700Bold",
   heavy: "Nunito_800ExtraBold",
 };
+
+// The absolute tab bar and fixed actions must reserve the same space.
+export const GARDEN_TAB_BAR = { height: 54, bottomMargin: 16, actionGap: 8 } as const;
+export const gardenTabBarHeight = (fontScale: number) => GARDEN_TAB_BAR.height + 70 * Math.max(0, fontScale - 1);
 
 type Action = { label: string; onPress: () => void; disabled?: boolean };
 export type GardenTab = "Learn" | "Practice" | "Tutor" | "League" | "Profile";
@@ -70,6 +74,7 @@ export function Page({ title, children, back = true, onBack, eyebrow = "YOUR PER
   translateTitle?: boolean;
 }) {
   const insets = useSafeAreaInsets();
+  const { fontScale } = useWindowDimensions();
   const topPadding = Math.max(0, 24 - Math.max(0, insets.top - 24));
   const scrollBottomPadding = !showFooter && !action ? 84 : 28;
   return <SafeAreaView edges={["top", "bottom"]} style={styles.safe}>
@@ -82,7 +87,7 @@ export function Page({ title, children, back = true, onBack, eyebrow = "YOUR PER
         <Text translate={translateTitle} style={styles.title}>{title}</Text>
         {children}
       </ScrollView>
-      {action && <View style={[styles.action, !showFooter && styles.actionAboveExternalTabs]}><GardenButton {...action} /></View>}
+      {action && <View style={[styles.action, !showFooter && { paddingBottom: gardenTabBarHeight(fontScale) + GARDEN_TAB_BAR.bottomMargin + GARDEN_TAB_BAR.actionGap }]}><GardenButton {...action} /></View>}
       {showFooter && <GardenFooter activeTab={activeTab} />}
     </KeyboardAvoidingView>
   </SafeAreaView>;
@@ -116,9 +121,8 @@ const styles = StyleSheet.create({
   primary: { height: 56, backgroundColor: garden.green, borderRadius: 16, alignItems: "center", justifyContent: "center", shadowColor: garden.forest, shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.16, shadowRadius: 0, elevation: 3 },
   primaryText: { color: garden.ink, fontFamily: font.bold, fontSize: 16, lineHeight: 24 },
   action: { paddingHorizontal: 24, paddingTop: 8, paddingBottom: 10, backgroundColor: "white" },
-  actionAboveExternalTabs: { paddingBottom: 58 },
-  footer: { height: 54, marginHorizontal: 24, marginBottom: 4, borderRadius: 20, backgroundColor: "white", flexDirection: "row", alignItems: "center", justifyContent: "space-between", shadowColor: garden.forest, shadowOpacity: 0.07, shadowRadius: 16, shadowOffset: { width: 0, height: 2 }, elevation: 2 },
-  tab: { width: 62, height: 46, borderRadius: 14, alignItems: "center", justifyContent: "center", gap: 2 },
+  footer: { minHeight: 54, paddingVertical: 4, marginHorizontal: 24, marginBottom: 4, borderRadius: 20, backgroundColor: "white", flexDirection: "row", alignItems: "center", justifyContent: "space-between", shadowColor: garden.forest, shadowOpacity: 0.07, shadowRadius: 16, shadowOffset: { width: 0, height: 2 }, elevation: 2 },
+  tab: { flex: 1, minHeight: 46, paddingVertical: 4, borderRadius: 14, alignItems: "center", justifyContent: "center", gap: 2 },
   activeTab: { backgroundColor: garden.mint },
-  tabText: { color: garden.muted, fontFamily: font.bold, fontSize: 11, lineHeight: 16 },
+  tabText: { color: garden.muted, fontFamily: font.bold, fontSize: 11, lineHeight: 16, textAlign: "center" },
 });

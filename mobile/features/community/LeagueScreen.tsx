@@ -1,7 +1,7 @@
 import { useLiveResource } from "./useLiveResource";
 import { useCallback, useState } from "react";
 import { router } from "expo-router";
-import { StyleSheet, View } from "react-native";
+import { StyleSheet, useWindowDimensions, View } from "react-native";
 import { community } from "./community.service";
 import {
   ActionState,
@@ -23,6 +23,7 @@ export default function LeagueScreen() {
 
 function LeagueHome() {
   const { language } = useAppLanguage();
+  const { fontScale } = useWindowDimensions();
   const [scope, setScope] = useState<"league" | "friends">("league");
   const [detailsVisible, setDetailsVisible] = useState(false);
   const action = useAction();
@@ -51,7 +52,7 @@ function LeagueHome() {
       <View style={styles.board}>
         {!d.entries.length && <Empty text="No visible standings yet." />}
         {d.entries.slice(0, detailsVisible ? d.entries.length : 5).map((row) => <View key={row.user.id} style={[styles.entryRow, row.isCurrentUser && styles.entryCurrent]}>
-          <Text style={styles.entryRank}>{String(row.rank).padStart(2, "0")}</Text>
+          <Text numberOfLines={1} style={[styles.entryRank, { width: 24 * Math.max(1, fontScale) }]}>{String(row.rank).padStart(2, "0")}</Text>
           <Pressable accessibilityRole="button" disabled={row.isCurrentUser} onPress={() => router.push({ pathname: "/community/users/[userId]", params: { userId: row.user.id } })} style={styles.entryNameButton}>
             <Text numberOfLines={1} style={styles.entryName}>{row.user.displayName ?? "Learner"}{row.isCurrentUser ? " · You" : ""}</Text>
           </Pressable>
@@ -110,8 +111,8 @@ function LeagueHome() {
 
 const styles = StyleSheet.create({
   leagueSubtitle: { color: garden.muted, fontFamily: font.body, fontSize: 15, lineHeight: 22, marginTop: 12 },
-  rankPill: { alignItems: "center", backgroundColor: garden.mint, borderRadius: 16, height: 30, justifyContent: "center", marginTop: 19 },
-  rankPillText: { color: garden.forest, fontFamily: font.bold, fontSize: 10, lineHeight: 15 },
+  rankPill: { alignItems: "center", backgroundColor: garden.mint, borderRadius: 16, minHeight: 30, paddingHorizontal: 8, paddingVertical: 6, justifyContent: "center", marginTop: 19 },
+  rankPillText: { color: garden.forest, fontFamily: font.bold, fontSize: 10, lineHeight: 15, textAlign: "center" },
   board: { gap: 12, marginTop: 26 },
   entryRow: { alignItems: "center", borderRadius: 16, flexDirection: "row", gap: 14, minHeight: 52, paddingHorizontal: 16 },
   entryCurrent: { backgroundColor: garden.mint, minHeight: 66 },

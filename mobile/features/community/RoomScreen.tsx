@@ -1,5 +1,5 @@
 import { useLiveResource } from "./useLiveResource";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { router } from "expo-router";
 import { View } from "react-native";
 import { community } from "./community.service";
@@ -34,6 +34,7 @@ export default function RoomScreen({ roomId }: { roomId: string }) {
   );
   const a = useAction();
   const [editor, setEditor] = useState<EditorSpec | null>(null);
+  useEffect(() => { if (r.error && !r.data) setEditor(null); }, [r.error, r.data]);
   const room = r.data?.room;
   const editPoll = (poll?: Poll) =>
     setEditor({

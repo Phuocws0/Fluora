@@ -215,6 +215,7 @@ export function FriendProfileScreen({ userId }: { userId: string }) {
           <Copy translate={!u.bio}>{u.bio ?? "No bio yet."}</Copy>
           <Copy>Connection: {u.relationship}</Copy>
           <Card>
+            {u.progress && <Copy translate={false}>CEFR: {u.progress.startingLevel ?? "—"}</Copy>}
             <Copy>
               {u.progress
                 ? `${u.progress.totalXp} XP · ${u.progress.weeklyXp} weekly XP · ${u.progress.currentStreak} day streak`

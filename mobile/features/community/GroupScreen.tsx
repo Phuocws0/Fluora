@@ -1,5 +1,5 @@
 import { useLiveResource } from "./useLiveResource";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { router } from "expo-router";
 import { View } from "react-native";
 import { community } from "./community.service";
@@ -40,6 +40,7 @@ export default function GroupScreen({ groupId }: { groupId: string }) {
       return { group, ...members, ...challenge };
     }, [groupId]),
   );
+  useEffect(() => { if (r.error && !r.data) setEditor(null); }, [r.error, r.data]);
   const g = r.data?.group;
   const c = r.data?.challenge;
   const owner = g?.myRole === "owner";

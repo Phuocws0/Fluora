@@ -1,5 +1,5 @@
 import { useLivePages } from "./useLiveResource";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { router } from "expo-router";
 import { View } from "react-native";
 import { postFeed } from "./community.service";
@@ -42,6 +42,9 @@ export function PostFeed({
   const [body, setBody] = useState("");
   const [reply, setReply] = useState<Post | null>(null);
   const [editor, setEditor] = useState<EditorSpec | null>(null);
+  useEffect(() => {
+    if (r.error && !r.data) { setEditor(null); setReply(null); }
+  }, [r.error, r.data]);
   const cursor = r.data?.nextBefore ?? null;
   const items = r.data?.items ?? [];
   return (
@@ -55,7 +58,7 @@ export function PostFeed({
       </View>
       <ResourceState resource={r} />
       <ActionState action={a} />
-      {writable ? (
+      {r.data && (writable ? (
         <>
           <TextInput
             accessibilityLabel="Write a message"
@@ -90,7 +93,7 @@ export function PostFeed({
         </>
       ) : (
         <Copy>Join the open room before sending messages.</Copy>
-      )}
+      ))}
       {r.data && !r.loading && (
         <>
           {!items.length && (

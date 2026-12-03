@@ -1,5 +1,5 @@
 import { useLiveResource } from "./useLiveResource";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { ScrollView, View } from "react-native";
 import { community } from "./community.service";
 import type { BoardNote, Task } from "./community.types";
@@ -37,6 +37,7 @@ export default function BoardScreen({ groupId }: { groupId: string }) {
   );
   const a = useAction();
   const [editor, setEditor] = useState<EditorSpec | null>(null);
+  useEffect(() => { if (r.error && !r.data) setEditor(null); }, [r.error, r.data]);
   const taskEditor = (task?: Task) =>
     setEditor({
       title: task ? "Rename task" : "Add task",
@@ -107,8 +108,10 @@ export default function BoardScreen({ groupId }: { groupId: string }) {
           disabled={a.busy || r.loading}
           onPress={() => void r.refresh()}
         />
-        <Button label="Add task" onPress={() => taskEditor()} />
-        <Button label="Add note" onPress={() => noteEditor()} />
+        {r.data && <>
+          <Button label="Add task" onPress={() => taskEditor()} />
+          <Button label="Add note" onPress={() => noteEditor()} />
+        </>}
       </View>
       {r.data && (
         <>

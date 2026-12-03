@@ -215,6 +215,7 @@ try {
   assert.equal((await call(showcase.token,"GET","/leagues/current")).league.rank,league.rank,"privacy never changes the canonical promotion rank");
 
   const profile=(await call(showcase.token,"GET",`/users/${showcaseId}`)).user;
+  assert.equal(profile.progress.startingLevel,"A2");assert.equal(profile.settings,undefined);
   assert(profile.achievements.length>0); for(const badge of profile.achievements) assert.equal(typeof badge.id,"string");
   const privateId=(await db.query('SELECT id FROM "User" WHERE email=$1',["demo.private@fluora.local"])).rows[0].id;
   await call(a.token,"GET",`/users/${privateId}`,undefined,403);
@@ -229,9 +230,10 @@ try {
   const duplicate=await call(a.token,"POST",`/lessons/${firstLesson}/complete`,{}); assert.equal(duplicate.alreadyCompleted,true);
   let notices=await call(b.token,"GET","/notifications");
   assert.equal(notices.notifications.filter(n=>n.type==="friend_activity" && n.data.actorId===a.id).length,1);
-  await call(a.token,"PATCH","/users/me/settings",{progressVisibility:"private"});
+  await call(a.token,"PATCH","/users/me/settings",{progressVisibility:"private",startingLevel:"C1"});
   assert.equal((await call(b.token,"GET","/notifications")).notifications.some(n=>n.type==="friend_activity" && n.data.actorId===a.id),false);
-  assert.equal((await call(b.token,"GET",`/users/${a.id}`)).user.progress,null);
+  const hiddenProgress=(await call(b.token,"GET",`/users/${a.id}`)).user;
+  assert.equal(hiddenProgress.progress,null);assert.equal(hiddenProgress.startingLevel,undefined);assert.equal(hiddenProgress.settings,undefined);
   await call(a.token,"PATCH","/users/me/settings",{progressVisibility:"friends"});
   await call(b.token,"PATCH","/users/me/settings",{notifyFriendActivity:false});
   const secondLesson=(await db.query('SELECT id FROM lessons WHERE id<>$1 ORDER BY "order",id LIMIT 1',[firstLesson])).rows[0].id;

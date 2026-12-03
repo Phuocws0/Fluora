@@ -1,3 +1,5 @@
+import type { LearnerSettings } from "../onboarding/onboarding.types";
+
 export type Person = {
   id: string;
   displayName: string | null;
@@ -83,7 +85,7 @@ export type Relationship =
 export type Profile = Person & {
   bio: string | null;
   relationship: Relationship;
-  progress: Progress | null;
+  progress: (Progress & Pick<LearnerSettings, "startingLevel">) | null;
   achievements: { id: string; slug: string; title: string; earnedAt: string }[] | null;
 };
 export type Friend = Person & { progress: Progress | null };
