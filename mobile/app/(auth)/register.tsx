@@ -1,22 +1,73 @@
-import { useState } from "react";
-import { ActivityIndicator, StyleSheet, View } from "react-native";
-import { useRouter } from "expo-router";
+import { AuthLoading } from "../../features/auth/AuthLoading";
+import { useEffect, useRef, useState } from "react";
+import { ActivityIndicator, Image, StyleSheet, View } from "react-native";
+import { Redirect, useLocalSearchParams, usePreventRemove, useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
-import { ApiError } from "../../services/api";
+import { authErrorMessage } from "../../features/auth/auth-error";
+import { loadRegistrationDraft, saveRegistrationDraft, clearRegistrationDraft } from "../../features/auth/registration-draft";
 import { useAuth } from "../../features/auth/AuthContext";
-import { loadOnboardingDraft } from "../../features/onboarding/onboarding.storage";
+import { loadOnboardingDraft, saveOnboardingDraft } from "../../features/onboarding/onboarding.storage";
 import { ScreenContainer } from "../../components/ScreenContainer";
 import { LocalizedPressable as Pressable, LocalizedText as Text, LocalizedTextInput as TextInput } from "../../features/i18n/i18n";
 
 export default function RegisterScreen() {
   const router = useRouter();
-  const { register } = useAuth();
+  const pending = useRef(false);
+  const { register, user, settings, isAuthenticated, isLoading } = useAuth();
+  const { onboarding } = useLocalSearchParams<{ onboarding?: string }>();
+  const fromOnboarding = onboarding === "1";
+  const [restored, setRestored] = useState(false);
+  const [leaving, setLeaving] = useState(false);
+  const [created, setCreated] = useState(false);
+  const started = useRef(false);
 
   const [displayName, setDisplayName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    if (!isLoading && !isAuthenticated) {
+      void loadRegistrationDraft().then((saved) => {
+        if (!active) return;
+        if (saved?.fromOnboarding === fromOnboarding) {
+          setDisplayName(saved.displayName);
+          setEmail(saved.email);
+        }
+        setRestored(true);
+      });
+    }
+    return () => { active = false; };
+  }, [fromOnboarding, isAuthenticated, isLoading]);
+
+  useEffect(() => {
+    if (restored && !started.current && !isAuthenticated) {
+      void saveRegistrationDraft({ displayName, email, fromOnboarding });
+    }
+  }, [displayName, email, fromOnboarding, restored, isAuthenticated]);
+
+  // Route removal covers the back button, hardware Back and swipe gestures.
+  usePreventRemove(!leaving && !isAuthenticated && !created, async ({ repeat }) => {
+    if (pending.current) return;
+    pending.current = true;
+    try {
+      if (fromOnboarding) {
+        const progress = await loadOnboardingDraft(null);
+        if (progress?.destination === "register") {
+          await saveOnboardingDraft(null, { step: progress.step, draft: progress.draft });
+        }
+      }
+      await clearRegistrationDraft();
+      setLeaving(true);
+      repeat();
+    } catch {
+      setError("Your setup could not be saved. Please try again.");
+    } finally {
+      pending.current = false;
+    }
+  });
 
   const validate = (): string | null => {
     const trimmedName = displayName.trim();
@@ -54,28 +105,53 @@ export default function RegisterScreen() {
       return;
     }
 
+    if (pending.current) return;
+    pending.current = true;
+    started.current = true;
     setIsSubmitting(true);
     try {
-      const draft = await loadOnboardingDraft();
+      const progress = fromOnboarding ? await loadOnboardingDraft(null) : null;
       await register(
         displayName.trim(),
         email.trim(),
         password,
-        draft ?? undefined,
+        progress?.step === 8 && progress.destination === "register" ? progress.draft : undefined,
       );
-      router.replace("/(auth)/verify-email");
+      setPassword("");
+      setCreated(true);
     } catch (cause) {
-      setError(
-        cause instanceof ApiError
-          ? cause.message
-          : cause instanceof Error
-          ? cause.message
-          : "Failed to create account.",
-      );
+      started.current = false;
+      setError(authErrorMessage(cause, "register"));
     } finally {
+      pending.current = false;
       setIsSubmitting(false);
     }
   }
+
+  if (isSubmitting) return <AuthLoading title="Creating your account..." />;
+
+  if (created) return (
+    <ScreenContainer fixedFooterBottom={20} fixedFooter={
+      <Pressable accessibilityRole="button" style={styles.primaryButton} onPress={() => router.replace("/(auth)/verify-email")}>
+        <Text style={styles.primaryButtonText}>Verify email</Text>
+      </Pressable>
+    }>
+      <Image accessible={false} source={require("../../assets/fluora-flo-sprout.png")}
+        style={{ width: 136, height: 136, alignSelf: "center" }} resizeMode="contain" />
+      <Text style={styles.title}>Welcome to Fluora!</Text>
+      <Text style={styles.description}>Your account has been created.</Text>
+      <View style={styles.inputCard}>
+        <Text translate={false} style={styles.label}>{user?.displayName}</Text>
+        <Text translate={false} style={styles.description}>{user?.email}</Text>
+      </View>
+      {settings?.onboardingCompleted && <View style={styles.inputCard}>
+        <Text style={styles.label}>Starting Level:</Text><Text translate={false}>{settings.startingLevel}</Text>
+        <Text style={styles.label}>Daily Goal:</Text><Text>{settings.dailyGoalMinutes} min</Text>
+      </View>}
+    </ScreenContainer>
+  );
+  if (isAuthenticated && !started.current) return <Redirect href="/" />;
+  if (!restored || isLoading) return <ActivityIndicator style={{ flex: 1 }} />;
 
   return (
     <ScreenContainer contentTopPadding={32} fixedFooterBottom={20} fixedFooter={
@@ -87,15 +163,19 @@ export default function RegisterScreen() {
           onPress={handleRegister}
           style={({ pressed }) => [styles.primaryButton, pressed && !isSubmitting ? styles.primaryButtonPressed : null, isSubmitting && styles.disabled]}
         >
-          {isSubmitting ? <ActivityIndicator color="#20352b" /> : <Text style={styles.primaryButtonText}>Create account</Text>}
+          <Text style={styles.primaryButtonText}>Create account</Text>
         </Pressable>
         <Text style={styles.footerBrand}>FLUORA · GROW AT YOUR OWN PACE</Text>
       </View>
     }>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel="Back to welcome"
-        onPress={() => router.replace("/(auth)/welcome")}
+        accessibilityLabel="Back"
+        disabled={isSubmitting}
+        onPress={() => {
+          if (router.canGoBack()) router.back();
+          else router.replace(fromOnboarding ? "/(auth)/onboarding" : "/(auth)/welcome");
+        }}
         style={styles.backButton}
       >
         <Ionicons name="arrow-back" size={20} color="#236c19" />
@@ -189,11 +269,8 @@ export default function RegisterScreen() {
           </View>
           </View>
         </View>
-        <Text style={styles.passwordHint}>8+ characters · One number</Text>
+        <Text style={styles.passwordHint}>Use 8–128 characters.</Text>
 
-        <View style={styles.termsPill}>
-          <Text style={styles.termsText}>Agree to Terms & Privacy</Text>
-        </View>
 
       </View>
     </ScreenContainer>
@@ -328,22 +405,6 @@ const styles = StyleSheet.create({
     minHeight: 32,
     paddingHorizontal: 0,
     paddingVertical: 2,
-  },
-  termsPill: {
-    minHeight: 34,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-    borderRadius: 17,
-    backgroundColor: "#eaf8de",
-    paddingHorizontal: 12,
-    marginTop: 13,
-  },
-  termsText: {
-    fontFamily: "Nunito_700Bold",
-    color: "#236c19",
-    fontSize: 12,
-    fontWeight: "700",
   },
   primaryButton: {
     alignItems: "center",

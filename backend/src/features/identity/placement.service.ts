@@ -1,4 +1,6 @@
 import { prisma } from "../../db/prisma.js";
+import { createHash, randomUUID } from "node:crypto";
+import { HttpError } from "../../http/errors.js";
 import type { Prisma } from "../../generated/prisma/client.js";
 import { PLACEMENT_QUESTIONS, PLACEMENT_SKILLS, PLACEMENT_VERSION, type PlacementSkill } from "./placement.questions.js";
 
@@ -10,7 +12,8 @@ export type PlacementResult = { level: string; skillBaseline: SkillScore[] };
 export function listQuestions() {
   return {
     version: PLACEMENT_VERSION,
-    questions: PLACEMENT_QUESTIONS.map(({ answer: _answer, ...question }) => question),
+    submissionId: randomUUID(),
+    questions: PLACEMENT_QUESTIONS.map(({ answer: _answer, explanation: _explanation, ...question }) => question),
   };
 }
 
@@ -39,21 +42,38 @@ export function score(answers: PlacementAnswer[]): PlacementResult {
   return { level: levelFor((100 * correct) / PLACEMENT_QUESTIONS.length), skillBaseline };
 }
 
-export async function submitAttempt(userId: string | undefined, answers: PlacementAnswer[]) {
+export async function submitAttempt(userId: string | undefined, answers: PlacementAnswer[], submissionId?: string) {
   const result = score(answers);
   if (!userId) return { attemptId: null, ...result };
 
-  const attempt = await prisma.placementAttempt.create({
-    data: {
+  const data = {
       userId,
       questionSetVersion: PLACEMENT_VERSION,
       answers: answers as Prisma.InputJsonValue,
       level: result.level,
       skillBaseline: result.skillBaseline as Prisma.InputJsonValue,
-    },
-    select: { id: true },
-  });
-  return { attemptId: attempt.id, ...result };
+  };
+  if (!submissionId) {
+    const attempt = await prisma.placementAttempt.create({ data, select: { id: true } });
+    return { attemptId: attempt.id, ...result };
+  }
+
+  // Account-scoped UUIDv8. The primary key also serializes concurrent retries.
+  const hash = createHash("sha256").update(userId + "/" + submissionId.toLowerCase()).digest();
+  hash[6] = (hash[6] & 0x0f) | 0x80;
+  hash[8] = (hash[8] & 0x3f) | 0x80;
+  const hex = hash.toString("hex", 0, 16);
+  const id = [hex.slice(0, 8), hex.slice(8, 12), hex.slice(12, 16), hex.slice(16, 20), hex.slice(20)].join("-");
+  const inserted = await prisma.placementAttempt.createMany({ data: { ...data, id }, skipDuplicates: true });
+  if (inserted.count) return { attemptId: id, ...result };
+
+  const previous = await prisma.placementAttempt.findFirstOrThrow({ where: { id, userId } });
+  const previousAnswers = previous.answers as PlacementAnswer[];
+  if (previousAnswers.length !== answers.length || !answers.every(a =>
+    previousAnswers.some(p => p.questionId === a.questionId && p.optionId === a.optionId))) {
+    throw new HttpError(409, "PLACEMENT_CONFLICT", "This placement submission was already used with different answers.");
+  }
+  return { attemptId: id, level: previous.level, skillBaseline: parseSkillScores(previous.skillBaseline) };
 }
 
 export async function listAttempts(userId: string) {

@@ -8,6 +8,7 @@ export type PlacementQuestion = {
   prompt: string;
   options: Array<{ id: string; label: string }>;
   answer: string;
+  explanation: string;
 };
 
 export const PLACEMENT_VERSION = 1;
@@ -17,6 +18,7 @@ export const PLACEMENT_SKILLS: readonly PlacementSkill[] = ["vocabulary", "gramm
 export const PLACEMENT_QUESTIONS: readonly PlacementQuestion[] = [
   {
     id: "vocab-1",
+    explanation: "A bakery sells bread.",
     skill: "vocabulary",
     prompt: "Choose the word that means a place where you buy bread.",
     options: [{ id: "a", label: "Bakery" }, { id: "b", label: "Library" }, { id: "c", label: "Pharmacy" }, { id: "d", label: "Garage" }],
@@ -24,6 +26,7 @@ export const PLACEMENT_QUESTIONS: readonly PlacementQuestion[] = [
   },
   {
     id: "vocab-2",
+    explanation: "Cheap means low in price.",
     skill: "vocabulary",
     prompt: "Which word is the opposite of \"expensive\"?",
     options: [{ id: "a", label: "Heavy" }, { id: "b", label: "Cheap" }, { id: "c", label: "Quiet" }, { id: "d", label: "Early" }],
@@ -31,6 +34,7 @@ export const PLACEMENT_QUESTIONS: readonly PlacementQuestion[] = [
   },
   {
     id: "vocab-3",
+    explanation: "In English, we make an appointment.",
     skill: "vocabulary",
     prompt: "\"I need to ___ an appointment with the doctor.\"",
     options: [{ id: "a", label: "do" }, { id: "b", label: "take" }, { id: "c", label: "make" }, { id: "d", label: "give" }],
@@ -38,6 +42,7 @@ export const PLACEMENT_QUESTIONS: readonly PlacementQuestion[] = [
   },
   {
     id: "grammar-1",
+    explanation: "In the present simple, go becomes goes after she.",
     skill: "grammar",
     prompt: "\"She ___ to work every day.\"",
     options: [{ id: "a", label: "go" }, { id: "b", label: "goes" }, { id: "c", label: "going" }, { id: "d", label: "gone" }],
@@ -45,6 +50,7 @@ export const PLACEMENT_QUESTIONS: readonly PlacementQuestion[] = [
   },
   {
     id: "grammar-2",
+    explanation: "Yesterday refers to the past. The past tense of see is saw.",
     skill: "grammar",
     prompt: "\"Yesterday we ___ a great film.\"",
     options: [{ id: "a", label: "see" }, { id: "b", label: "have seen" }, { id: "c", label: "saw" }, { id: "d", label: "seeing" }],
@@ -52,6 +58,7 @@ export const PLACEMENT_QUESTIONS: readonly PlacementQuestion[] = [
   },
   {
     id: "grammar-3",
+    explanation: "An imagined situation with would takes the past form had.",
     skill: "grammar",
     prompt: "\"If I ___ more time, I would learn Japanese.\"",
     options: [{ id: "a", label: "have" }, { id: "b", label: "had" }, { id: "c", label: "will have" }, { id: "d", label: "am having" }],
@@ -59,6 +66,7 @@ export const PLACEMENT_QUESTIONS: readonly PlacementQuestion[] = [
   },
   {
     id: "reading-1",
+    explanation: "Tuesday is a weekday. The café closes at 3 pm.",
     skill: "reading",
     prompt: "\"The café opens at 8 and closes at 3 on weekdays.\" When can you get coffee at 4 pm on Tuesday?",
     options: [{ id: "a", label: "Yes, it is open" }, { id: "b", label: "No, it is closed" }, { id: "c", label: "Only on Tuesday" }],
@@ -66,6 +74,7 @@ export const PLACEMENT_QUESTIONS: readonly PlacementQuestion[] = [
   },
   {
     id: "reading-2",
+    explanation: "Tom walked because he missed his bus.",
     skill: "reading",
     prompt: "\"Tom missed the bus, so he walked and arrived late.\" Why was Tom late?",
     options: [{ id: "a", label: "He overslept" }, { id: "b", label: "He missed the bus" }, { id: "c", label: "The bus was late" }],
@@ -73,6 +82,7 @@ export const PLACEMENT_QUESTIONS: readonly PlacementQuestion[] = [
   },
   {
     id: "listening-1",
+    explanation: "The speaker gives both the distance and the side of the street.",
     skill: "listening",
     prompt: "Transcript: \"Excuse me, the station is two blocks ahead, on your left.\" Where is the station?",
     options: [{ id: "a", label: "Two blocks ahead, on the left" }, { id: "b", label: "Behind you" }, { id: "c", label: "Two blocks ahead, on the right" }],
@@ -80,6 +90,7 @@ export const PLACEMENT_QUESTIONS: readonly PlacementQuestion[] = [
   },
   {
     id: "listening-2",
+    explanation: "To take away means to go.",
     skill: "listening",
     prompt: "Transcript: \"Could I get a small latte to take away, please?\" What does the speaker want?",
     options: [{ id: "a", label: "A large tea" }, { id: "b", label: "A small latte to go" }, { id: "c", label: "A table for two" }],

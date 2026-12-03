@@ -1,0 +1,85 @@
+# QA #67 — auth, onboarding và placement
+
+**Nhánh:** `feat/issue-67-auth-onboarding`
+
+**Base đã tích hợp:** PR #86 merge tại `0af4a4f`
+
+**Thiết bị:** Android + Expo Go, API cục bộ và PostgreSQL dùng riêng cho QA
+
+**Ảnh Figma:** 48 node tại `issue-67/figma/`; **ảnh app:** 72 capture tại `issue-67/android/`.
+
+Bảng dưới ghép từng node Figma với capture runtime gần nhất theo đúng trạng thái. Đây là bằng chứng trạng thái/hành vi; chưa tạo overlay pixel cho tất cả node và không dùng bảng này làm tuyên bố pixel parity. Các frame overlay tĩnh ở Figma không nhất thiết là trạng thái runtime có thể capture nguyên dạng. Các capture loading thoáng qua không có ảnh riêng.
+
+## Bằng chứng theo node
+
+| Node | Trạng thái | Figma | Capture app / kết quả |
+|---|---|---|---|
+| 294-5331 | Motivation | [Figma](issue-67/figma/294-5331.png) · [overlay](issue-67/overlays/294-5331.png) | [390dp](issue-67/android/motivation.png), [360dp chữ lớn](issue-67/android/motivation-360-large-vi.png) |
+| 294-5352 | Starting level | [Figma](issue-67/figma/294-5352.png) · [overlay](issue-67/overlays/294-5352.png) | [390dp](issue-67/android/level.png), [360dp chữ lớn](issue-67/android/level-360-large-vi.png) |
+| 294-5373 | Daily goal | [Figma](issue-67/figma/294-5373.png) · [overlay](issue-67/overlays/294-5373.png) | [390dp](issue-67/android/goal.png), [360dp chữ lớn](issue-67/android/goal-360-large-vi.png) |
+| 294-5394 | Study reminder | [Figma](issue-67/figma/294-5394.png) · [overlay](issue-67/overlays/294-5394.png) | [390dp](issue-67/android/reminder.png), [360dp chữ lớn](issue-67/android/reminder-360-large-vi.png) |
+| 294-5412 | Create account | [Figma](issue-67/figma/294-5412.png) · [overlay](issue-67/overlays/294-5412.png) | [390dp](issue-67/android/register.png), [360dp](issue-67/android/register-clean-360-large-vi.png) |
+| 294-5438 | Sign in | [Figma](issue-67/figma/294-5438.png) · [overlay](issue-67/overlays/294-5438.png) | [390dp](issue-67/android/login-current-390.png), [360dp chữ lớn](issue-67/android/login-360-large-vi.png) |
+| 294-5460 | Verify email | [Figma](issue-67/figma/294-5460.png) | [expired token](issue-67/android/verify-expired.png), [verified](issue-67/android/verified.png); normal verification form capture unavailable |
+| 294-5481 | Forgot password | [Figma](issue-67/figma/294-5481.png) · [overlay](issue-67/overlays/294-5481.png) | [form](issue-67/android/forgot.png), [keyboard](issue-67/android/forgot-keyboard.png), [sent](issue-67/android/reset-sent.png) |
+| 294-7825 | App language | [Figma](issue-67/figma/294-7825.png) · [overlay](issue-67/overlays/294-7825.png) | [English](issue-67/android/language-en.png), [Vietnamese](issue-67/android/language-vi.png), [saved](issue-67/android/language-selected-success.png) |
+| 264-2114 | Daily time budget | [Figma](issue-67/figma/264-2114.png) · [overlay](issue-67/overlays/264-2114.png) | [390dp](issue-67/android/budget.png), [360dp chữ lớn](issue-67/android/budget-360-large-vi.png) |
+| 264-2213 | Learning promise | [Figma](issue-67/figma/264-2213.png) · [overlay](issue-67/overlays/264-2213.png) | [390dp](issue-67/android/promise.png), [360dp chữ lớn](issue-67/android/promise-360-large-vi.png) |
+| 294-10340 | Placement correct | [Figma](issue-67/figma/294-10340.png) · [overlay](issue-67/overlays/294-10340.png) | [correct](issue-67/android/placement-correct.png) |
+| 294-10346 | Placement retry | [Figma](issue-67/figma/294-10346.png) · [overlay](issue-67/overlays/294-10346.png) | [retry](issue-67/android/placement-retry.png) |
+| 294-10448 | Signup loading | [Figma](issue-67/figma/294-10448.png) | Trạng thái loading tồn tại trong UI; chưa capture riêng vì thoáng qua. |
+| 294-10457 | Sign-in loading | [Figma](issue-67/figma/294-10457.png) | Trạng thái loading tồn tại trong UI; chưa capture riêng vì thoáng qua. |
+| 294-11099 | Signup validation | [Figma](issue-67/figma/294-11099.png) · [overlay](issue-67/overlays/294-11099.png) | [validation](issue-67/android/register-validation.png), [360dp chữ lớn](issue-67/android/register-validation-360-large-vi.png) |
+| 294-11120 | Account created | [Figma](issue-67/figma/294-11120.png) | [welcome after registration](issue-67/android/account-welcome-360-large-vi.png) |
+| 294-11161 | Sign-in error | [Figma](issue-67/figma/294-11161.png) | Có xử lý lỗi trong UI; chưa có capture riêng ổn định sau khi chuyển sang bản dịch tài khoản mới. |
+| 294-11179 | Password reset success | [Figma](issue-67/figma/294-11179.png) | [reset form](issue-67/android/reset.png); reset hoàn tất được kiểm bằng HTTP smoke. |
+| 262-2033 | Splash | [Figma](issue-67/figma/262-2033.png) · [overlay](issue-67/overlays/262-2033.png) | [clean app capture](issue-67/android/splash-clean.png) |
+| 262-2052 | Welcome | [Figma](issue-67/figma/262-2052.png) · [overlay](issue-67/overlays/262-2052.png) | [clean app capture](issue-67/android/welcome-clean.png) |
+| 262-2070 | Course language | [Figma](issue-67/figma/262-2070.png) · [overlay](issue-67/overlays/262-2070.png) | [390dp](issue-67/android/course-language.png), [360dp chữ lớn](issue-67/android/course-language-360-large-vi.png) |
+| 262-2085 | Motivation | [Figma](issue-67/figma/262-2085.png) · [overlay](issue-67/overlays/262-2085.png) | [390dp](issue-67/android/motivation.png), [360dp chữ lớn](issue-67/android/motivation-360-large-vi.png) |
+| 262-2099 | Starting level | [Figma](issue-67/figma/262-2099.png) · [overlay](issue-67/overlays/262-2099.png) | [390dp](issue-67/android/level.png), [360dp chữ lớn](issue-67/android/level-360-large-vi.png) |
+| 262-2113 | Daily goal | [Figma](issue-67/figma/262-2113.png) · [overlay](issue-67/overlays/262-2113.png) | [390dp](issue-67/android/goal.png), [360dp chữ lớn](issue-67/android/goal-360-large-vi.png) |
+| 262-2127 | Study reminder | [Figma](issue-67/figma/262-2127.png) · [overlay](issue-67/overlays/262-2127.png) | [390dp](issue-67/android/reminder.png), [360dp chữ lớn](issue-67/android/reminder-360-large-vi.png) |
+| 262-2142 | Create account | [Figma](issue-67/figma/262-2142.png) · [overlay](issue-67/overlays/262-2142.png) | [390dp](issue-67/android/register.png), [360dp chữ lớn](issue-67/android/register-clean-360-large-vi.png) |
+| 262-2158 | Sign in | [Figma](issue-67/figma/262-2158.png) · [overlay](issue-67/overlays/262-2158.png) | [390dp](issue-67/android/login-current-390.png), [360dp chữ lớn](issue-67/android/login-360-large-vi.png) |
+| 262-2172 | Verify email | [Figma](issue-67/figma/262-2172.png) | [expired token](issue-67/android/verify-expired.png), [verified](issue-67/android/verified.png); normal verification form capture unavailable |
+| 262-2186 | Forgot password | [Figma](issue-67/figma/262-2186.png) · [overlay](issue-67/overlays/262-2186.png) | [form](issue-67/android/forgot.png), [keyboard](issue-67/android/forgot-keyboard.png) |
+| 262-2197 | Reset email sent | [Figma](issue-67/figma/262-2197.png) · [overlay](issue-67/overlays/262-2197.png) | [sent](issue-67/android/reset-sent.png) |
+| 262-2210 | Placement introduction | [Figma](issue-67/figma/262-2210.png) · [overlay](issue-67/overlays/262-2210.png) | [intro](issue-67/android/placement-intro.png) |
+| 262-2222 | Placement question | [Figma](issue-67/figma/262-2222.png) · [overlay](issue-67/overlays/262-2222.png) | [question](issue-67/android/placement-question.png), [resumed after restart](issue-67/android/placement-resumed.png) |
+| 262-2229 | Placement result | [Figma](issue-67/figma/262-2229.png) · [overlay](issue-67/overlays/262-2229.png) | [result](issue-67/android/placement-result.png), [onboarding summary](issue-67/android/summary.png) |
+| 262-4277 | App language | [Figma](issue-67/figma/262-4277.png) · [overlay](issue-67/overlays/262-4277.png) | [390dp](issue-67/android/language-current.png), [360dp chữ lớn](issue-67/android/language-selected-success.png) |
+| 262-4288 | English selected | [Figma](issue-67/figma/262-4288.png) · [overlay](issue-67/overlays/262-4288.png) | [English selected](issue-67/android/language-en-selected.png) |
+| 262-4300 | Vietnamese selected | [Figma](issue-67/figma/262-4300.png) · [overlay](issue-67/overlays/262-4300.png) | [Vietnamese selected](issue-67/android/language-vi-selected.png), [saved](issue-67/android/language-vi-saved.png) |
+| 262-4312 | Account welcome | [Figma](issue-67/figma/262-4312.png) | [current post-registration state](issue-67/android/account-welcome-360-large-vi.png); CTA/UI còn khác Figma. |
+| 262-4325 | Sign-up preferences | [Figma](issue-67/figma/262-4325.png) | Chưa triển khai frame này: draft có Username nhưng API/schema hiện không có trường username; cần quyết định scope/contract. |
+| 262-4337 | Signup validation | [Figma](issue-67/figma/262-4337.png) · [overlay](issue-67/overlays/262-4337.png) | [validation](issue-67/android/register-validation-360-large-vi.png) |
+| 262-4349 | Account created | [Figma](issue-67/figma/262-4349.png) | [current post-registration state](issue-67/android/account-welcome-360-large-vi.png); CTA/UI còn khác Figma. |
+| 262-4361 | Sign-in error | [Figma](issue-67/figma/262-4361.png) | Có xử lý lỗi trong UI; capture ổn định riêng còn thiếu. |
+| 262-4372 | Reset password | [Figma](issue-67/figma/262-4372.png) | [form](issue-67/android/reset.png), reset thành công đã kiểm bằng HTTP smoke. |
+| 262-4383 | Password reset success | [Figma](issue-67/figma/262-4383.png) | Reset thành công đã kiểm bằng HTTP smoke; chưa capture màn hình riêng. |
+| 262-4839 | Placement correct | [Figma](issue-67/figma/262-4839.png) · [overlay](issue-67/overlays/262-4839.png) | [correct](issue-67/android/placement-correct.png) |
+| 262-4844 | Placement retry | [Figma](issue-67/figma/262-4844.png) · [overlay](issue-67/overlays/262-4844.png) | [retry](issue-67/android/placement-retry.png) |
+| 262-4930 | Signup loading | [Figma](issue-67/figma/262-4930.png) | Trạng thái loading tồn tại trong UI; chưa capture riêng vì thoáng qua. |
+| 262-4935 | Sign-in loading | [Figma](issue-67/figma/262-4935.png) | Trạng thái loading tồn tại trong UI; chưa capture riêng vì thoáng qua. |
+
+## Đối chiếu overlay — sai lệch và quyết định
+
+- Đã tạo 33 overlay 50% ở 390×844 cho các trạng thái ổn định có ảnh cặp; contact sheet: [mở tổng hợp](issue-67/overlays/contact-sheet.jpg). Overlay contact sheet cho thấy có sai lệch spacing/footer/nội dung, chưa thể sign-off pixel. Một số cặp frame/state chưa có overlay: 2 loading, sign-in error, reset success, account welcome/preferences, verification form và các capture 360dp. Fixture goal/level/reminder cũng chưa khớp giá trị chọn ở mọi frame.
+- Figma sign-in có nút Google, còn contract demo đã duyệt email/password-only. App sau merge không render nút Google giả; overlay dùng capture mới sau merge `login-current-390.png`.
+- Figma registration có “Agree to Terms & Privacy”, nhưng source/docs không cung cấp nội dung đã duyệt hoặc URL đích. Issue #67 quy định không tạo link chết hoặc tự soạn điều khoản; control này hiện chưa được triển khai và cần quyết định sản phẩm.
+
+## Kết quả hành vi/API
+
+- `npm run typecheck` — passed.
+- `npm run test:unit` — 64/64 passed with isolated test `DATABASE_URL`.
+- `npm run test:identity` — 135 HTTP assertions passed against disposable PostgreSQL, including fresh migrations, process restart, account ownership, verification/reset token lifecycle, and placement retry/idempotency.
+- `npm run build`, `npm run prisma:validate`, `npm run check:mobile` — passed; Android bundle exported.
+- Android Expo Go + live API + isolated PostgreSQL: new account registration, verification and expired-token feedback, password reset, login/returning account, settings write/read, language change surviving app restart, password change, sign-out; onboarding and placement intro/question/retry/correct/result/summary; kill/restart restored placement question and onboarding step/selections. 360 dp viewport with 130% text covered auth, settings and onboarding screens. Settings were checked against the disposable database.
+- Figma files are direct 390×844 references. Android screenshots are normalized to the recorded 390×844 or 360×844 dp viewport; Figma/app overlays have not yet been generated/reviewed.
+
+## Scope limits and remaining acceptance
+
+- Verification/reset use the repository's local demo mailbox token flow; no email delivery is configured for this demo.
+- Google sign-in is not part of the approved Expo Go demo flow.
+- Node-specific pixel remediation/sign-off, Terms/Privacy approved destination/copy, the Username field/API decision for frame 80, dedicated pending/error/success captures, both-language keyboard screenshots, and standalone APK release gate #85 remain unverified. Do not close #67 yet. Keep #67 open until the review/CI/merge and the required visual/release acceptance is completed.

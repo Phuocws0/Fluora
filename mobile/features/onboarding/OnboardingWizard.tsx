@@ -1,23 +1,20 @@
 import { ONBOARDING_LEVELS as STARTING_LEVELS } from "./onboarding-levels";
 import { PreferenceModal as Modal } from "../../components/PreferenceModal";
-import { useEffect, useRef, useState } from "react";
-import { ActivityIndicator, ScrollView, StyleSheet, Switch, View } from "react-native";
+import { useCallback, useEffect, useRef, useState, type ComponentRef } from "react";
+import { ActivityIndicator, BackHandler, Keyboard, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Switch, View } from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
-import { useRouter } from "expo-router";
+import { useFocusEffect, useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { useAuth } from "../auth/AuthContext";
-import { useAppLanguage } from "../i18n/i18n";
-import { ApiError } from "../../services/api";
+import { translateCopy, useAppLanguage } from "../i18n/i18n";
 import { getDeviceTimeZone } from "./onboarding.service";
-import { loadOnboardingDraft, saveOnboardingDraft } from "./onboarding.storage";
+import { loadOnboardingDraft, saveOnboardingDraft, type OnboardingStep as StepNumber } from "./onboarding.storage";
 import type {
   OnboardingDraft,
   PlacementAttemptResult,
 } from "./onboarding.types";
 import { PlacementTestModal } from "./PlacementTestModal";
 import { LocalizedPressable as Pressable, LocalizedText as Text, LocalizedTextInput as TextInput } from "../i18n/i18n";
-
-type StepNumber = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8;
 
 const TOTAL_STEPS = 8;
 
@@ -146,10 +143,17 @@ const DEFAULT_DRAFT: OnboardingDraft = {
 };
 
 export function OnboardingWizard() {
+  const { user, isLoading } = useAuth();
+  if (isLoading) return <ActivityIndicator />;
+  const owner = user?.id ?? null;
+  return <WizardForLearner key={owner ?? "guest"} owner={owner} />;
+}
+
+function WizardForLearner({ owner }: { owner: string | null }) {
   const insets = useSafeAreaInsets();
   const headerTopPadding = Math.max(0, 28 - Math.max(0, insets.top - 24));
   const router = useRouter();
-  const { isAuthenticated, isLoading: authLoading, completeOnboarding } = useAuth();
+  const { isAuthenticated, completeOnboarding } = useAuth();
   const { language, ready: languageReady, setLanguage } = useAppLanguage();
 
   const [step, setStep] = useState<StepNumber>(1);
@@ -165,63 +169,63 @@ export function OnboardingWizard() {
     languageRef.current = language;
   }, [language]);
 
-  // Load existing draft if present
-  useEffect(() => {
-    if (!languageReady || authLoading) return;
-    let isMounted = true;
-    loadOnboardingDraft()
-      .then((saved) => {
-        if (!isMounted || !saved) return;
-        setDraft((prev) => ({
-          ...prev,
-          ...saved,
-          courseLanguage: saved.courseLanguage === "en" ? "en" : prev.courseLanguage,
-          appLanguage: languageRef.current,
-          motivation: MOTIVATIONS.some((item) => item.id === saved.motivation)
-            ? saved.motivation
-            : prev.motivation,
-          startingLevel: saved.startingLevel || prev.startingLevel,
-          placementAnswers: saved.placementAnswers ?? null,
-          dailyGoalMinutes: saved.dailyGoalMinutes || prev.dailyGoalMinutes,
-          dailyTimeBudgetMinutes:
-            saved.dailyTimeBudgetMinutes || prev.dailyTimeBudgetMinutes,
-          reminderTime: saved.reminderTime || prev.reminderTime,
-          reminderDays:
-            saved.reminderDays && saved.reminderDays.length > 0
-              ? saved.reminderDays
-              : prev.reminderDays,
-          timezone: saved.timezone || getDeviceTimeZone(),
-          learningPromise: saved.learningPromise || prev.learningPromise,
-          floCompanion: saved.floCompanion || prev.floCompanion,
-        }));
-        if (saved.reminderTime) {
-          setCustomTimeInput(saved.reminderTime);
-        }
-      })
-      .catch(() => {
-        // Continue with defaults
-      });
-
-    return () => {
-      isMounted = false;
-    };
-  }, [languageReady, authLoading]);
+  const [loaded, setLoaded] = useState(false);
+  const [readAttempt, setReadAttempt] = useState(0);
+  const [readFailed, setReadFailed] = useState(false);
+  const dirty = useRef(false);
+  const scrollView = useRef<ComponentRef<typeof ScrollView>>(null);
 
   useEffect(() => {
     if (!languageReady) return;
-    setDraft((previous) => ({ ...previous, appLanguage: language }));
-  }, [languageReady, language]);
-
-  // Sync draft to persistent storage whenever it changes
-  function updateDraft(updater: (prev: OnboardingDraft) => OnboardingDraft) {
-    setDraft((prev) => {
-      const next = updater(prev);
-      saveOnboardingDraft(next).catch(() => {});
-      return next;
+    let active = true;
+    setReadFailed(false);
+    loadOnboardingDraft(owner).then((saved) => {
+      if (!active) return;
+      const restored = saved?.draft ?? { ...DEFAULT_DRAFT, appLanguage: languageRef.current };
+      setDraft(restored);
+      setStep(saved?.step ?? 1);
+      setCustomTimeInput(restored.reminderTime ?? "20:00");
+      if (saved && restored.appLanguage !== languageRef.current) setLanguage(restored.appLanguage);
+      setLoaded(true);
+    }).catch(() => {
+      if (active) setReadFailed(true);
     });
+    return () => { active = false; };
+  }, [owner, languageReady, readAttempt, setLanguage]);
+
+  useEffect(() => {
+    if (!loaded || !dirty.current) return;
+    let active = true;
+    void saveOnboardingDraft(owner, { step, draft }).catch(() => {
+      if (active) setError("Could not save your setup on this device. Please try again.");
+    });
+    return () => { active = false; };
+  }, [loaded, owner, step, draft]);
+
+  useEffect(() => {
+    scrollView.current?.scrollTo({ y: 0, animated: false });
+  }, [step]);
+
+  function updateDraft(updater: (prev: OnboardingDraft) => OnboardingDraft) {
+    dirty.current = true;
+    setDraft(updater);
   }
 
+  useFocusEffect(useCallback(() => {
+    const listener = BackHandler.addEventListener("hardwareBackPress", () => {
+      if (isSubmitting) return true;
+      if (!loaded || step === 1 || isPlacementModalOpen || draft.placementCheckpoint?.open || unavailableLanguage) return false;
+      dirty.current = true;
+      setError(null);
+      setStep((prev) => (prev - 1) as StepNumber);
+      return true;
+    });
+    return () => listener.remove();
+  }, [step, loaded, isSubmitting, isPlacementModalOpen, draft.placementCheckpoint?.open, unavailableLanguage]));
+
   function handleBack() {
+    dirty.current = true;
+    setError(null);
     if (step > 1) {
       setStep((prev) => (prev - 1) as StepNumber);
     } else {
@@ -246,6 +250,8 @@ export function OnboardingWizard() {
     }
 
     if (step < TOTAL_STEPS) {
+      dirty.current = true;
+      Keyboard.dismiss();
       setStep((prev) => (prev + 1) as StepNumber);
     }
   }
@@ -254,76 +260,69 @@ export function OnboardingWizard() {
     level: "A1" | "A2" | "B1" | "B2" | "C1" | "C2",
     attemptResult: PlacementAttemptResult,
     answers: Array<{ questionId: string; optionId: string }>,
+    submissionId: string,
   ) {
     updateDraft((prev) => ({
       ...prev,
       startingLevel: level,
       placementAttempt: attemptResult,
       placementAnswers: answers.length > 0 ? answers : null,
+      placementSubmissionId: submissionId,
+      placementCheckpoint: prev.placementCheckpoint && { ...prev.placementCheckpoint, open: false },
     }));
+    setIsPlacementModalOpen(false);
   }
 
   async function handleCompleteAuthenticated() {
     setIsSubmitting(true);
     setError(null);
     try {
-      await saveOnboardingDraft(draft);
       await completeOnboarding(draft);
       router.replace("/(tabs)/learn");
-    } catch (cause) {
-      setError(
-        cause instanceof ApiError
-          ? cause.message
-          : cause instanceof Error
-          ? cause.message
-          : "Could not complete onboarding. Please try again.",
-      );
+    } catch {
+      setError("Could not complete onboarding. Please try again.");
     } finally {
       setIsSubmitting(false);
     }
   }
 
-  async function handleGuestContinue() {
+  async function finishGuest(destination: "home" | "register") {
     setIsSubmitting(true);
     setError(null);
     try {
-      await saveOnboardingDraft(draft);
-      router.replace("/(tabs)/learn");
-    } catch (cause) {
-      setError(
-        cause instanceof Error
-          ? cause.message
-          : "Could not save guest preferences.",
-      );
+      await saveOnboardingDraft(owner, { step, draft, destination });
+      if (destination === "home") router.replace("/(tabs)/learn");
+      else router.push({ pathname: "/(auth)/register", params: { onboarding: "1" } });
+    } catch {
+      setError("Could not save your setup on this device. Please try again.");
     } finally {
       setIsSubmitting(false);
     }
   }
 
-  async function handleGuestRegister() {
-    setIsSubmitting(true);
-    setError(null);
-    try {
-      await saveOnboardingDraft(draft);
-      router.push("/(auth)/register");
-    } catch (cause) {
-      setError(
-        cause instanceof Error
-          ? cause.message
-          : "Could not navigate to registration.",
-      );
-    } finally {
-      setIsSubmitting(false);
-    }
+  const promiseText = PROMISE_PRESETS.includes(draft.learningPromise) ? translateCopy(draft.learningPromise, language) : draft.learningPromise;
+
+  if (!loaded) {
+    return (
+      <SafeAreaView style={styles.safeArea}>
+        {readFailed ? (
+          <Pressable accessibilityRole="button" onPress={() => setReadAttempt((attempt) => attempt + 1)}>
+            <Text>Could not read your saved setup. Tap to retry.</Text>
+          </Pressable>
+        ) : <ActivityIndicator />}
+      </SafeAreaView>
+    );
   }
 
   return (
     <SafeAreaView style={styles.safeArea}>
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
       {/* Top Header */}
       <View style={[styles.header, { height: 32 + headerTopPadding, paddingTop: headerTopPadding }]}>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Back"
+          disabled={isSubmitting}
           onPress={handleBack}
           style={({ pressed }) => [
             styles.backButton,
@@ -337,6 +336,8 @@ export function OnboardingWizard() {
 
       {/* Main Step Container */}
       <ScrollView
+        ref={scrollView}
+        keyboardShouldPersistTaps="handled"
         contentContainerStyle={[styles.scrollContent, (step === 2 || step === 3) && styles.motivationScrollContent]}
         showsVerticalScrollIndicator={false}
       >
@@ -633,6 +634,7 @@ export function OnboardingWizard() {
                 </View>
               </View>
               <Switch
+                accessibilityLabel={translateCopy("Daily Reminders", language)}
                 value={draft.reminderEnabled}
                 onValueChange={(val) =>
                   updateDraft((prev) => ({
@@ -762,7 +764,7 @@ export function OnboardingWizard() {
             <Text style={styles.sectionLabel}>Your Learning Promise</Text>
             <View style={styles.promiseInputCard}>
               <TextInput
-                value={draft.learningPromise}
+                value={promiseText}
                 multiline
                 numberOfLines={3}
                 placeholder="Write your personal commitment..."
@@ -777,7 +779,7 @@ export function OnboardingWizard() {
                 style={styles.promiseTextInput}
               />
               <Text style={styles.promiseCharCount}>
-                {draft.learningPromise.length}/200
+                {promiseText.length}/200
               </Text>
             </View>
 
@@ -919,7 +921,7 @@ export function OnboardingWizard() {
                 <Text style={styles.summaryLabel}>Starting Level:</Text>
                 <Text style={styles.summaryValue}>
                   {draft.startingLevel ?? "A1"}
-                  {draft.placementAttempt ? " (Placement Verified)" : ""}
+                  {draft.placementAttempt && draft.placementAttempt.level === draft.startingLevel ? " (Placement Verified)" : ""}
                 </Text>
               </View>
 
@@ -953,8 +955,8 @@ export function OnboardingWizard() {
                   {draft.reminderEnabled
                     ? `${draft.reminderTime ?? "20:00"} (${
                         draft.reminderDays.length === 7
-                          ? "Every day"
-                          : `${draft.reminderDays.length} days/week`
+                          ? translateCopy("Every day", language)
+                          : (language === "vi" ? `${draft.reminderDays.length} ngày/tuần` : `${draft.reminderDays.length} days/week`)
                       })`
                     : "Off"}
                 </Text>
@@ -972,7 +974,7 @@ export function OnboardingWizard() {
               <View style={styles.summaryPromiseBox}>
                 <Text style={styles.summaryPromiseLabel}>Pledge:</Text>
                 <Text translate={false} style={styles.summaryPromiseText}>
-                  "{draft.learningPromise}"
+                  "{promiseText}"
                 </Text>
               </View>
             </View>
@@ -1021,7 +1023,7 @@ export function OnboardingWizard() {
                   accessibilityRole="button"
                   accessibilityLabel="Create account to save progress"
                   disabled={isSubmitting}
-                  onPress={handleGuestRegister}
+                  onPress={() => void finishGuest("register")}
                   style={({ pressed }) => [
                     styles.primaryButton,
                     isSubmitting && styles.disabledButton,
@@ -1041,7 +1043,7 @@ export function OnboardingWizard() {
                   accessibilityRole="button"
                   accessibilityLabel="Continue as guest"
                   disabled={isSubmitting}
-                  onPress={handleGuestContinue}
+                  onPress={() => void finishGuest("home")}
                   style={({ pressed }) => [
                     styles.outlineButton,
                     isSubmitting && styles.disabledButton,
@@ -1061,6 +1063,7 @@ export function OnboardingWizard() {
       {/* Footer Navigation Bar for Steps 1 through 6 */}
       {step < TOTAL_STEPS && (
         <View style={styles.footerNav}>
+          {error && <Text accessibilityRole="alert" style={styles.errorBannerText}>{error}</Text>}
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Continue to next step"
@@ -1077,11 +1080,20 @@ export function OnboardingWizard() {
       )}
 
       {/* Placement Test Modal Runner */}
-      <PlacementTestModal
-        visible={isPlacementModalOpen}
-        onClose={() => setIsPlacementModalOpen(false)}
-        onAcceptLevel={handlePlacementAccepted}
-      />
+      {step === 3 && (isPlacementModalOpen || draft.placementCheckpoint?.open) && (
+        <PlacementTestModal
+          checkpoint={draft.placementCheckpoint}
+          onCheckpoint={(placementCheckpoint) => updateDraft(prev => ({ ...prev, placementCheckpoint }))}
+          onClose={() => {
+            setIsPlacementModalOpen(false);
+            updateDraft(prev => ({
+              ...prev,
+              placementCheckpoint: prev.placementCheckpoint && { ...prev.placementCheckpoint, open: false },
+            }));
+          }}
+          onAcceptLevel={handlePlacementAccepted}
+        />
+      )}
       <Modal
         visible={unavailableLanguage !== null}
         transparent
@@ -1111,6 +1123,7 @@ export function OnboardingWizard() {
           </View>
         </View>
       </Modal>
+      </KeyboardAvoidingView>
     </SafeAreaView>
   );
 }
@@ -1965,10 +1978,9 @@ const styles = StyleSheet.create({
   footerNav: {
     paddingHorizontal: 24,
     paddingTop: 8,
-    paddingBottom: 0,
+    paddingBottom: 16,
     backgroundColor: "#ffffff",
     gap: 12,
-    transform: [{ translateY: 7 }],
   },
   primaryButton: {
     flexDirection: "row",

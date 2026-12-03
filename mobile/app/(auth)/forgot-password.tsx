@@ -1,17 +1,17 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { ActivityIndicator, Platform, StyleSheet, View } from "react-native";
 import { Link, useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
-import { ApiError } from "../../services/api";
+import { authErrorMessage } from "../../features/auth/auth-error";
 import { forgotPassword } from "../../services/auth";
 import { ScreenContainer } from "../../components/ScreenContainer";
 import { LocalizedPressable as Pressable, LocalizedText as Text, LocalizedTextInput as TextInput } from "../../features/i18n/i18n";
 
 export default function ForgotPasswordScreen() {
   const router = useRouter();
+  const pending = useRef(false);
 
   const [email, setEmail] = useState("");
-  const [resetToken, setResetToken] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isSubmitted, setIsSubmitted] = useState(false);
@@ -36,19 +36,16 @@ export default function ForgotPasswordScreen() {
       return;
     }
 
+    if (pending.current) return;
+    pending.current = true;
     setIsSubmitting(true);
     try {
       await forgotPassword(email.trim());
       setIsSubmitted(true);
     } catch (cause) {
-      setError(
-        cause instanceof ApiError
-          ? cause.message
-          : cause instanceof Error
-          ? cause.message
-          : "Failed to request password reset.",
-      );
+      setError(authErrorMessage(cause, "recover"));
     } finally {
+      pending.current = false;
       setIsSubmitting(false);
     }
   }
@@ -76,37 +73,20 @@ export default function ForgotPasswordScreen() {
             </Text>
           </View>
 
-          <View style={styles.field}>
-            <Text style={styles.label}>Reset token</Text>
-            <TextInput
-              accessibilityLabel="Reset token from backend log"
-              autoCapitalize="none"
-              autoCorrect={false}
-              onChangeText={setResetToken}
-              placeholder="Paste the token here"
-              placeholderTextColor="#8a9a90"
-              selectTextOnFocus
-              style={styles.input}
-              value={resetToken}
-            />
-          </View>
 
           <View style={styles.stepsCard}>
             <Text style={styles.stepsTitle}>What happens next?</Text>
             <Text style={styles.stepsText}>1 · Check the backend log</Text>
-            <Text style={styles.stepsText}>2 · Enter the secure token above</Text>
+            <Text style={styles.stepsText}>2 · Copy the reset token</Text>
             <Text style={styles.stepsText}>3 · Choose a new password</Text>
           </View>
 
           <Pressable
             accessibilityRole="button"
-            accessibilityState={{ disabled: !resetToken.trim() }}
-            disabled={!resetToken.trim()}
-            onPress={() => router.push({ pathname: "/(auth)/reset-password", params: { token: resetToken.trim() } })}
+            onPress={() => router.replace("/(auth)/reset-password")}
             style={({ pressed }) => [
               styles.primaryButton,
               pressed ? styles.primaryButtonPressed : null,
-              !resetToken.trim() && styles.disabled,
               styles.fullWidth,
             ]}
           >
@@ -117,7 +97,6 @@ export default function ForgotPasswordScreen() {
           <Pressable
             accessibilityRole="button"
             onPress={() => {
-              setResetToken("");
               setIsSubmitted(false);
             }}
             style={({ pressed }) => [
@@ -131,9 +110,7 @@ export default function ForgotPasswordScreen() {
           </Pressable>
 
           <View style={styles.footerRow}>
-            <Link href="/(auth)/login" style={styles.link}>
-              Back to Sign In
-            </Link>
+            <Link href="/(auth)/login" style={styles.link}><Text>Back to Sign In</Text></Link>
           </View>
         </View>
       </ScreenContainer>
@@ -150,7 +127,7 @@ export default function ForgotPasswordScreen() {
           onPress={handleSendResetToken}
           style={({ pressed }) => [styles.primaryButton, pressed && !isSubmitting ? styles.primaryButtonPressed : null, isSubmitting && styles.disabled]}
         >
-          {isSubmitting ? <ActivityIndicator color="#20352b" /> : <Text style={styles.primaryButtonText}>Send reset link</Text>}
+          {isSubmitting ? <ActivityIndicator color="#20352b" /> : <Text style={styles.primaryButtonText}>Request reset token</Text>}
         </Pressable>
         <Text style={styles.footerBrand}>FLUORA · GROW AT YOUR OWN PACE</Text>
       </View>
@@ -158,7 +135,7 @@ export default function ForgotPasswordScreen() {
       <Pressable
         accessibilityRole="button"
         accessibilityLabel="Back to sign in"
-        onPress={() => router.back()}
+        onPress={() => router.canGoBack() ? router.back() : router.replace("/(auth)/login")}
         style={styles.topNavigation}
       >
         <Ionicons name="chevron-back" size={22} color="#236c19" />
@@ -166,13 +143,13 @@ export default function ForgotPasswordScreen() {
       </Pressable>
       <Text style={styles.title}>Recover your account</Text>
       <Text style={styles.description}>
-        Enter your email to get a password reset link.
+        Enter your email to request a local reset token.
       </Text>
 
       <View style={styles.recoveryCard}>
         <Text style={styles.recoveryLabel}>RECOVERY EMAIL</Text>
         <Text style={styles.recoveryAt}>@</Text>
-        <Text style={styles.recoveryCaption}>A private link, just for you.</Text>
+        <Text style={styles.recoveryCaption}>Use the email for your account.</Text>
       </View>
 
       {error ? (
@@ -185,7 +162,7 @@ export default function ForgotPasswordScreen() {
       <View style={styles.form}>
         <View style={styles.field}>
           <View style={styles.inputCard}>
-          <Text style={styles.label}>Where should we send the link?</Text>
+          <Text style={styles.label}>Email address</Text>
           <TextInput
             accessibilityLabel="Email address"
             autoCapitalize="none"
@@ -208,8 +185,8 @@ export default function ForgotPasswordScreen() {
 
       <View style={styles.stepsCard}>
         <Text style={styles.stepsTitle}>What happens next?</Text>
-        <Text style={styles.stepsText}>1 · Check your inbox</Text>
-        <Text style={styles.stepsText}>2 · Open the secure link</Text>
+        <Text style={styles.stepsText}>1 · Request a reset token</Text>
+        <Text style={styles.stepsText}>2 · Copy the reset token</Text>
         <Text style={styles.stepsText}>3 · Choose a new password</Text>
       </View>
     </ScreenContainer>

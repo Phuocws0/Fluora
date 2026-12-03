@@ -1,10 +1,12 @@
 import { PreferenceModal as Modal } from "../../components/PreferenceModal";
-import { useEffect, useState } from "react";
-import { ActivityIndicator, ScrollView, StyleSheet, View } from "react-native";
+import { useEffect, useRef, useState } from "react";
+import { ActivityIndicator, Image, ScrollView, StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
-import { ApiError } from "../../services/api";
+import { useAuth } from "../auth/AuthContext";
+import { applyFeedback, restorePlacement, type PlacementCheckpoint } from "./placement-checkpoint";
 import {
+  checkPlacementAnswer,
   getPlacementQuestions,
   submitPlacementAttempt,
 } from "./onboarding.service";
@@ -16,12 +18,14 @@ import type {
 import { LocalizedPressable as Pressable, LocalizedText as Text } from "../i18n/i18n";
 
 export type PlacementTestModalProps = {
-  visible: boolean;
+  checkpoint?: PlacementCheckpoint;
+  onCheckpoint: (checkpoint: PlacementCheckpoint) => void;
   onClose: () => void;
   onAcceptLevel: (
     level: "A1" | "A2" | "B1" | "B2" | "C1" | "C2",
     result: PlacementAttemptResult,
     answers: Array<{ questionId: string; optionId: string }>,
+    submissionId: string,
   ) => void;
 };
 
@@ -75,148 +79,126 @@ const LEVEL_DESCRIPTIONS: Record<string, { title: string; subtitle: string }> = 
 };
 
 export function PlacementTestModal({
-  visible,
-  onClose,
-  onAcceptLevel,
+  checkpoint, onCheckpoint, onClose, onAcceptLevel,
 }: PlacementTestModalProps) {
-  const [isLoading, setIsLoading] = useState(false);
+  const { token } = useAuth();
+  const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [questions, setQuestions] = useState<PlacementQuestion[]>([]);
-  const [currentIndex, setCurrentIndex] = useState(0);
-  const [answers, setAnswers] = useState<Record<string, string>>({});
-  const [result, setResult] = useState<PlacementAttemptResult | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const initial = useRef(checkpoint);
+  const request = useRef(0);
+  const busy = useRef(false);
+  const retryFrom = useRef(checkpoint);
 
   useEffect(() => {
-    if (!visible) {
-      return;
-    }
+    void loadQuestions(initial.current);
+    return () => { request.current++; };
+  }, []);
 
-    if (questions.length === 0) {
-      loadQuestions();
-    }
-  }, [visible]);
-
-  async function loadQuestions() {
+  async function loadQuestions(saved?: PlacementCheckpoint) {
+    const generation = ++request.current;
+    retryFrom.current = saved;
     setIsLoading(true);
     setError(null);
+    setQuestions([]);
     try {
-      const response = await getPlacementQuestions();
-      setQuestions(response.questions);
-      setCurrentIndex(0);
-      setAnswers({});
-      setResult(null);
-    } catch (err) {
-      setError(
-        err instanceof ApiError
-          ? err.message
-          : err instanceof Error
-          ? err.message
-          : "Could not load placement test questions. Please check your connection.",
-      );
+      const bank = await getPlacementQuestions();
+      if (generation !== request.current) return;
+      if (!bank.questions.length) throw new Error();
+      onCheckpoint(restorePlacement(bank, saved));
+      setQuestions(bank.questions);
+    } catch {
+      if (generation === request.current) setError("Could not load the questions. Check your connection and try again.");
     } finally {
-      setIsLoading(false);
+      if (generation === request.current) setIsLoading(false);
     }
   }
 
-  function handleSelectOption(optionId: string) {
-    const currentQuestion = questions[currentIndex];
-    if (!currentQuestion) return;
+  const currentIndex = questions.findIndex(q => q.id === checkpoint?.questionId);
+  const currentQuestion = questions[currentIndex];
+  const selectedOptionId = currentQuestion && checkpoint?.choices[currentQuestion.id];
+  const result = checkpoint?.phase === "result" ? checkpoint.result : null;
+  const feedback = checkpoint?.feedback;
+  const isLastQuestion = currentIndex >= 0 && currentIndex === questions.length - 1;
+  const progressPercent = questions.length ? ((currentIndex + 1) / questions.length) * 100 : 0;
 
-    setAnswers((prev) => ({
-      ...prev,
-      [currentQuestion.id]: optionId,
-    }));
+  function handleSelectOption(optionId: string) {
+    if (!checkpoint || busy.current || feedback) return;
+    onCheckpoint({ ...checkpoint, choices: { ...checkpoint.choices, [checkpoint.questionId]: optionId } });
+    setError(null);
   }
 
-  function handleNext() {
-    if (currentIndex < questions.length - 1) {
-      setCurrentIndex((prev) => prev + 1);
-    } else {
-      handleSubmit();
+  async function checkAnswer() {
+    if (!checkpoint || !selectedOptionId || busy.current) return;
+    busy.current = true;
+    setIsSubmitting(true);
+    setError(null);
+    const generation = request.current;
+    try {
+      const checked = await checkPlacementAnswer(checkpoint.questionId, selectedOptionId);
+      if (generation === request.current) onCheckpoint(applyFeedback(checkpoint, checked));
+    } catch {
+      if (generation === request.current) setError("Could not check your answer. Try again.");
+    } finally {
+      if (generation === request.current) { busy.current = false; setIsSubmitting(false); }
     }
   }
 
   function handlePrevious() {
-    if (currentIndex > 0) {
-      setCurrentIndex((prev) => prev - 1);
-    }
+    if (!checkpoint || busy.current) return;
+    setError(null);
+    onCheckpoint({ ...checkpoint, questionId: questions[currentIndex - 1].id, feedback: null });
   }
 
-  async function handleSubmit() {
-    const payload = Object.entries(answers).map(([questionId, optionId]) => ({
-      questionId,
-      optionId,
-    }));
-
-    if (payload.length === 0) {
-      setError("Please select an answer to continue.");
-      return;
-    }
-
-    setIsSubmitting(true);
+  async function continueFeedback() {
+    if (!checkpoint || !feedback || busy.current) return;
     setError(null);
-
-    try {
-      const attemptResult = await submitPlacementAttempt(payload);
-      setResult(attemptResult);
-    } catch (err) {
-      setError(
-        err instanceof ApiError
-          ? err.message
-          : err instanceof Error
-          ? err.message
-          : "Failed to score placement test. Please try again.",
-      );
-    } finally {
-      setIsSubmitting(false);
+    if (!feedback.correct) {
+      onCheckpoint({ ...checkpoint, feedback: null });
+    } else if (!isLastQuestion) {
+      onCheckpoint({ ...checkpoint, feedback: null, questionId: questions[currentIndex + 1].id });
+    } else {
+      busy.current = true;
+      setIsSubmitting(true);
+      const generation = request.current;
+      try {
+        const answers = Object.entries(checkpoint.firstAnswers).map(([questionId, optionId]) => ({ questionId, optionId }));
+        const scored = await submitPlacementAttempt(answers, checkpoint.submissionId, token);
+        if (generation === request.current) onCheckpoint({ ...checkpoint, phase: "result", result: scored, feedback: null });
+      } catch {
+        if (generation === request.current) setError("Could not score the test. Your answers are saved. Try again.");
+      } finally {
+        if (generation === request.current) { busy.current = false; setIsSubmitting(false); }
+      }
     }
   }
 
   function handleAccept() {
-    if (!result) return;
-    const submittedAnswers = questions.flatMap((question) => {
-      const optionId = answers[question.id];
-      return optionId ? [{ questionId: question.id, optionId }] : [];
-    });
-    onAcceptLevel(
-      result.level,
-      result,
-      result.attemptId === null ? submittedAnswers : [],
-    );
-    handleResetAndClose();
+    if (!result || !checkpoint) return;
+    const answers = Object.entries(checkpoint.firstAnswers).map(([questionId, optionId]) => ({ questionId, optionId }));
+    onAcceptLevel(result.level, result, answers, checkpoint.submissionId);
   }
 
-  function handleResetAndClose() {
-    setResult(null);
-    setCurrentIndex(0);
-    setAnswers({});
-    setError(null);
+  function handleClose() {
+    if (feedback && !feedback.correct && checkpoint) {
+      onCheckpoint({ ...checkpoint, feedback: null });
+      return;
+    }
+    request.current++;
     onClose();
   }
 
-  function handleRetake() {
-    setResult(null);
-    setCurrentIndex(0);
-    setAnswers({});
-    setError(null);
-  }
-
-  const currentQuestion = questions[currentIndex];
-  const selectedOptionId = currentQuestion ? answers[currentQuestion.id] : undefined;
-  const isLastQuestion = questions.length > 0 && currentIndex === questions.length - 1;
-  const progressPercent =
-    questions.length > 0 ? ((currentIndex + 1) / questions.length) * 100 : 0;
   const currentSkillConfig = currentQuestion
     ? SKILL_CONFIG[currentQuestion.skill] ?? SKILL_CONFIG.vocabulary
     : SKILL_CONFIG.vocabulary;
 
   return (
     <Modal
-      visible={visible}
+      visible
       animationType="slide"
       presentationStyle="pageSheet"
-      onRequestClose={handleResetAndClose}
+      onRequestClose={handleClose}
     >
       <SafeAreaView style={styles.safeArea}>
         {/* Header Bar */}
@@ -224,7 +206,7 @@ export function PlacementTestModal({
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Close placement test"
-            onPress={handleResetAndClose}
+            onPress={handleClose}
             style={({ pressed }) => [
               styles.iconButton,
               pressed && styles.iconButtonPressed,
@@ -235,7 +217,7 @@ export function PlacementTestModal({
 
           <View style={styles.headerTitleContainer}>
             <Text style={styles.headerTitle}>Placement Test</Text>
-            {!result && questions.length > 0 && (
+            {checkpoint?.phase === "questions" && questions.length > 0 && (
               <Text style={styles.headerSubtitle}>
                 Question {currentIndex + 1} of {questions.length}
               </Text>
@@ -246,7 +228,7 @@ export function PlacementTestModal({
         </View>
 
         {/* Top Progress Bar (during quiz) */}
-        {!result && questions.length > 0 && !isLoading && (
+        {checkpoint?.phase === "questions" && questions.length > 0 && !isLoading && (
           <View style={styles.progressBarTrack}>
             <View
               style={[styles.progressBarFill, { width: `${progressPercent}%` }]}
@@ -260,7 +242,7 @@ export function PlacementTestModal({
             <ActivityIndicator size="large" color="#236c19" />
             <Text style={styles.loadingText}>Loading placement questions...</Text>
           </View>
-        ) : error && !result && questions.length === 0 ? (
+        ) : error && questions.length === 0 ? (
           <View style={styles.centered}>
             <Ionicons name="alert-circle-outline" size={44} color="#b42318" />
             <Text style={styles.errorTitle}>Could not load test</Text>
@@ -268,21 +250,28 @@ export function PlacementTestModal({
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Retry loading questions"
-              onPress={loadQuestions}
+              onPress={() => void loadQuestions(retryFrom.current)}
               style={styles.retryButton}
             >
               <Text style={styles.retryButtonText}>Retry</Text>
             </Pressable>
           </View>
+        ) : checkpoint?.phase === "intro" ? (
+          <ScrollView contentContainerStyle={styles.resultsContainer}>
+            <Image accessible={false} source={require("../../assets/fluora-flo-sprout.png")} resizeMode="contain" style={{ width: 132, height: 132, alignSelf: "center" }} />
+            <Text style={styles.resultsTitle}>Find your starting level</Text>
+            <Text style={styles.resultsSubtitle}>Answer a few English questions. Your first answer to each question determines your suggested level.</Text>
+            <Pressable accessibilityRole="button" style={styles.primaryButton} onPress={() => onCheckpoint({ ...checkpoint, phase: "questions" })}>
+              <Text style={styles.primaryButtonText}>Start placement test</Text>
+            </Pressable>
+          </ScrollView>
         ) : result ? (
           /* Results View */
           <ScrollView
             contentContainerStyle={styles.resultsContainer}
             showsVerticalScrollIndicator={false}
           >
-            <View style={styles.trophyCircle}>
-              <Ionicons name="sparkles" size={36} color="#236c19" />
-            </View>
+            <Image accessible={false} source={require("../../assets/fluora-flo-sprout.png")} resizeMode="contain" style={{ width: 132, height: 132, alignSelf: "center" }} />
 
             <Text style={styles.resultsTitle}>Placement Complete!</Text>
             <Text style={styles.resultsSubtitle}>
@@ -343,7 +332,7 @@ export function PlacementTestModal({
                           style={[
                             styles.scorecardBarFill,
                             {
-                              width: `${Math.max(5, item.score)}%`,
+                              width: `${item.score}%`,
                               backgroundColor: config.badgeText,
                             },
                           ]}
@@ -378,7 +367,7 @@ export function PlacementTestModal({
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel="Retake placement test"
-                onPress={handleRetake}
+                onPress={() => void loadQuestions()}
                 style={({ pressed }) => [
                   styles.outlineButton,
                   pressed && styles.outlineButtonPressed,
@@ -391,6 +380,8 @@ export function PlacementTestModal({
         ) : currentQuestion ? (
           /* Question Runner View */
           <ScrollView
+            importantForAccessibility={feedback ? "no-hide-descendants" : "auto"}
+            accessibilityElementsHidden={!!feedback}
             contentContainerStyle={styles.questionContainer}
             showsVerticalScrollIndicator={false}
           >
@@ -435,6 +426,7 @@ export function PlacementTestModal({
                 return (
                   <Pressable
                     key={option.id}
+                    disabled={isSubmitting || !!feedback}
                     accessibilityRole="radio"
                     accessibilityState={{ selected: isSelected }}
                     accessibilityLabel={`Option ${optionLetter}: ${option.label}`}
@@ -497,6 +489,7 @@ export function PlacementTestModal({
                 <Pressable
                   accessibilityRole="button"
                   accessibilityLabel="Previous question"
+                  disabled={isSubmitting}
                   onPress={handlePrevious}
                   style={({ pressed }) => [
                     styles.backNavButton,
@@ -512,11 +505,9 @@ export function PlacementTestModal({
 
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel={
-                  isLastQuestion ? "Submit test" : "Next question"
-                }
+                accessibilityLabel="Check answer"
                 disabled={!selectedOptionId || isSubmitting}
-                onPress={handleNext}
+                onPress={checkAnswer}
                 style={({ pressed }) => [
                   styles.primaryButton,
                   styles.nextButtonFlex,
@@ -529,7 +520,7 @@ export function PlacementTestModal({
                 ) : (
                   <>
                     <Text style={styles.primaryButtonText}>
-                      {isLastQuestion ? "Submit & View Results" : "Next"}
+                      Check answer
                     </Text>
                     <Ionicons
                       name={isLastQuestion ? "checkmark-done" : "arrow-forward"}
@@ -542,12 +533,38 @@ export function PlacementTestModal({
             </View>
           </ScrollView>
         ) : null}
+        {feedback && !isLoading && questions.length > 0 && (
+          <View style={styles.feedbackOverlay} accessibilityViewIsModal>
+            <Pressable accessibilityRole="button" accessibilityLabel="Try again" accessible={!feedback.correct}
+              disabled={feedback.correct || isSubmitting} onPress={continueFeedback} style={StyleSheet.absoluteFill} />
+            <ScrollView style={styles.feedbackPanel} contentContainerStyle={styles.feedbackContent} bounces={false}>
+              <Text accessibilityRole="header" style={styles.feedbackTitle}>{feedback.correct ? "That’s correct!" : "Try once more"}</Text>
+              <Text translate={!feedback.correct} style={styles.feedbackBody}>{feedback.correct ? feedback.explanation : "That answer is not correct. Choose another answer and check again."}</Text>
+              {error && <Text accessibilityRole="alert" style={styles.errorInlineText}>{error}</Text>}
+              <Pressable accessibilityRole="button" disabled={isSubmitting} onPress={continueFeedback}
+                style={[styles.feedbackButton, !feedback.correct && styles.feedbackRetry]}>
+                {isSubmitting ? <ActivityIndicator color="#fff" /> : (
+                  <Text style={[styles.feedbackButtonLabel, !feedback.correct && styles.feedbackRetryLabel]}>{feedback.correct ? (isLastQuestion ? "View results" : "Continue") : "Try again"}</Text>
+                )}
+              </Pressable>
+            </ScrollView>
+          </View>
+        )}
       </SafeAreaView>
     </Modal>
   );
 }
 
 const styles = StyleSheet.create({
+  feedbackOverlay: { ...StyleSheet.absoluteFill, alignItems: "center", justifyContent: "center", padding: 24, backgroundColor: "rgba(32,53,43,0.28)" },
+  feedbackPanel: { flexGrow: 0, width: "100%", maxWidth: 342, maxHeight: "90%", backgroundColor: "white", borderRadius: 24 },
+  feedbackContent: { padding: 24, gap: 16 },
+  feedbackTitle: { fontFamily: "Nunito_800ExtraBold", fontSize: 24, lineHeight: 32, color: "#20352b" },
+  feedbackBody: { fontFamily: "Nunito_400Regular", fontSize: 16, lineHeight: 24, color: "#20352b" },
+  feedbackButton: { justifyContent: "center", alignItems: "center", minHeight: 56, borderRadius: 16, padding: 8, backgroundColor: "#58cc02" },
+  feedbackButtonLabel: { fontFamily: "Nunito_700Bold", fontSize: 16, lineHeight: 24, color: "#20352b" },
+  feedbackRetry: { backgroundColor: "#eaf8de" },
+  feedbackRetryLabel: { color: "#236c19" },
   safeArea: {
     flex: 1,
     backgroundColor: "#ffffff",

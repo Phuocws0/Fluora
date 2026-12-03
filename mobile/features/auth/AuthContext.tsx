@@ -16,16 +16,10 @@ import {
   registerWithEmail,
   type AuthenticatedUser,
 } from "../../services/auth";
-import {
-  getLearnerSettings,
-  getDeviceTimeZone,
-  submitPlacementAttempt,
-  updateLearnerSettings,
-} from "../onboarding/onboarding.service";
-import {
-  clearOnboardingDraft,
-  saveOnboardingDraft,
-} from "../onboarding/onboarding.storage";
+import { getLearnerSettings } from "../onboarding/onboarding.service";
+import { clearOnboardingDraft, saveOnboardingDraft } from "../onboarding/onboarding.storage";
+import { syncOnboardingDraft } from "../onboarding/onboarding.sync";
+import { clearRegistrationDraft } from "./registration-draft";
 import type { LearnerSettings, OnboardingDraft } from "../onboarding/onboarding.types";
 
 export type AuthContextValue = {
@@ -103,16 +97,15 @@ export function AuthProvider({ children }: AuthProviderProps) {
         getLearnerSettings(),
       ]);
 
+      if (await getAccessToken() !== activeToken) return;
       setUser(currentUser);
       setSettings(currentSettings);
       setOfflineSession(false);
       setSessionNotice(null);
     } catch (error) {
-      if (error instanceof ApiError && error.code === "UNAUTHORIZED") {
-        await clearAccessToken();
-        setUser(null);
-        setToken(null);
-        setSettings(null);
+      // The request handler clears only the session that received the 401.
+      if (!(error instanceof ApiError && error.code === "UNAUTHORIZED")) {
+        setSessionNotice("Could not load account settings. Please try again.");
       }
     }
   }, []);
@@ -147,14 +140,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
           setOfflineSession(false);
         }
       } catch (error) {
-        if (error instanceof ApiError && error.code === "UNAUTHORIZED") {
-          await clearAccessToken();
-          if (isMounted) {
-            setUser(null);
-            setToken(null);
-            setSettings(null);
-          }
-        } else if (error instanceof ApiError && (error.status === undefined || error.status >= 500)) {
+        if (error instanceof ApiError && (error.status === undefined || error.status >= 500)) {
           try {
             const activeToken = await getAccessToken();
             const snapshot = activeToken ? await loadSessionSnapshot(activeToken) : null;
@@ -189,10 +175,11 @@ export function AuthProvider({ children }: AuthProviderProps) {
       setOfflineSession(false);
       setSessionNotice(null);
       try {
+        await Promise.all([clearRegistrationDraft(), clearOnboardingDraft(null)]);
         const currentSettings = await getLearnerSettings();
-        setSettings(currentSettings);
+        if (await getAccessToken() === auth.token) setSettings(currentSettings);
       } catch {
-        // Keep login valid even if fetching settings encounters an issue
+        setSessionNotice("Could not load account settings. Please try again.");
       }
       return auth.user;
     },
@@ -213,23 +200,22 @@ export function AuthProvider({ children }: AuthProviderProps) {
       setOfflineSession(false);
       setSessionNotice(null);
 
-      if (draft) {
-        try {
-          await syncOnboardingDraft(draft, true, setSettings);
-        } catch {
+      try {
+        if (draft) await saveOnboardingDraft(auth.user.id, { step: 8, draft });
+        await Promise.all([clearRegistrationDraft(), clearOnboardingDraft(null)]);
+        const currentSettings = draft
+          ? await syncOnboardingDraft(auth.user.id, auth.token, draft)
+          : await getLearnerSettings();
+        if (await getAccessToken() === auth.token) setSettings(currentSettings);
+      } catch {
+        if (await getAccessToken() === auth.token) {
+          setSessionNotice("Your account was created. Reopen your setup to finish saving it.");
           try {
-            const defaultSettings = await getLearnerSettings();
-            setSettings(defaultSettings);
+            const currentSettings = await getLearnerSettings();
+            if (await getAccessToken() === auth.token) setSettings(currentSettings);
           } catch {
-            // Keep registration valid even if settings update fails
+            // The account exists. The entry screen can retry loading its settings.
           }
-        }
-      } else {
-        try {
-          const currentSettings = await getLearnerSettings();
-          setSettings(currentSettings);
-        } catch {
-          // ignore
         }
       }
 
@@ -256,9 +242,12 @@ export function AuthProvider({ children }: AuthProviderProps) {
 
   const completeOnboarding = useCallback(
     async (draft: OnboardingDraft): Promise<void> => {
-      await syncOnboardingDraft(draft, true, setSettings);
+      if (!user || !token) throw new Error("Please sign in again.");
+      const updatedSettings = await syncOnboardingDraft(user.id, token, draft);
+      if (await getAccessToken() !== token) throw new Error("Your session changed. Please try again.");
+      setSettings(updatedSettings);
     },
-    [],
+    [user, token],
   );
 
   const value = useMemo<AuthContextValue>(
@@ -292,39 +281,6 @@ export function AuthProvider({ children }: AuthProviderProps) {
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
-}
-
-async function syncOnboardingDraft(
-  draft: OnboardingDraft,
-  onboardingCompleted: boolean,
-  setCurrentSettings: (settings: LearnerSettings) => void,
-): Promise<void> {
-  let currentDraft = draft;
-  if (
-    draft.placementAttempt?.attemptId === null &&
-    draft.placementAnswers?.length
-  ) {
-    const attempt = await submitPlacementAttempt(draft.placementAnswers);
-    currentDraft = {
-      ...draft,
-      placementAttempt: attempt,
-      placementAnswers: null,
-    };
-    await saveOnboardingDraft(currentDraft);
-  }
-
-  const {
-    placementAttempt: _placementAttempt,
-    placementAnswers: _placementAnswers,
-    ...draftSettings
-  } = currentDraft;
-  const updatedSettings = await updateLearnerSettings({
-    ...draftSettings,
-    timezone: currentDraft.timezone || getDeviceTimeZone(),
-    onboardingCompleted,
-  });
-  setCurrentSettings(updatedSettings);
-  await clearOnboardingDraft();
 }
 
 export function useAuth(): AuthContextValue {

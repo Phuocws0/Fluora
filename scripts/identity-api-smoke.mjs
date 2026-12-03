@@ -167,6 +167,28 @@ try {
   a = await register("identity-a");
   b = await register("identity-b");
 
+  const bank = await call(null, "GET", "/placement/questions");
+  const question = bank.questions.find(item => item.id === "vocab-1");
+  assert.equal("answer" in question || "explanation" in question, false);
+  const correct = { questionId: question.id, optionId: "a" };
+  const wrong = { questionId: question.id, optionId: "b" };
+  assert.deepEqual(await call(null, "POST", "/placement/check", wrong), { correct: false });
+  assert.deepEqual(await call(null, "POST", "/placement/check", correct), { correct: true, explanation: "A bakery sells bread." });
+  await call(null, "POST", "/placement/check", { ...correct, optionId: "missing" }, 400);
+  const submission = { submissionId: bank.submissionId, answers: [wrong] };
+  const guestScore = await call(null, "POST", "/placement/attempts", submission);
+  assert.equal(guestScore.attemptId, null);
+  const [scoreA, replayA] = await Promise.all([
+    call(a.token, "POST", "/placement/attempts", submission, 201),
+    call(a.token, "POST", "/placement/attempts", submission, 201),
+  ]);
+  assert.deepEqual(scoreA, replayA);
+  assert.deepEqual(scoreA.skillBaseline, guestScore.skillBaseline);
+  await call(a.token, "POST", "/placement/attempts", { ...submission, answers: [correct] }, 409);
+  const scoreB = await call(b.token, "POST", "/placement/attempts", { ...submission, answers: [correct] }, 201);
+  assert.notEqual(scoreB.attemptId, scoreA.attemptId);
+  assert.deepEqual((await call(b.token, "GET", "/placement/attempts")).attempts.map(item => item.id), [scoreB.attemptId]);
+
   const wrongLogin = await call(null, "POST", "/auth/login", { email: a.email, password: "wrong-password-123" }, 401);
   const unknownLogin = await call(null, "POST", "/auth/login", { email: `unknown-${randomUUID().slice(0,8)}@example.invalid`, password: "wrong-password-123" }, 401);
   assert.deepEqual(wrongLogin, unknownLogin, "login errors must not enumerate accounts");
@@ -222,6 +244,8 @@ try {
   await stopBackend();
   await startBackend();
   const restarted = await call(a.token, "GET", "/users/me/settings");
+  assert.deepEqual(await call(a.token, "POST", "/placement/attempts", submission, 201), scoreA);
+  assert.deepEqual((await call(a.token, "GET", "/placement/attempts")).attempts.map(item => item.id), [scoreA.attemptId]);
   for (const [key, value] of Object.entries(patch)) assert.deepEqual(restarted.settings[key], value, `${key} survives restart`);
   console.log("Backend restart preserves settings, onboarding and the existing bearer session.");
 
@@ -326,11 +350,11 @@ try {
 
   // Verification and reset expiry use real DB expiry rather than fake client clocks.
   const bVerify = devMailToken(b.email, "email_verification");
-  await db.query(`UPDATE auth_tokens SET "expiresAt"=NOW()-interval '1 minute' WHERE "userId"=$1 AND purpose='email_verification'`, [b.id]);
+  await db.query(`UPDATE auth_tokens SET "expiresAt"=(CURRENT_TIMESTAMP AT TIME ZONE 'UTC') - interval '1 minute' WHERE "userId"=$1 AND purpose='email_verification'`, [b.id]);
   await call(null, "POST", "/auth/verify-email", { token: bVerify }, 410);
   await call(null, "POST", "/auth/password/forgot", { email: b.email });
   const expiredReset = devMailToken(b.email, "password_reset");
-  await db.query(`UPDATE auth_tokens SET "expiresAt"=NOW()-interval '1 minute' WHERE "userId"=$1 AND purpose='password_reset'`, [b.id]);
+  await db.query(`UPDATE auth_tokens SET "expiresAt"=(CURRENT_TIMESTAMP AT TIME ZONE 'UTC') - interval '1 minute' WHERE "userId"=$1 AND purpose='password_reset'`, [b.id]);
   await call(null, "POST", "/auth/password/reset", { token: expiredReset, newPassword: "expired-password-123" }, 410);
 
   // --- Forgot-password does not enumerate accounts. ------------------------------------------
@@ -388,7 +412,7 @@ try {
   await call(a.token, "GET", "/users/me");
   assert.equal((await call(a.token, "GET", "/users/me/sessions")).sessions.some((s) => s.id === target2.id), false);
   await call("not-a-real-session", "GET", "/users/me", undefined, 401);
-  await db.query(`UPDATE sessions SET "expiresAt"=NOW() - interval '1 minute' WHERE "userId"=(SELECT id FROM "User" WHERE email=$1)`, [a.email]);
+  await db.query(`UPDATE sessions SET "expiresAt"=(CURRENT_TIMESTAMP AT TIME ZONE 'UTC') - interval '1 minute' WHERE "userId"=(SELECT id FROM "User" WHERE email=$1)`, [a.email]);
   await call(a.token, "GET", "/users/me", undefined, 401);
   const reloginA2 = await call(null, "POST", "/auth/login", { email: a.email, password: "changed-password-123" });
   a.token = reloginA2.token;

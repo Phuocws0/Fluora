@@ -12,6 +12,7 @@ export type PlacementQuestion = {
 
 export type PlacementQuestionsResponse = {
   version: number;
+  submissionId: string;
   questions: PlacementQuestion[];
 };
 
@@ -63,6 +64,8 @@ export type LearnerSettings = {
 };
 
 export type OnboardingDraft = {
+  placementCheckpoint?: import("./placement-checkpoint").PlacementCheckpoint;
+  placementSubmissionId?: string;
   appLanguage: "en" | "vi";
   courseLanguage: string;
   motivation: string | null;

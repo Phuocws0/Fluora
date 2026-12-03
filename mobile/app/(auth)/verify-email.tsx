@@ -1,8 +1,9 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, StyleSheet, View } from "react-native";
-import { useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { ApiError } from "../../services/api";
+import { authErrorMessage } from "../../features/auth/auth-error";
 import {
   resendEmailVerification,
   verifyEmail,
@@ -13,14 +14,24 @@ import { LocalizedPressable as Pressable, LocalizedText as Text, LocalizedTextIn
 
 export default function VerifyEmailScreen() {
   const router = useRouter();
-  const { user, isAuthenticated, refreshSession, settings } = useAuth();
+  const pending = useRef(false);
+  const { isAuthenticated, refreshSession, settings } = useAuth();
 
-  const [token, setToken] = useState("");
+  const params = useLocalSearchParams<{ token?: string | string[] }>();
+  const routeToken = Array.isArray(params.token) ? params.token[0] ?? "" : params.token ?? "";
+  const [token, setToken] = useState(routeToken);
   const [isVerifying, setIsVerifying] = useState(false);
   const [isResending, setIsResending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [infoMessage, setInfoMessage] = useState<string | null>(null);
   const [isSuccess, setIsSuccess] = useState(false);
+
+  useEffect(() => {
+    setToken(routeToken);
+    setIsSuccess(false);
+    setError(null);
+    setInfoMessage(null);
+  }, [routeToken]);
 
   async function handleVerify() {
     const trimmed = token.trim();
@@ -31,23 +42,21 @@ export default function VerifyEmailScreen() {
 
     setError(null);
     setInfoMessage(null);
+    if (pending.current) return;
+    pending.current = true;
     setIsVerifying(true);
 
     try {
       await verifyEmail(trimmed);
+      setToken("");
       if (isAuthenticated) {
         await refreshSession();
       }
       setIsSuccess(true);
     } catch (cause) {
-      setError(
-        cause instanceof ApiError
-          ? cause.message
-          : cause instanceof Error
-          ? cause.message
-          : "Verification failed. The token may be expired or invalid.",
-      );
+      setError(authErrorMessage(cause, "verify"));
     } finally {
+      pending.current = false;
       setIsVerifying(false);
     }
   }
@@ -55,6 +64,8 @@ export default function VerifyEmailScreen() {
   async function handleResend() {
     setError(null);
     setInfoMessage(null);
+    if (pending.current) return;
+    pending.current = true;
     setIsResending(true);
 
     try {
@@ -63,29 +74,19 @@ export default function VerifyEmailScreen() {
         "A new verification token has been generated! Look for [dev-mail] in your backend terminal logs.",
       );
     } catch (cause) {
-      setError(
-        cause instanceof ApiError
-          ? cause.message
-          : cause instanceof Error
-          ? cause.message
-          : "Could not resend verification token. Make sure you are signed in.",
-      );
+      if (cause instanceof ApiError && cause.code === "ALREADY_VERIFIED") {
+        setIsSuccess(true);
+        await refreshSession();
+      } else {
+        setError(authErrorMessage(cause, "resend"));
+      }
     } finally {
+      pending.current = false;
       setIsResending(false);
     }
   }
 
-  const handleContinue = () => {
-    if (isAuthenticated) {
-      if (settings?.onboardingCompleted) {
-        router.replace("/(tabs)/learn");
-      } else {
-        router.replace("/(auth)/onboarding");
-      }
-    } else {
-      router.replace("/(tabs)/learn");
-    }
-  };
+  const handleContinue = () => router.replace(isAuthenticated ? "/" : "/(auth)/login");
 
   const isBusy = isVerifying || isResending;
 
@@ -111,7 +112,7 @@ export default function VerifyEmailScreen() {
             ]}
           >
             <Text style={styles.primaryButtonText}>
-              {isAuthenticated && !settings?.onboardingCompleted
+              {!isAuthenticated ? "Sign in" : !settings?.onboardingCompleted
                 ? "Continue setup"
                 : "Continue learning"}
             </Text>
@@ -140,15 +141,15 @@ export default function VerifyEmailScreen() {
       <Pressable
         accessibilityRole="button"
         accessibilityLabel="Back to account setup"
-        onPress={() => router.back()}
+        onPress={() => router.canGoBack() ? router.back() : router.replace("/")}
         style={styles.topNavigation}
       >
         <Ionicons name="chevron-back" size={22} color="#236c19" />
         <Text style={styles.eyebrow}>YOUR PERSONAL SETUP</Text>
       </Pressable>
-      <Text style={styles.title}>Check your inbox</Text>
+      <Text style={styles.title}>Verify email</Text>
       <Text style={styles.description}>
-        {user?.email ? `Token for ${user.email}; see [dev-mail] log.` : "Paste your local verification token to finish setting up."}
+        {routeToken ? "Confirm the verification request from your link." : "Paste your local verification token to finish setting up."}
       </Text>
 
       <View style={styles.codeCard}>
@@ -163,13 +164,14 @@ export default function VerifyEmailScreen() {
           }}
           placeholder="Paste verification token"
           placeholderTextColor="#236c19"
+          secureTextEntry
           selectTextOnFocus
           style={styles.tokenInput}
           value={token}
         />
       </View>
       <View style={styles.resendRow}>
-        {isResending ? <ActivityIndicator color="#236c19" /> : <Pressable accessibilityRole="button" disabled={isBusy} onPress={handleResend}><Text style={styles.resendLink}>Resend verification token</Text></Pressable>}
+        {!isAuthenticated ? <Pressable accessibilityRole="button" onPress={() => router.push("/(auth)/login")}><Text style={styles.resendLink}>Sign in to resend verification</Text></Pressable> : isResending ? <ActivityIndicator color="#236c19" /> : <Pressable accessibilityRole="button" disabled={isBusy} onPress={handleResend}><Text style={styles.resendLink}>Resend verification token</Text></Pressable>}
         {infoMessage ? <Text style={styles.infoText}>{infoMessage}</Text> : null}
       </View>
 

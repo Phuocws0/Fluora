@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { ScrollView, StyleSheet, View } from "react-native";
+import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { useGardenFooterMetrics } from "../features/shared/garden-navigation";
 import { garden, gardenSpace } from "../features/shared/garden-tokens";
@@ -31,6 +31,7 @@ export function ScreenContainer({
 
   return (
     <SafeAreaView edges={["top"]} style={styles.safeArea}>
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : "height"}>
       {scroll ? (
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={contentStyle} showsVerticalScrollIndicator={false}>
           {children}
@@ -39,6 +40,7 @@ export function ScreenContainer({
         <View style={contentStyle}>{children}</View>
       )}
       {fixedFooter ? <View onLayout={event => setActionHeight(event.nativeEvent.layout.height)} style={[styles.fixedFooter, { bottom, left: footer.left, right: footer.right }]}>{fixedFooter}</View> : null}
+      </KeyboardAvoidingView>
     </SafeAreaView>
   );
 }
