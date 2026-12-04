@@ -18,21 +18,20 @@ Feature branch `feat/issue-67-auth-onboarding` is rebased onto `origin/main` at 
 
 - `npm run typecheck`
 - `npm run test:unit` — 64/64 with isolated test `DATABASE_URL`
-- `npm run test:identity` — 135 HTTP assertions against PostgreSQL; includes real migrations/restart and ownership/token/placement checks
+- `npm run test:identity` — 143 HTTP checks against disposable PostgreSQL; includes migrations/restart and ownership/token/placement checks
 - `npm run build`
 - `npm run prisma:validate`
 - `npm run check:mobile` — Android bundle export
 - Expo Go / Android, live API and disposable PostgreSQL: onboarding and placement including retry/restart, account registration/verification, password recovery, sign-in, language persistence, password change and returning-account flow; additional 360 dp / 130% text checks.
 - `git diff --check`
 - BlueStacks/API 28 capture for frame 80 reviewed beside the 390×844 Figma reference; layout corrected and recaptured in `docs/qa/issue-67/android/` (local ignored QA evidence).
-- `npm run test:identity` — 143 HTTP checks after generated-username suffix update.
-- Standalone APK build and runtime acceptance are in progress; initial native build exposed Windows CMake object paths over the path limit, so the build is being moved to a short-path worktree.
+- Standalone release APK built from source commit `2f641c987926093b8a56285e2d53bbd37840385c` and installed on BlueStacks API 28 with Metro stopped. Fresh registration, offline Terms/Privacy, required consent, profile save (including username), and local email verification passed. QA-only APK SHA-256 and screenshots are recorded in the local QA report.
 
 Per-node captures, commands and limitations are recorded in [QA #67](../qa/issue-67-auth-onboarding.md).
 
 ## Remaining before calling issue #67 accepted
 
-- Generate and review paired same-size Figma/app overlays or diffs for each visual state; current captures document the states but do not claim pixel parity.
-- Capture the transient signup/sign-in pending states and any distinct error state that cannot be reached from the current Android fixtures.
-- Complete the standalone APK / release gate tracked in #85.
-- Open a PR, complete review/required CI, then merge and verify the merged SHA before closing #67.
+- Generate and review paired same-size Figma/app comparisons for the remaining visual states; the frame 80 APK comparison is complete but does not claim pixel parity.
+- Capture transient signup/sign-in pending states and other states that cannot be reached with current Android fixtures.
+- Complete the full device/state matrix in the separate release gate tracked by #85.
+- Complete PR #92 review and required approval, merge it, then verify the merged SHA before closing #67.

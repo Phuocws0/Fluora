@@ -79,10 +79,26 @@ Bảng dưới ghép từng node Figma với capture runtime gần nhất theo �
 - `npm run test:seed` — passed: fresh migration and full seed, rerun idempotency and ordinary-user/fixture preservation, plus 139 HTTP checks.
 - `npm run test:unit` — 64/64 passed with a local QA `DATABASE_URL`; `npm run typecheck`, `npm run prisma:validate`, backend build and `npm run check:mobile` — passed; Android bundle exported.
 - Android Expo Go + live API + isolated PostgreSQL: new account registration, verification and expired-token feedback, password reset, login/returning account, settings write/read, language change surviving app restart, password change, sign-out; onboarding and placement intro/question/retry/correct/result/summary; kill/restart restored placement question and onboarding step/selections. 360 dp viewport with 130% text covered auth, settings and onboarding screens. Settings were checked against the disposable database.
-- Figma files are direct 390×844 references. Android screenshots are normalized to the recorded 390×844 or 360×844 dp viewport. New Terms/Privacy and frame 80 screens still need device captures/overlays; existing Figma spacing differences and missing captures are not signed off by this implementation.
+- Figma files are direct 390×844 references. Android screenshots are normalized to the recorded 390×844 or 360×844 dp viewport. The new Terms/Privacy and frame 80 APK states have device captures; frame 80 is paired with its Figma reference in the Standalone APK acceptance section. Existing Figma spacing differences and missing captures elsewhere are not signed off by this implementation.
 
 ## Scope limits and remaining acceptance
 
 - Verification/reset use the repository's local demo mailbox token flow; no email delivery is configured for this demo.
 - Google sign-in is not part of the approved Expo Go demo flow.
-- Node-specific pixel remediation/sign-off, Terms/Privacy approved destination/copy, the Username field/API decision for frame 80, dedicated pending/error/success captures, both-language keyboard screenshots, and standalone APK release gate #85 remain unverified. Do not close #67 yet. Keep #67 open until the review/CI/merge and the required visual/release acceptance is completed.
+- Node-specific pixel remediation/sign-off outside frame 80, dedicated pending/error/success states, both-language keyboard screenshots, and the full standalone release matrix #85 remain unverified. Terms/Privacy copy is explicitly demo text; frame 80 Username is persisted via the profile API and covered by identity smoke. Keep #67 open until remaining visual/release review and PR merge are complete.
+
+## Standalone APK acceptance — 2026-12-04
+
+**Thiết bị:** BlueStacks 5.22.296.1002, Android API 28 (`SM-G998B`), viewport 390×844 dp (585×1266 px), density 240, font scale 1.0. Metro/Expo Go đã dừng trong lần chạy APK. API được kết nối bằng `adb reverse tcp:4000 tcp:4000` tới PostgreSQL QA tạm trên máy.
+
+**APK:** [Fluora-issue67-PR92-2f641c9-v1.0.0-api28-x86_64.apk](issue-67/android/Fluora-issue67-PR92-2f641c9-v1.0.0-api28-x86_64.apk) — source commit `2f641c987926093b8a56285e2d53bbd37840385c`, `com.fluora.mobile` version `1.0.0`, min SDK 24, target SDK 36, ABI `x86_64`, SHA-256 `a1a04558cafd6b504dafd2106d5ffb225147e7106ff308fe9e53273a60e7d361`. APK dùng debug keystore cho acceptance cục bộ; không phải bản phát hành đã ký production. Các file QA trong thư mục này bị ignore và chỉ có ở worktree cục bộ.
+
+- Cài mới và mở ứng dụng thành công khi Metro tắt: [màn đầu](issue-67/android/apk-first-launch.png).
+- Đăng ký mở được từ deep link; Terms và Privacy mở offline: [form](issue-67/android/apk-register.png), [Terms](issue-67/android/apk-terms.png), [Privacy](issue-67/android/apk-privacy.png).
+- Với tên/email/password hợp lệ nhưng chưa tích consent, đăng ký bị chặn và giữ lại dữ liệu: [consent validation](issue-67/android/apk-consent-validation.png).
+- Sau khi tích consent, tài khoản tạo thành công qua API: [account created](issue-67/android/apk-account-created.png). API log phát token xác minh cục bộ; nhập token và xác minh email thành công: [verified](issue-67/android/apk-verify-result.png).
+- Màn frame 80 trên APK hiển thị username được tạo sẵn; Save and continue đã ghi profile rồi chuyển sang bước Verify email: [ảnh APK 390×844 dp](issue-67/android/apk-frame80-390dp.png), [ảnh raw](issue-67/android/apk-frame80.png), [so sánh cạnh nhau với Figma 262-4325](issue-67/overlays/262-4325-apk-comparison.png).
+- Đối chiếu PostgreSQL sau khi lưu: `displayName=QALearner`, `username=qalearner_2cfab7b2ea8a`, `profileSetupCompleted=true`, `termsAcceptedVersion=fluora-terms-demo-v1`, `privacyAcceptedVersion=fluora-privacy-demo-v1`.
+- `aapt dump badging` xác nhận package, version, SDK và ABI; BlueStacks xác nhận màn ứng dụng đang chạy. API có lúc tạm dừng khi tiến trình QA kết thúc; sau khi khởi động lại PostgreSQL/API cục bộ, toàn bộ đăng ký/verify/profile acceptance ở trên thành công.
+
+Đây là acceptance cho luồng APK/Terms/Privacy/frame 80 được yêu cầu. Nó chưa hoàn tất toàn bộ ma trận thiết bị, trạng thái và Figma của release gate #85; các sai lệch Figma cũ trong bảng phía trên vẫn chưa được sign-off.
