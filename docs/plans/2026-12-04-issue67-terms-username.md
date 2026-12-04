@@ -81,4 +81,4 @@ Complete the registration legal-information state and Page 10 frame 80 without r
 
 - [ ] Add captures for Terms, Privacy, consent validation, frame 80, and username-conflict state at the requested viewports.
 - [x] Run typecheck, unit, identity smoke, build, Prisma validation, seed acceptance and Android export.
-- [ ] Push the changes to PR #92 and update its draft summary with remaining issue #67 acceptance results.
+- [x] Push the changes to PR #92 and update its draft summary with remaining issue #67 acceptance results.
