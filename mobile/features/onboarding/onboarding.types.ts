@@ -66,6 +66,7 @@ export type LearnerSettings = {
 export type OnboardingDraft = {
   placementCheckpoint?: import("./placement-checkpoint").PlacementCheckpoint;
   placementSubmissionId?: string;
+  placementQuestionSetVersion?: number;
   appLanguage: "en" | "vi";
   courseLanguage: string;
   motivation: string | null;

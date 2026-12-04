@@ -31,6 +31,7 @@ learning/insights
 ├── terms
 ├── privacy
 ├── account-preferences
+├── account-created
 ├── onboarding
 ├── verify-email
 ├── forgot-password

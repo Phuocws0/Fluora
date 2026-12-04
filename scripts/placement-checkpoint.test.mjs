@@ -1,12 +1,28 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { restorePlacement, applyFeedback } from "../mobile/features/onboarding/placement-checkpoint.ts";
+import { restorePlacement, applyFeedback, getPlacementVersionForCheckpoint } from "../mobile/features/onboarding/placement-checkpoint.ts";
 
 const bank = {
   version: 1, submissionId: "dd95ce60-4570-4a28-8d18-853b1b6af6a6",
   questions: ["q1", "q2"].map(id => ({ id, options: [{ id: "a" }, { id: "b" }] })),
 };
 const fresh = () => restorePlacement(bank, undefined);
+
+test("a new placement starts with the Figma question set while a saved checkpoint keeps its version", () => {
+  assert.equal(getPlacementVersionForCheckpoint(), 2);
+  assert.equal(getPlacementVersionForCheckpoint({ version: 1 }), 1);
+  assert.equal(getPlacementVersionForCheckpoint({ version: 2 }), 2);
+  assert.equal(getPlacementVersionForCheckpoint({ version: 9 }), 2);
+});
+
+test("version 1 checkpoints retain their original answer and submission after the Figma bank is introduced", () => {
+  const saved = { ...fresh(), phase: "questions", questionId: "q2", choices: { q1: "b", q2: "a" }, firstAnswers: { q1: "a" } };
+  const restored = restorePlacement({ ...bank, submissionId: "38117dd4-6328-4aa9-9bc5-34438a452529" }, saved);
+  assert.equal(restored.version, 1);
+  assert.equal(restored.questionId, "q2");
+  assert.deepEqual(restored.choices, { q1: "b", q2: "a" });
+  assert.equal(restored.submissionId, bank.submissionId);
+});
 
 test("placement resumes the same question, options and submission across reloads", () => {
   const saved = { ...fresh(), phase: "questions", questionId: "q2", choices: { q1: "b", q2: "a" }, firstAnswers: { q1: "a" } };

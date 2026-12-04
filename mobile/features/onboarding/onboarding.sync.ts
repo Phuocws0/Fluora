@@ -7,18 +7,20 @@ export async function syncOnboardingDraft(owner: string, sessionToken: string, d
   const previous = await loadOnboardingDraft(owner);
   let current = draft;
   if (draft.placementAttempt?.attemptId === null && draft.placementAnswers?.length) {
+    // Older completed guest drafts were created with the original v1 bank.
+    const questionSetVersion = draft.placementQuestionSetVersion ?? 1;
     // A retry from the same mounted wizard may still hold the original guest result.
     const saved = previous?.draft;
     const samePlacement = saved && (draft.placementSubmissionId
       ? draft.placementSubmissionId === saved.placementSubmissionId
       : JSON.stringify(saved.placementAnswers) === JSON.stringify(draft.placementAnswers));
     const submissionId = draft.placementSubmissionId || (samePlacement && saved.placementSubmissionId)
-      || (await getPlacementQuestions()).submissionId;
-    current = { ...draft, placementSubmissionId: submissionId };
+      || (await getPlacementQuestions(questionSetVersion)).submissionId;
+    current = { ...draft, placementSubmissionId: submissionId, placementQuestionSetVersion: questionSetVersion };
     await saveOnboardingDraft(owner, { step: 8, draft: current });
     const attempt = samePlacement && saved.placementAttempt?.attemptId
       ? saved.placementAttempt
-      : await submitPlacementAttempt(draft.placementAnswers, submissionId, sessionToken);
+      : await submitPlacementAttempt(draft.placementAnswers, submissionId, sessionToken, questionSetVersion);
     current = { ...current, placementAttempt: attempt };
   }
   await saveOnboardingDraft(owner, { step: 8, draft: current });

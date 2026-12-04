@@ -71,19 +71,19 @@ Bảng dưới ghép từng node Figma với capture runtime gần nhất theo �
 
 - Frame 80 (`262-4325`) là màn **Sign-up preferences**, có Display name, Username và Learning goal. Đây là bước hoàn thiện hồ sơ sau khi tạo tài khoản; Terms/Privacy nằm ở hai frame đăng ký `262-2142` và `294-5412`, không nằm trong frame 80.
 
-### Cách review sai lệch Figma còn lại
+### Kết quả xử lý các review Figma của issue #67
 
 Overlay chỉ có ý nghĩa khi hai ảnh cùng viewport, ngôn ngữ, dữ liệu chọn và trạng thái. Bóng chữ trong overlay thường là hai nội dung/fixture khác nhau, không tự nó chứng minh sai spacing. Các điểm dưới đây là những quyết định cụ thể còn mở cho #67; toàn bộ release matrix của #85 không phải điều kiện để merge #67.
 
 | Mức | Frame / bằng chứng | Khác biệt app so với Figma | Việc cần review để sign-off |
 |---|---|---|---|
-| Cần quyết định flow | [262-4312](issue-67/figma/262-4312.png), [262-4349](issue-67/figma/262-4349.png), [ảnh account-created](issue-67/android/apk-account-created.png), [frame 80 comparison](issue-67/overlays/262-4325-apk-comparison.png) | Frame 82 cho thấy hồ sơ đã có tên/username, course summary và CTA “Find my level”. APK hiện có welcome “Your account has been created”, email và CTA “Set up your profile”; frame 80 là bước profile mới được thêm theo yêu cầu, rồi luồng xác minh email tiếp tục. | Chốt thứ tự mong muốn: sau đăng ký → xác minh → frame 80 → frame 82/placement, hay giữ màn welcome hiện tại. Nếu frame 82 được giữ, cần hiển thị tên/username/learning summary đã lưu và CTA đúng ý nghĩa. |
-| Cần sửa fixture rồi so lại | [264-2114 Figma](issue-67/figma/264-2114.png), [app](issue-67/android/budget.png), [overlay](issue-67/overlays/264-2114.png) | Figma chọn 10 phút/ngày và Evening; app capture chọn 15 phút/ngày. Figma có nhãn “Choose a time”, app “Continue”; app còn hiện lựa chọn phút và giờ cụ thể. | Chụp lại cùng fixture (10 phút, Evening). Sau đó xác nhận có giữ các lựa chọn phút/giờ chi tiết và CTA “Continue” hay bám nội dung/CTA trong Figma. |
-| Cần thống nhất fixture và hành vi | [262-2222 Figma](issue-67/figma/262-2222.png), [app](issue-67/android/placement-question.png), [overlay](issue-67/overlays/262-2222.png) | Đây không chỉ là nội dung khác: Figma là câu điền từ “She ___ a student”, câu 1/5 với lựa chọn am/is/are/be; app là câu từ vựng “place where you buy bread”, câu 1/10 với Bakery/Library/Pharmacy/Garage và bố cục khác. | Xác nhận câu placement chuẩn. Nếu Figma là chuẩn, cập nhật question fixture và bố cục/state để so đúng câu 1/5; nếu bộ câu hỏi hiện tại là chuẩn, cập nhật Figma reference/ghi ngoại lệ. |
+| Đã được duyệt và triển khai | [262-4312](issue-67/figma/262-4312.png), [262-4349](issue-67/figma/262-4349.png), [frame 80 reference](issue-67/figma/262-4325.png) | Flow đã chọn là account-created → frame 80 profile/preferences → xác minh email → frame 82 placement. | Route và state đã được nối theo thứ tự này; account-created hiển thị thông tin tài khoản và mở onboarding tại placement. Cần APK mới để chụp lại chuỗi màn trên BlueStacks. |
+| Đã được duyệt và triển khai | [264-2114 Figma](issue-67/figma/264-2114.png), [ảnh app baseline](issue-67/android/budget.png) | Figma dùng mục tiêu 10 phút/ngày và Evening. | Onboarding mới mặc định 10 phút và Evening; ảnh APK mới cùng fixture đang chờ build để đối chiếu trực tiếp. |
+| Đã được duyệt và triển khai | [262-2222 Figma](issue-67/figma/262-2222.png), [ảnh app baseline](issue-67/android/placement-question.png) | Figma dùng câu điền từ “She ___ a student”, câu 1/5 với am/is/are/be; app baseline dùng bộ từ vựng 1/10. | Bộ câu mới dùng 5 câu grammar theo Figma và UI question/result được cập nhật. Checkpoint cũ giữ nguyên version để không đổi câu giữa chừng; ảnh APK mới đang chờ build. |
 | Đã có ngoại lệ sản phẩm | [262-2158 Figma](issue-67/figma/262-2158.png), [app](issue-67/android/login-current-390.png) | Figma có Google sign-in; demo hiện được duyệt email/password-only. | Không cần review lại nếu scope demo không đổi; không render nút Google giả. |
 | Đã được yêu cầu trong issue | Terms/Privacy ở register; frame 80 | Hai trang Terms/Privacy là nội dung demo do người dùng yêu cầu tự soạn; frame 80 có Username persist qua API. | Không có sai lệch Figma cần duyệt riêng cho Terms/Privacy; frame 80 có capture và comparison ở trên. |
 
-Các điểm trên là review cụ thể, không phải yêu cầu kiểm từng ghost pixel. Chỉ mục flow (frame 79/82) và placement cần quyết định sản phẩm; budget trước hết cần ảnh chụp cùng fixture. Các mục 360dp/chữ lớn và transient API states là kiểm tra hành vi/accessibility, không phải thiết kế frame mới.
+Các quyết định sản phẩm nêu trên đã được người dùng duyệt. APK mới là bằng chứng còn thiếu để xác nhận trực quan các màn đã cập nhật; bộ ảnh standalone cũ bên dưới chỉ phản ánh commit `2f641c9`, không phải thay đổi follow-up này.
 
 ## Kết quả hành vi/API
 
@@ -92,6 +92,7 @@ Các điểm trên là review cụ thể, không phải yêu cầu kiểm từng
 - `npm run test:identity` — 143 HTTP assertions passed against disposable PostgreSQL, including fresh migration/backfill, legacy consent remains unset, registration rejects missing/stale legal acceptance, unique username conflicts, profile setup validation, process restart, account ownership, verification/reset token lifecycle, and placement retry/idempotency.
 - `npm run test:seed` — passed: fresh migration and full seed, rerun idempotency and ordinary-user/fixture preservation, plus 139 HTTP checks.
 - `npm run test:unit` — 64/64 passed with a local QA `DATABASE_URL`; `npm run typecheck`, `npm run prisma:validate`, backend build and `npm run check:mobile` — passed; Android bundle exported.
+- Follow-up sau khi chốt flow: `npm run test:unit` — 73/73 passed với `DATABASE_URL` kiểm thử cục bộ; `npm run typecheck` mobile — passed; Android APK release build dừng tại giới hạn 260 ký tự của Ninja cho C++ codegen (`react-native-gesture-handler`).
 - Android Expo Go + live API + isolated PostgreSQL: new account registration, verification and expired-token feedback, password reset, login/returning account, settings write/read, language change surviving app restart, password change, sign-out; onboarding and placement intro/question/retry/correct/result/summary; kill/restart restored placement question and onboarding step/selections. 360 dp viewport with 130% text covered auth, settings and onboarding screens. Settings were checked against the disposable database.
 - Figma files are direct 390×844 references. Android screenshots are normalized to the recorded 390×844 or 360×844 dp viewport. The new Terms/Privacy and frame 80 APK states have device captures; frame 80 is paired with its Figma reference in the Standalone APK acceptance section. Existing Figma spacing differences and missing captures elsewhere are not signed off by this implementation.
 
@@ -99,7 +100,7 @@ Các điểm trên là review cụ thể, không phải yêu cầu kiểm từng
 
 - Verification/reset use the repository's local demo mailbox token flow; no email delivery is configured for this demo.
 - Google sign-in is not part of the approved Expo Go demo flow.
-- The remaining #67 review is limited to the account-created/profile/placement sequence described above, matching the budget fixture and deciding its CTA/content, plus any fixes from those decisions. Pending/error/success capture gaps are listed in the evidence table; the broader standalone release matrix is #85. Terms/Privacy copy is explicitly demo text; frame 80 Username is persisted via the profile API and covered by identity smoke. Keep #67 open until its scoped review, required PR approval, and merge are complete.
+- Remaining #67 evidence is a new standalone APK build and BlueStacks captures for the approved flow and updated placement/budget screens. The existing capture section below documents the earlier `2f641c9` APK and must not be treated as acceptance of the follow-up code. The broader standalone release matrix is #85. Terms/Privacy copy is demo text; frame 80 Username is persisted via the profile API and covered by identity smoke. Keep #67 open until new acceptance evidence, required PR approval, and merge are complete.
 
 ## Standalone APK acceptance — 2026-12-04
 

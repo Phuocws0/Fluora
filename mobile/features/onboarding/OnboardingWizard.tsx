@@ -3,7 +3,7 @@ import { PreferenceModal as Modal } from "../../components/PreferenceModal";
 import { useCallback, useEffect, useRef, useState, type ComponentRef } from "react";
 import { ActivityIndicator, BackHandler, Keyboard, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Switch, View } from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
-import { useFocusEffect, useRouter } from "expo-router";
+import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { useAuth } from "../auth/AuthContext";
 import { translateCopy, useAppLanguage } from "../i18n/i18n";
@@ -68,8 +68,6 @@ const DAILY_GOALS = [
   { minutes: 20, label: "20 min" },
 ];
 
-const DAILY_TIME_BUDGETS = [5, 10, 15, 20, 30];
-
 const STUDY_TIME_OPTIONS = [
   { label: "Morning", time: "08:00" },
   { label: "Lunch", time: "12:30" },
@@ -132,8 +130,8 @@ const DEFAULT_DRAFT: OnboardingDraft = {
   startingLevel: "A1",
   placementAttempt: null,
   placementAnswers: null,
-  dailyGoalMinutes: 15,
-  dailyTimeBudgetMinutes: 15,
+  dailyGoalMinutes: 10,
+  dailyTimeBudgetMinutes: 10,
   reminderEnabled: true,
   reminderTime: "20:00",
   reminderDays: [0, 1, 2, 3, 4, 5, 6],
@@ -153,6 +151,8 @@ function WizardForLearner({ owner }: { owner: string | null }) {
   const insets = useSafeAreaInsets();
   const headerTopPadding = Math.max(0, 28 - Math.max(0, insets.top - 24));
   const router = useRouter();
+  const params = useLocalSearchParams<{ start?: string | string[] }>();
+  const startParam = Array.isArray(params.start) ? params.start[0] : params.start;
   const { isAuthenticated, completeOnboarding } = useAuth();
   const { language, ready: languageReady, setLanguage } = useAppLanguage();
 
@@ -173,6 +173,7 @@ function WizardForLearner({ owner }: { owner: string | null }) {
   const [readAttempt, setReadAttempt] = useState(0);
   const [readFailed, setReadFailed] = useState(false);
   const dirty = useRef(false);
+  const placementStartApplied = useRef(false);
   const scrollView = useRef<ComponentRef<typeof ScrollView>>(null);
 
   useEffect(() => {
@@ -183,7 +184,13 @@ function WizardForLearner({ owner }: { owner: string | null }) {
       if (!active) return;
       const restored = saved?.draft ?? { ...DEFAULT_DRAFT, appLanguage: languageRef.current };
       setDraft(restored);
-      setStep(saved?.step ?? 1);
+      const shouldStartPlacement = startParam === "placement" && !placementStartApplied.current;
+      setStep(shouldStartPlacement ? 3 : saved?.step ?? 1);
+      if (shouldStartPlacement) {
+        placementStartApplied.current = true;
+        dirty.current = true;
+        setIsPlacementModalOpen(true);
+      }
       setCustomTimeInput(restored.reminderTime ?? "20:00");
       if (saved && restored.appLanguage !== languageRef.current) setLanguage(restored.appLanguage);
       setLoaded(true);
@@ -191,7 +198,7 @@ function WizardForLearner({ owner }: { owner: string | null }) {
       if (active) setReadFailed(true);
     });
     return () => { active = false; };
-  }, [owner, languageReady, readAttempt, setLanguage]);
+  }, [owner, languageReady, readAttempt, setLanguage, startParam]);
 
   useEffect(() => {
     if (!loaded || !dirty.current) return;
@@ -261,6 +268,7 @@ function WizardForLearner({ owner }: { owner: string | null }) {
     attemptResult: PlacementAttemptResult,
     answers: Array<{ questionId: string; optionId: string }>,
     submissionId: string,
+    questionSetVersion: number,
   ) {
     updateDraft((prev) => ({
       ...prev,
@@ -268,9 +276,12 @@ function WizardForLearner({ owner }: { owner: string | null }) {
       placementAttempt: attemptResult,
       placementAnswers: answers.length > 0 ? answers : null,
       placementSubmissionId: submissionId,
+      placementQuestionSetVersion: questionSetVersion,
       placementCheckpoint: prev.placementCheckpoint && { ...prev.placementCheckpoint, open: false },
     }));
     setIsPlacementModalOpen(false);
+    dirty.current = true;
+    setStep(4);
   }
 
   async function handleCompleteAuthenticated() {
@@ -549,8 +560,9 @@ function WizardForLearner({ owner }: { owner: string | null }) {
         {/* STEP 5: DAILY TIME BUDGET */}
         {step === 5 && (
           <View style={styles.stepContainer}>
-            <Text style={styles.stepTitle}>Daily time budget</Text>
-            <Text style={styles.stepSubtitle}>Choose a rhythm you can keep alongside your daily goal.</Text>
+            <Text style={styles.dailyRhythmEyebrow}>FIND A DAILY RHYTHM</Text>
+            <Text style={styles.stepTitle}>Make room for learning</Text>
+            <Text style={styles.stepSubtitle}>A small daily practice is a great place to start.</Text>
 
             <View style={styles.budgetRing} accessibilityLabel={`${draft.dailyTimeBudgetMinutes} minutes daily time budget`}>
               <View style={styles.budgetRingInner}>
@@ -559,26 +571,7 @@ function WizardForLearner({ owner }: { owner: string | null }) {
               </View>
             </View>
 
-            <Text style={styles.sectionLabel}>Choose your time budget</Text>
-            <View style={styles.minutesOptionsRow}>
-              {DAILY_TIME_BUDGETS.map((minutes) => {
-                const selected = draft.dailyTimeBudgetMinutes === minutes;
-                return (
-                  <Pressable
-                    key={minutes}
-                    accessibilityRole="radio"
-                    accessibilityState={{ selected }}
-                    accessibilityLabel={`${minutes} minutes daily time budget`}
-                    onPress={() => updateDraft((prev) => ({ ...prev, dailyTimeBudgetMinutes: minutes }))}
-                    style={[styles.minuteOption, selected && styles.minuteOptionSelected]}
-                  >
-                    <Text style={[styles.minuteOptionText, selected && styles.minuteOptionTextSelected]}>{minutes} min</Text>
-                  </Pressable>
-                );
-              })}
-            </View>
-
-            <Text style={[styles.sectionLabel, { marginTop: 24 }]}>Choose a time of day</Text>
+            <Text style={[styles.sectionLabel, { marginTop: 12 }]}>Choose a time of day</Text>
             <View style={styles.cardsColumn}>
               {STUDY_TIME_OPTIONS.map((option) => {
                 const selected = draft.reminderTime === option.time;
@@ -596,7 +589,7 @@ function WizardForLearner({ owner }: { owner: string | null }) {
                   >
                     <View style={styles.cardTextContainer}>
                       <Text style={[styles.cardTitle, selected && styles.cardTitleSelected]}>{option.label}</Text>
-                      <Text style={styles.cardDesc}>{selected ? "Selected" : `Tap to choose · ${option.time}`}</Text>
+                      <Text style={styles.cardDesc}>{option.time}</Text>
                     </View>
                     {selected ? <Ionicons name="checkmark-circle" size={22} color="#236c19" /> : null}
                   </Pressable>
@@ -1073,7 +1066,7 @@ function WizardForLearner({ owner }: { owner: string | null }) {
               pressed && styles.primaryButtonPressed,
             ]}
           >
-            <Text style={styles.primaryButtonText}>Continue</Text>
+            <Text style={styles.primaryButtonText}>{step === 5 ? "Choose a time" : "Continue"}</Text>
           </Pressable>
           <Text style={styles.footerBrand}>FLUORA · GROW AT YOUR OWN PACE</Text>
         </View>
@@ -1181,6 +1174,7 @@ const styles = StyleSheet.create({
     lineHeight: 32,
     marginBottom: 15,
   },
+  dailyRhythmEyebrow: { color: "#236c19", fontFamily: "Nunito_800ExtraBold", fontSize: 11, letterSpacing: 1, marginBottom: 8 },
   motivationStepTitle: {
     marginBottom: 10,
   },

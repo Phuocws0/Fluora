@@ -65,9 +65,10 @@ test("retry after settings failure uses saved placement result even when retryin
     "./onboarding.storage": storage,
     "./onboarding.service": {
       getDeviceTimeZone: () => "UTC",
-      getPlacementQuestions: async () => ({ submissionId: "id-" + ++fetchedBank }),
-      submitPlacementAttempt: async (answers, id, token) => {
+      getPlacementQuestions: async version => { assert.equal(version, 1); return { submissionId: "id-" + ++fetchedBank }; },
+      submitPlacementAttempt: async (answers, id, token, version) => {
         assert.equal(token, "session-a");
+        assert.equal(version, 1, "legacy finished placement stays on question bank v1");
         attempts++;
         return { level: "A2", attemptId: id, skillBaseline: [] };
       },
@@ -89,4 +90,26 @@ test("retry after settings failure uses saved placement result even when retryin
   assert.equal(fetchedBank, 1);
   assert.equal(attempts, 1);
   assert.equal(await storage.loadOnboardingDraft("a"), null);
+});
+
+test("Figma v2 guest placements retain their version while syncing after registration", async () => {
+  const records = new Map();
+  const storage = await secureStore(records);
+  let fetchedVersion, submittedVersion;
+  const sync = await load("onboarding.sync", {
+    "./onboarding.storage": storage,
+    "./onboarding.service": {
+      getDeviceTimeZone: () => "UTC",
+      getPlacementQuestions: async version => { fetchedVersion = version; return { submissionId: "v2-run" }; },
+      submitPlacementAttempt: async (answers, id, token, version) => { submittedVersion = version; return { level: "A1", attemptId: id, skillBaseline: [] }; },
+      updateLearnerSettings: async values => values,
+    },
+  });
+  await sync.syncOnboardingDraft("a", "session-a", { ...draft,
+    placementQuestionSetVersion: 2,
+    placementAttempt: { level: "A1", attemptId: null, skillBaseline: [] },
+    placementAnswers: [{ questionId: "grammar-v2-1", optionId: "b" }],
+  });
+  assert.equal(fetchedVersion, 2);
+  assert.equal(submittedVersion, 2);
 });

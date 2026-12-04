@@ -60,7 +60,7 @@ export default function AccountPreferencesScreen() {
     try {
       await profileService.updateProfile({ displayName: trimmedName, username: normalizedUsername, motivation, profileSetupCompleted: true });
       await refreshSession();
-      router.replace("/(auth)/verify-email");
+      router.replace({ pathname: "/(auth)/verify-email", params: { next: "account-created" } });
     } catch (cause) {
       if (cause instanceof ApiError && cause.code === "USERNAME_TAKEN") setError("That username is already in use. Try another one.");
       else if (cause instanceof ApiError && cause.status === 400) setError("Check your details and try again.");

@@ -6,8 +6,9 @@ import type {
   PlacementQuestionsResponse,
 } from "./onboarding.types";
 
-export async function getPlacementQuestions(): Promise<PlacementQuestionsResponse> {
-  return getJson<PlacementQuestionsResponse>("/placement/questions");
+export async function getPlacementQuestions(version?: number): Promise<PlacementQuestionsResponse> {
+  const path = version === undefined ? "/placement/questions" : `/placement/questions?version=${version}`;
+  return getJson<PlacementQuestionsResponse>(path);
 }
 
 export function getDeviceTimeZone(): string {
@@ -22,8 +23,9 @@ export async function submitPlacementAttempt(
   answers: Array<{ questionId: string; optionId: string }>,
   submissionId?: string,
   expectedSessionToken?: string | null,
+  questionSetVersion?: number,
 ): Promise<PlacementAttemptResult> {
-  return postJson<PlacementAttemptResult>("/placement/attempts", { answers, submissionId }, undefined, expectedSessionToken);
+  return postJson<PlacementAttemptResult>("/placement/attempts", { answers, submissionId, questionSetVersion }, undefined, expectedSessionToken);
 }
 
 export function checkPlacementAnswer(questionId: string, optionId: string): Promise<PlacementFeedback> {

@@ -17,8 +17,9 @@ export default function VerifyEmailScreen() {
   const pending = useRef(false);
   const { isAuthenticated, refreshSession, settings } = useAuth();
 
-  const params = useLocalSearchParams<{ token?: string | string[] }>();
+  const params = useLocalSearchParams<{ token?: string | string[]; next?: string | string[] }>();
   const routeToken = Array.isArray(params.token) ? params.token[0] ?? "" : params.token ?? "";
+  const next = Array.isArray(params.next) ? params.next[0] : params.next;
   const [token, setToken] = useState(routeToken);
   const [isVerifying, setIsVerifying] = useState(false);
   const [isResending, setIsResending] = useState(false);
@@ -86,7 +87,10 @@ export default function VerifyEmailScreen() {
     }
   }
 
-  const handleContinue = () => router.replace(isAuthenticated ? "/" : "/(auth)/login");
+  const handleContinue = () => {
+    if (next === "account-created" && isAuthenticated) router.replace("/(auth)/account-created" as never);
+    else router.replace(isAuthenticated ? "/" : "/(auth)/login");
+  };
 
   const isBusy = isVerifying || isResending;
 

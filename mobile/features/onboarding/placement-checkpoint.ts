@@ -14,6 +14,10 @@ export type PlacementCheckpoint = {
   result: PlacementAttemptResult | null;
 };
 
+export function getPlacementVersionForCheckpoint(saved?: Pick<PlacementCheckpoint, "version">): number {
+  return saved?.version === 1 ? 1 : 2;
+}
+
 function validChoices(bank: PlacementQuestionsResponse, choices: Record<string, string>) {
   if (!choices || typeof choices !== "object" || Array.isArray(choices)) return false;
   return Object.entries(choices).every(([id, option]) =>

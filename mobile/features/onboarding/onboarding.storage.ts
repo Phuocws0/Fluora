@@ -44,6 +44,7 @@ export async function loadOnboardingDraft(owner: string | null): Promise<Onboard
         !draft || !["en", "vi"].includes(draft.appLanguage) || typeof draft.learningPromise !== "string" ||
         !Array.isArray(draft.reminderDays) || !draft.reminderDays.every(Number.isInteger) ||
         typeof draft.dailyGoalMinutes !== "number" || typeof draft.dailyTimeBudgetMinutes !== "number" ||
+        (draft.placementQuestionSetVersion !== undefined && ![1, 2].includes(draft.placementQuestionSetVersion)) ||
         typeof draft.courseLanguage !== "string" || typeof draft.timezone !== "string") return null;
     return { step: value.step, draft, destination: value.destination };
   } catch {
