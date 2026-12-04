@@ -52,7 +52,7 @@ Bảng dưới ghép từng node Figma với capture runtime gần nhất theo �
 | 262-4288 | English selected | [Figma](issue-67/figma/262-4288.png) · [overlay](issue-67/overlays/262-4288.png) | [English selected](issue-67/android/language-en-selected.png) |
 | 262-4300 | Vietnamese selected | [Figma](issue-67/figma/262-4300.png) · [overlay](issue-67/overlays/262-4300.png) | [Vietnamese selected](issue-67/android/language-vi-selected.png), [saved](issue-67/android/language-vi-saved.png) |
 | 262-4312 | Account welcome | [Figma](issue-67/figma/262-4312.png) | [current post-registration state](issue-67/android/account-welcome-360-large-vi.png); CTA/UI còn khác Figma. |
-| 262-4325 | Sign-up preferences | [Figma](issue-67/figma/262-4325.png) | Chưa triển khai frame này: draft có Username nhưng API/schema hiện không có trường username; cần quyết định scope/contract. |
+| 262-4325 | Sign-up preferences (frame 80) | [Figma](issue-67/figma/262-4325.png) | Đã thêm route hoàn thiện hồ sơ sau đăng ký gồm Display name, Username duy nhất và Learning goal; thông tin được lưu qua profile API. |
 | 262-4337 | Signup validation | [Figma](issue-67/figma/262-4337.png) · [overlay](issue-67/overlays/262-4337.png) | [validation](issue-67/android/register-validation-360-large-vi.png) |
 | 262-4349 | Account created | [Figma](issue-67/figma/262-4349.png) | [current post-registration state](issue-67/android/account-welcome-360-large-vi.png); CTA/UI còn khác Figma. |
 | 262-4361 | Sign-in error | [Figma](issue-67/figma/262-4361.png) | Có xử lý lỗi trong UI; capture ổn định riêng còn thiếu. |
@@ -67,16 +67,19 @@ Bảng dưới ghép từng node Figma với capture runtime gần nhất theo �
 
 - Đã tạo 33 overlay 50% ở 390×844 cho các trạng thái ổn định có ảnh cặp; contact sheet: [mở tổng hợp](issue-67/overlays/contact-sheet.jpg). Overlay contact sheet cho thấy có sai lệch spacing/footer/nội dung, chưa thể sign-off pixel. Một số cặp frame/state chưa có overlay: 2 loading, sign-in error, reset success, account welcome/preferences, verification form và các capture 360dp. Fixture goal/level/reminder cũng chưa khớp giá trị chọn ở mọi frame.
 - Figma sign-in có nút Google, còn contract demo đã duyệt email/password-only. App sau merge không render nút Google giả; overlay dùng capture mới sau merge `login-current-390.png`.
-- Figma registration có “Agree to Terms & Privacy”, nhưng source/docs không cung cấp nội dung đã duyệt hoặc URL đích. Issue #67 quy định không tạo link chết hoặc tự soạn điều khoản; control này hiện chưa được triển khai và cần quyết định sản phẩm.
+- Figma registration có “Agree to Terms & Privacy”. Theo quyết định tiếp theo của người dùng, app có trang Terms/Privacy song ngữ, nội dung ngoại tuyến được soạn theo hành vi hiện có của demo, phiên bản và thời điểm chấp thuận được lưu trong DB; đăng ký yêu cầu đúng phiên bản hiện hành. Đây là nội dung demo, không phải nội dung pháp lý được tư vấn/chấp thuận chuyên môn.
+
+- Frame 80 (`262-4325`) là màn **Sign-up preferences**, có Display name, Username và Learning goal. Đây là bước hoàn thiện hồ sơ sau khi tạo tài khoản; Terms/Privacy nằm ở hai frame đăng ký `262-2142` và `294-5412`, không nằm trong frame 80.
 
 ## Kết quả hành vi/API
 
 - `npm run typecheck` — passed.
 - `npm run test:unit` — 64/64 passed with isolated test `DATABASE_URL`.
-- `npm run test:identity` — 135 HTTP assertions passed against disposable PostgreSQL, including fresh migrations, process restart, account ownership, verification/reset token lifecycle, and placement retry/idempotency.
-- `npm run build`, `npm run prisma:validate`, `npm run check:mobile` — passed; Android bundle exported.
+- `npm run test:identity` — 143 HTTP assertions passed against disposable PostgreSQL, including fresh migration/backfill, legacy consent remains unset, registration rejects missing/stale legal acceptance, unique username conflicts, profile setup validation, process restart, account ownership, verification/reset token lifecycle, and placement retry/idempotency.
+- `npm run test:seed` — passed: fresh migration and full seed, rerun idempotency and ordinary-user/fixture preservation, plus 139 HTTP checks.
+- `npm run test:unit` — 64/64 passed with a local QA `DATABASE_URL`; `npm run typecheck`, `npm run prisma:validate`, backend build and `npm run check:mobile` — passed; Android bundle exported.
 - Android Expo Go + live API + isolated PostgreSQL: new account registration, verification and expired-token feedback, password reset, login/returning account, settings write/read, language change surviving app restart, password change, sign-out; onboarding and placement intro/question/retry/correct/result/summary; kill/restart restored placement question and onboarding step/selections. 360 dp viewport with 130% text covered auth, settings and onboarding screens. Settings were checked against the disposable database.
-- Figma files are direct 390×844 references. Android screenshots are normalized to the recorded 390×844 or 360×844 dp viewport; Figma/app overlays have not yet been generated/reviewed.
+- Figma files are direct 390×844 references. Android screenshots are normalized to the recorded 390×844 or 360×844 dp viewport. New Terms/Privacy and frame 80 screens still need device captures/overlays; existing Figma spacing differences and missing captures are not signed off by this implementation.
 
 ## Scope limits and remaining acceptance
 

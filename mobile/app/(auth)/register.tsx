@@ -1,7 +1,7 @@
 import { AuthLoading } from "../../features/auth/AuthLoading";
 import { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Image, StyleSheet, View } from "react-native";
-import { Redirect, useLocalSearchParams, usePreventRemove, useRouter } from "expo-router";
+import { Redirect, useLocalSearchParams, usePreventRemove, useRouter, type Href } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { authErrorMessage } from "../../features/auth/auth-error";
 import { loadRegistrationDraft, saveRegistrationDraft, clearRegistrationDraft } from "../../features/auth/registration-draft";
@@ -9,6 +9,7 @@ import { useAuth } from "../../features/auth/AuthContext";
 import { loadOnboardingDraft, saveOnboardingDraft } from "../../features/onboarding/onboarding.storage";
 import { ScreenContainer } from "../../components/ScreenContainer";
 import { LocalizedPressable as Pressable, LocalizedText as Text, LocalizedTextInput as TextInput } from "../../features/i18n/i18n";
+import { PRIVACY_VERSION, TERMS_VERSION } from "../../features/auth/legal-content";
 
 export default function RegisterScreen() {
   const router = useRouter();
@@ -26,6 +27,7 @@ export default function RegisterScreen() {
   const [password, setPassword] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [legalAccepted, setLegalAccepted] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -93,6 +95,7 @@ export default function RegisterScreen() {
     if (password.length > 128) {
       return "Password must be 128 characters or fewer.";
     }
+    if (!legalAccepted) return "Please accept the Terms of Use and Privacy Notice to continue.";
 
     return null;
   };
@@ -115,6 +118,7 @@ export default function RegisterScreen() {
         displayName.trim(),
         email.trim(),
         password,
+        { termsVersion: TERMS_VERSION, privacyVersion: PRIVACY_VERSION },
         progress?.step === 8 && progress.destination === "register" ? progress.draft : undefined,
       );
       setPassword("");
@@ -132,8 +136,8 @@ export default function RegisterScreen() {
 
   if (created) return (
     <ScreenContainer fixedFooterBottom={20} fixedFooter={
-      <Pressable accessibilityRole="button" style={styles.primaryButton} onPress={() => router.replace("/(auth)/verify-email")}>
-        <Text style={styles.primaryButtonText}>Verify email</Text>
+      <Pressable accessibilityRole="button" style={styles.primaryButton} onPress={() => router.replace("/(auth)/account-preferences" as Href)}>
+        <Text style={styles.primaryButtonText}>Set up your profile</Text>
       </Pressable>
     }>
       <Image accessible={false} source={require("../../assets/fluora-flo-sprout.png")}
@@ -270,7 +274,12 @@ export default function RegisterScreen() {
           </View>
         </View>
         <Text style={styles.passwordHint}>Use 8–128 characters.</Text>
-
+        <View style={styles.legalRow}>
+          <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: legalAccepted }} onPress={() => setLegalAccepted(value => !value)} style={styles.checkbox}>
+            <View style={[styles.checkboxMark, legalAccepted && styles.checkboxChecked]}>{legalAccepted ? <Text style={styles.checkmark}>✓</Text> : null}</View>
+          </Pressable>
+          <Text style={styles.legalText}>I agree to the <Text style={styles.legalLink} onPress={() => router.push("/(auth)/terms" as Href)}>Terms of Use</Text> and have read the <Text style={styles.legalLink} onPress={() => router.push("/(auth)/privacy" as Href)}>Privacy Notice</Text>.</Text>
+        </View>
 
       </View>
     </ScreenContainer>
@@ -430,4 +439,11 @@ const styles = StyleSheet.create({
   stickyFooter: { gap: 10 },
   footerBrand: { color: "#65766c", fontFamily: "Nunito_700Bold", fontSize: 10, lineHeight: 14, textAlign: "center" },
   passwordHint: { color: "#65766c", fontFamily: "Nunito_700Bold", fontSize: 12, lineHeight: 18, marginTop: -6 },
+  legalRow: { flexDirection: "row", alignItems: "flex-start", gap: 10, marginTop: 2, marginBottom: 8 },
+  checkbox: { paddingTop: 2 },
+  checkboxMark: { width: 22, height: 22, borderWidth: 1, borderColor: "#9aab9d", borderRadius: 6, alignItems: "center", justifyContent: "center", backgroundColor: "white" },
+  checkboxChecked: { backgroundColor: "#58cc02", borderColor: "#236c19" },
+  checkmark: { color: "#20352b", fontFamily: "Nunito_800ExtraBold", fontSize: 15, lineHeight: 19 },
+  legalText: { flex: 1, color: "#53665b", fontFamily: "Nunito_400Regular", fontSize: 13, lineHeight: 19 },
+  legalLink: { color: "#236c19", fontFamily: "Nunito_800ExtraBold", textDecorationLine: "underline" },
 });

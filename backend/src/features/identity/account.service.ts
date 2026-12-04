@@ -1,4 +1,5 @@
 import { prisma } from "../../db/prisma.js";
+import { isUniqueViolation } from "../../db/prisma-errors.js";
 import type { Prisma } from "../../generated/prisma/client.js";
 import { HttpError } from "../../http/errors.js";
 import { releaseOwnedGroups } from "../groups/groups.service.js";
@@ -8,6 +9,8 @@ export const publicUserSelect = {
   id: true,
   email: true,
   displayName: true,
+  username: true,
+  profileSetupCompleted: true,
   bio: true,
   avatarUrl: true,
   emailVerifiedAt: true,
@@ -21,6 +24,8 @@ export type PublicUser = {
   id: string;
   email: string;
   displayName: string | null;
+  username: string;
+  profileSetupCompleted: boolean;
   bio: string | null;
   avatarUrl: string | null;
   emailVerified: boolean;
@@ -34,6 +39,8 @@ export function toPublicUser(row: PublicUserRow): PublicUser {
     id: row.id,
     email: row.email,
     displayName: row.displayName,
+    username: row.username,
+    profileSetupCompleted: row.profileSetupCompleted,
     bio: row.bio,
     avatarUrl: row.avatarUrl,
     emailVerified: row.emailVerifiedAt !== null,
@@ -52,12 +59,21 @@ export async function getUser(userId: string): Promise<PublicUser> {
   return toPublicUser(user);
 }
 
-export type ProfileUpdate = { displayName?: string; bio?: string | null; avatarUrl?: string | null };
+export type ProfileUpdate = { displayName?: string; username?: string; bio?: string | null; avatarUrl?: string | null; profileSetupCompleted?: boolean; motivation?: string };
 
 export async function updateProfile(userId: string, input: ProfileUpdate): Promise<PublicUser> {
-  const result = await prisma.user.updateMany({ where: { id: userId }, data: input });
-  if (result.count === 0) throw sessionGone();
-  return getUser(userId);
+  try {
+    const { motivation, ...userData } = input;
+    const result = await prisma.user.update({
+      where: { id: userId },
+      data: { ...userData, ...(motivation !== undefined ? { settings: { upsert: { create: { motivation }, update: { motivation } } } } : {}) },
+      select: publicUserSelect,
+    });
+    return toPublicUser(result);
+  } catch (error) {
+    if (isUniqueViolation(error)) throw new HttpError(409, "USERNAME_TAKEN", "That username is already in use.");
+    throw error;
+  }
 }
 
 /**

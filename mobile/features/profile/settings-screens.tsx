@@ -101,15 +101,16 @@ function EditProfile() {
   const resource = useResource(profileService.profile);
   const action = useAction();
   const photoInput = useRef<ComponentRef<typeof TextInput>>(null);
-  const [name, setName] = useState(""); const [bio, setBio] = useState(""); const [avatar, setAvatar] = useState(""); const [validation, setValidation] = useState("");
-  useEffect(() => { if (resource.data) { setName(resource.data.displayName || ""); setBio(resource.data.bio || ""); setAvatar(resource.data.avatarUrl || ""); } }, [resource.data]);
+  const [name, setName] = useState(""); const [username, setUsername] = useState(""); const [bio, setBio] = useState(""); const [avatar, setAvatar] = useState(""); const [validation, setValidation] = useState("");
+  useEffect(() => { if (resource.data) { setName(resource.data.displayName || ""); setUsername(resource.data.username); setBio(resource.data.bio || ""); setAvatar(resource.data.avatarUrl || ""); } }, [resource.data]);
   const save = async () => {
     if (!name.trim() || name.trim().length > 50) return setValidation("Display name must be 1–50 characters.");
+    if (!/^[a-z0-9_.-]{3,50}$/i.test(username.trim())) return setValidation("Username must be 3–50 letters, numbers, dots, underscores or hyphens.");
     if (bio.trim().length > 160) return setValidation("Bio must be 160 characters or fewer.");
     if (avatar.trim() && (!/^https?:\/\/\S+$/i.test(avatar.trim()) || avatar.trim().length > 500)) return setValidation("Photo URL must be a valid http(s) link.");
     setValidation("");
     await action.run(async () => {
-      await profileService.updateProfile({ displayName: name.trim(), bio: bio.trim() || null, avatarUrl: avatar.trim() || null });
+      await profileService.updateProfile({ displayName: name.trim(), username: username.trim().toLowerCase(), bio: bio.trim() || null, avatarUrl: avatar.trim() || null });
       await refreshSession();
       await resource.refresh();
     }, "Profile saved.");
@@ -121,6 +122,7 @@ function EditProfile() {
         <View style={{ flex: 1 }}><Text translate={!name} style={{ color: ink, fontFamily: font.heavy, fontSize: 24, lineHeight: 32 }}>{name || "Learner"}</Text><Pressable accessibilityRole="button" onPress={() => photoInput.current?.focus()} style={{ backgroundColor: garden.mint, borderRadius: 16, padding: 8, marginTop: 6, maxWidth: 160 }}><Text style={{ color: green, fontFamily: font.bold, fontSize: 12 }}>Change photo link</Text></Pressable></View>
       </View>
       <GardenCard><Text style={{ color: ink, fontFamily: font.bold, fontSize: 12 }}>Display name</Text><TextInput style={{ color: garden.muted, fontFamily: font.body, fontSize: 16, minHeight: 32 }} accessibilityLabel="Display name" maxLength={50} value={name} onChangeText={setName} /></GardenCard>
+      <GardenCard><Text style={{ color: ink, fontFamily: font.bold, fontSize: 12 }}>Username</Text><TextInput style={{ color: garden.muted, fontFamily: font.body, fontSize: 16, minHeight: 32 }} accessibilityLabel="Username" autoCapitalize="none" autoCorrect={false} maxLength={50} value={username} onChangeText={setUsername} /><Text style={{ color: garden.muted, fontFamily: font.body, fontSize: 12 }}>3–50 letters, numbers, dots, underscores or hyphens. Your username is unique.</Text></GardenCard>
       <GardenCard><Text style={{ color: ink, fontFamily: font.bold, fontSize: 12 }}>Email address</Text><Text style={{ color: garden.muted, fontFamily: font.body, fontSize: 16, marginTop: 4 }} translate={false}>{resource.data.email}</Text></GardenCard>
       <GardenCard tint={garden.blue}><Text style={{ color: green, fontFamily: font.bold, fontSize: 15 }}>ABOUT ME</Text><TextInput style={{ color: garden.muted, fontFamily: font.body, fontSize: 14, minHeight: 70, textAlignVertical: "top", marginTop: 8 }} accessibilityLabel="About me" multiline maxLength={160} value={bio} onChangeText={setBio} placeholder="What are you learning for?" /></GardenCard>
       <GardenCaption>PHOTO LINK</GardenCaption><TextInput ref={photoInput} style={ui.input} accessibilityLabel="Photo URL" maxLength={500} autoCapitalize="none" keyboardType="url" value={avatar} onChangeText={setAvatar} placeholder="https://..." />

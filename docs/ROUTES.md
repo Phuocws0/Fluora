@@ -28,6 +28,9 @@ learning/insights
 ├── welcome
 ├── login
 ├── register
+├── terms
+├── privacy
+├── account-preferences
 ├── onboarding
 ├── verify-email
 ├── forgot-password

@@ -5,6 +5,8 @@ export type AuthenticatedUser = {
   id: string;
   email: string;
   displayName: string | null;
+  username: string;
+  profileSetupCompleted: boolean;
   bio: string | null;
   avatarUrl: string | null;
   emailVerified: boolean;
@@ -23,6 +25,8 @@ export type RegisterWithEmailInput = {
   email: string;
   password: string;
   displayName: string;
+  termsVersion: string;
+  privacyVersion: string;
   deviceName?: string;
 };
 
@@ -36,6 +40,8 @@ export async function registerWithEmail(body: {
   email: string;
   password: string;
   displayName: string;
+  termsVersion: string;
+  privacyVersion: string;
   deviceName?: string;
 }): Promise<AuthResponse> {
   const result = await postJson<AuthResponse>("/auth/register", body);

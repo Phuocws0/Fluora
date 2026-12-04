@@ -1,7 +1,7 @@
 import { deleteJson, getJson, patchJson, postJson } from "../../services/api";
 import { Platform } from "react-native";
 
-export type Learner = { id: string; email: string; displayName: string | null; bio: string | null; avatarUrl: string | null; hasPassword: boolean };
+export type Learner = { id: string; email: string; displayName: string | null; username: string; profileSetupCompleted: boolean; bio: string | null; avatarUrl: string | null; hasPassword: boolean };
 export type Settings = {
   appLanguage: "en" | "vi";
   reminderEnabled: boolean;
@@ -26,6 +26,7 @@ export type Settings = {
   dailyGoalMinutes: number | null;
   dailyTimeBudgetMinutes: number | null;
   learningPromise: string | null;
+  motivation: string | null;
   floCompanion: string | null;
 };
 export type AccountSession = { id: string; deviceName: string | null; userAgent: string | null; lastUsedAt: string; current: boolean };
@@ -44,7 +45,7 @@ export const profileService = {
   progress: () => getJson<{ currentStreak: number; xp: number; completedLessons: number; gems?: number }>("/progress"),
   weeklyAnalytics: async () => (await getJson<{ days: WeeklyDay[] }>("/analytics/weekly")).days,
   profile: async () => (await getJson<{ user: Learner }>("/users/me")).user,
-  updateProfile: async (input: Partial<Pick<Learner, "displayName" | "bio" | "avatarUrl">>) => (await patchJson<{ user: Learner }>("/users/me", input)).user,
+  updateProfile: async (input: Partial<Pick<Learner, "displayName" | "username" | "profileSetupCompleted" | "bio" | "avatarUrl">> & { motivation?: string }) => patchJson<{ user: Learner; settings?: Settings }>("/users/me", input),
   settings: async () => (await getJson<{ settings: Settings }>("/users/me/settings")).settings,
   settingsWithCapabilities: async () => getJson<{ settings: Settings; capabilities: Capabilities }>("/users/me/settings"),
   updateSettings: async (input: Partial<Settings>) => (await patchJson<{ settings: Settings }>("/users/me/settings", input)).settings,

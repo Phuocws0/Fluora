@@ -7,7 +7,7 @@ import { loadOnboardingDraft } from "../features/onboarding/onboarding.storage";
 import { LocalizedPressable as Pressable, LocalizedText as Text, useAppLanguage } from "../features/i18n/i18n";
 
 export default function IndexScreen() {
-  const { isAuthenticated, settings, isLoading, refreshSession } = useAuth();
+  const { isAuthenticated, user, settings, isLoading, refreshSession } = useAuth();
   const { language } = useAppLanguage();
   const [guestRoute, setGuestRoute] = useState<Href | null>(null);
   const [readFailed, setReadFailed] = useState(false);
@@ -37,6 +37,7 @@ export default function IndexScreen() {
   }, [attempt, isAuthenticated, isLoading]);
 
   if (!isLoading && isAuthenticated && settings) {
+    if (user?.profileSetupCompleted === false) return <Redirect href={"/(auth)/account-preferences" as Href} />;
     return <Redirect href={settings.onboardingCompleted ? "/(tabs)/learn" : "/(auth)/onboarding"} />;
   }
   if (!isLoading && !isAuthenticated && guestRoute) return <Redirect href={guestRoute} />;

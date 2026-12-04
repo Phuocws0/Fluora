@@ -35,6 +35,7 @@ export type AuthContextValue = {
     displayName: string,
     email: string,
     password: string,
+    legalAcceptance: { termsVersion: string; privacyVersion: string },
     draft?: OnboardingDraft,
   ) => Promise<AuthenticatedUser>;
   logout: () => Promise<void>;
@@ -191,9 +192,10 @@ export function AuthProvider({ children }: AuthProviderProps) {
       displayName: string,
       email: string,
       password: string,
+      legalAcceptance: { termsVersion: string; privacyVersion: string },
       draft?: OnboardingDraft,
     ): Promise<AuthenticatedUser> => {
-      const auth = await registerWithEmail({ displayName, email, password });
+      const auth = await registerWithEmail({ displayName, email, password, ...legalAcceptance });
       setUser(auth.user);
       setToken(auth.token);
       setSettings(null);
