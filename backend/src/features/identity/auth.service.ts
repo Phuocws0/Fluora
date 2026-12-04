@@ -21,7 +21,7 @@ function emailTaken(): HttpError {
 
 function generatedUsername(label: string): string {
   const base = label.toLowerCase().replace(/[^a-z0-9_.-]+/g, "_").replace(/^[^a-z]+/, "").slice(0, 17) || "learner";
-  return `${base}_${randomUUID().replaceAll("-", "")}`;
+  return `${base}_${randomUUID().replaceAll("-", "").slice(0, 12)}`;
 }
 
 /** Creates the account, default settings, first session, and a verification token in one nested write. */

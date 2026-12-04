@@ -187,7 +187,7 @@ try {
   b = await register("identity-b");
 
   const registeredUser = await call(a.token, "GET", "/users/me");
-  assert.match(registeredUser.user.username, /^identity-a_[a-f0-9]{32}$/);
+  assert.match(registeredUser.user.username, /^identity-a_[a-f0-9]{12}$/);
   assert.equal(registeredUser.user.profileSetupCompleted, false, "new accounts must complete frame 80 before normal app entry");
   await call(a.token, "PATCH", "/users/me", { profileSetupCompleted: true }, 400);
   const storedConsent = (await db.query('SELECT "termsAcceptedVersion","privacyAcceptedVersion","termsAcceptedAt","privacyAcceptedAt" FROM "User" WHERE id=$1', [a.id])).rows[0];

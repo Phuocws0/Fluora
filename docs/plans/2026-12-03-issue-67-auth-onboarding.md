@@ -11,6 +11,8 @@ Feature branch `feat/issue-67-auth-onboarding` is rebased onto `origin/main` at 
 - Registration and onboarding synchronization can retry after partial failure. Placement attempts persist a checkpoint and use an idempotency key after restart.
 - Placement feedback is determined by the backend-owned answer key; answers are not trusted from the mobile client.
 - App-language changes persist through learner settings and show a confirmation state.
+- Frame 80 was revised after viewing the Android capture beside Figma node `262-4325`: it now uses the reference heading/subtitle, compact Display name and Username cards, a Learning goal selector, and the matching Save and continue action. Generated usernames use a shorter readable suffix while remaining unique.
+- Added an opt-in local QA manifest setting (`FLUORA_QA_ALLOW_HTTP=true`) so a release APK can reach the host API over `adb reverse`; normal builds keep cleartext traffic disabled.
 
 ## Verified
 
@@ -22,6 +24,9 @@ Feature branch `feat/issue-67-auth-onboarding` is rebased onto `origin/main` at 
 - `npm run check:mobile` — Android bundle export
 - Expo Go / Android, live API and disposable PostgreSQL: onboarding and placement including retry/restart, account registration/verification, password recovery, sign-in, language persistence, password change and returning-account flow; additional 360 dp / 130% text checks.
 - `git diff --check`
+- BlueStacks/API 28 capture for frame 80 reviewed beside the 390×844 Figma reference; layout corrected and recaptured in `docs/qa/issue-67/android/` (local ignored QA evidence).
+- `npm run test:identity` — 143 HTTP checks after generated-username suffix update.
+- Standalone APK build and runtime acceptance are in progress; initial native build exposed Windows CMake object paths over the path limit, so the build is being moved to a short-path worktree.
 
 Per-node captures, commands and limitations are recorded in [QA #67](../qa/issue-67-auth-onboarding.md).
 
