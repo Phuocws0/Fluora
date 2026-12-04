@@ -6,11 +6,13 @@ import { createTutorPreview } from "./tutor.preview";
 import { useAuth } from "../auth/AuthContext";
 import type {
   ChatDetail,
+  LearningContext,
   RoleChoice,
   TutorMessage,
   TutorNote,
   TutorService,
 } from "./tutor.types";
+import { appendSendResult, applyChatMetadata } from "./tutor-state";
 import {
   ActionState,
   Button,
@@ -99,6 +101,9 @@ function TutorWorkspace({
   const [active, setActive] = useState<ChatDetail | null>(null);
   const [message, setMessage] = useState("");
   const [topic, setTopic] = useState("");
+  const [learningContext, setLearningContext] = useState<LearningContext>({ kind: "question" });
+  const [chatPages, setChatPages] = useState(1);
+  const [notePages, setNotePages] = useState(1);
   const [editor, setEditor] = useState<EditorSpec | null>(null);
   const [hintSteps, setHintSteps] = useState<Record<string, number>>({});
   const [liveHints, setLiveHints] = useState<Record<string, string[]>>({});
@@ -113,14 +118,21 @@ function TutorWorkspace({
   }, []);
   const r = useResource(
     useCallback(async () => {
-      const [scenarios, history, notes, privacy] = await Promise.all([
-        service.scenarios(),
-        service.chats(),
-        service.notes(),
-        service.privacy(),
+      const [scenarios, firstHistory, firstNotes, privacy, tutorPrivacy] = await Promise.all([
+        service.scenarios(), service.chats(), service.notes(), service.privacy(),
+        service.privacyPreferences?.() ?? Promise.resolve(null),
       ]);
-      return { ...scenarios, ...history, ...notes, privacy };
-    }, [service]),
+      const history = firstHistory, notes = firstNotes;
+      for (let page = 1; page < chatPages && history.nextCursor; page++) {
+        const next = await service.chats(history.nextCursor);
+        history.chats = [...history.chats, ...next.chats]; history.nextCursor = next.nextCursor;
+      }
+      for (let page = 1; page < notePages && notes.nextCursor; page++) {
+        const next = await service.notes(notes.nextCursor);
+        notes.notes = [...notes.notes, ...next.notes]; notes.nextCursor = next.nextCursor;
+      }
+      return { ...scenarios, chats: history.chats, notes: notes.notes, nextChatsCursor: history.nextCursor, nextNotesCursor: notes.nextCursor, privacy, tutorPrivacy };
+    }, [service, chatPages, notePages]),
   );
   useFocusEffect(
     useCallback(() => {
@@ -151,9 +163,10 @@ function TutorWorkspace({
   const start = (scenarioId?: string) =>
     void a.run(async () => {
       const { chat } = await service.createChat(scenarioId);
-      setActive({ chat, messages: [] });
+      setActive(await service.chat(chat.id));
       setMessage("");
       setTopic("");
+      setLearningContext({ kind: "question" });
       setHintSteps({});
       setLiveHints({});
       setTab("chat");
@@ -164,6 +177,7 @@ function TutorWorkspace({
       setActive(await service.chat(chatId));
       setMessage("");
       setTopic("");
+      setLearningContext({ kind: "question" });
       setHintSteps({});
       setLiveHints({});
       setTab("chat");
@@ -176,41 +190,17 @@ function TutorWorkspace({
     void a.run(async () => {
       const turn = current.chat.nextTurn;
       const result = await service.send(current.chat.id, text, {
+        expectedVersion: current.chat.version,
+        ...(!turn || learningContext.kind === "explain" ? { learningContext } : {}),
         ...(topic.trim() ? { topic: topic.trim() } : {}),
         ...(turn ? { turnId: turn.id, branchId: turn.branchId } : {}),
         ...(choice ? { choiceId: choice.id } : {}),
       });
-      const tutorMessage = {
-        ...result.tutorMessage,
-        feedback: result.tutorMessage.feedback ?? result.feedback,
-      };
-      const nextMessages = [...current.messages, result.userMessage, tutorMessage];
-      const latestLearnerMessageId = [...nextMessages].reverse().find((item) => item.role === "user")?.id;
-      setActive({
-        chat: {
-          ...current.chat,
-          ...(result.chat
-            ? {
-                title: result.chat.title,
-                saveHistory: result.chat.saveHistory,
-                scenarioId: result.chat.scenarioId,
-              }
-            : {}),
-          nextTurn: result.nextTurn ?? null,
-        },
-        messages: nextMessages.map((item) =>
-          current.chat.scenarioId && item.role === "user"
-            ? {
-                ...item,
-                canEdit: item.id === latestLearnerMessageId,
-                canDelete: item.id === latestLearnerMessageId,
-              }
-            : item,
-        ),
-      });
+      setActive(appendSendResult(current, result));
       setHintSteps({});
       setLiveHints({});
       setMessage("");
+      setLearningContext({ kind: "question" });
       await r.refresh();
     }, "Reply received.");
   };
@@ -250,8 +240,8 @@ function TutorWorkspace({
         };
         if (note) await service.editNote(note.id, input);
         else {
-          const link = source && active?.chat.saveHistory
-            ? { chatId: active.chat.id, messageId: source.id }
+          const link = source && active
+            ? { chatId: active.chat.id, messageId: source.id, sourceMessageVersion: source.version }
             : {};
           await service.saveNote({ ...input, ...link });
         }
@@ -278,8 +268,26 @@ function TutorWorkspace({
         : "Unsent text will be discarded. Saved chats remain subject to your privacy preference.",
       exit,
     );
+  const composerVisible =
+    tab === "chat" &&
+    !!active &&
+    (!active.chat.nextTurn?.completed || learningContext.kind === "explain");
   return (
-    <Page title="Flo Tutor" back={false} footer="navigator" scrollRef={chatScrollRef}>
+    <Page
+      title="Flo Tutor"
+      back={false}
+      footer="navigator"
+      scrollRef={chatScrollRef}
+      action={
+        composerVisible
+          ? {
+              label: a.busy ? "Waiting for Flo…" : "Send",
+              onPress: () => send(),
+              disabled: a.busy || !message.trim(),
+            }
+          : undefined
+      }
+    >
       {preview && <Text style={ui.error}>PREVIEW · These example chats are not saved to your account.</Text>}
       <View style={ui.row}>
         <Button label="Exit" disabled={a.busy} onPress={leave} />
@@ -337,6 +345,14 @@ function TutorWorkspace({
               }
             />
           </View>
+          {r.data.tutorPrivacy && service.setPrivacyPreferences && ([
+            ["useChatsForPersonalization", "Use chats for personalization"],
+            ["includePersonalDetails", "Include personal details"],
+          ] as const).map(([key, label]) => <View key={key} style={ui.row}>
+            <Copy>{label}</Copy><Switch accessibilityLabel={label} value={r.data!.tutorPrivacy![key]} disabled={a.busy}
+              onValueChange={value => void a.run(async () => { await service.setPrivacyPreferences!({ [key]: value }); await r.refresh(); }, "")} />
+          </View>)}
+          {r.data.tutorPrivacy && <Copy>Personalization uses earlier messages from this conversation only. Personal details means your name, starting level and learning language.</Copy>}
           <Text style={ui.small}>
             This preference applies when starting new chats. Turning it off does
             not delete earlier saved chats. Use Clear history to remove them.{" "}
@@ -363,14 +379,16 @@ function TutorWorkspace({
                           const update = () =>
                             void a.run(
                               async () => {
-                                await service.setChatSaving(
+                                const result = await service.setChatSaving(
                                   active.chat.id,
                                   value,
+                                  active.chat.version,
                                 );
-                                setActive({
-                                  ...active,
-                                  chat: { ...active.chat, saveHistory: value },
-                                });
+                                setActive((current) =>
+                                  current?.chat.id === active.chat.id
+                                    ? applyChatMetadata(current, result.chat)
+                                    : current,
+                                );
                                 await r.refresh();
                               },
                               value
@@ -381,7 +399,7 @@ function TutorWorkspace({
                           else
                             confirmAction(
                               "Stop saving this conversation?",
-                              "It will disappear from saved history. You can keep practicing while it remains open.",
+                              "This conversation will become temporary, with a 60-minute inactivity limit. Saved notes are kept.",
                               update,
                             );
                         }}
@@ -425,11 +443,16 @@ function TutorWorkspace({
                               },
                             ],
                             save: async (v) => {
-                              await service.rename(active.chat.id, v.title);
-                              setActive({
-                                ...active,
-                                chat: { ...active.chat, title: v.title },
-                              });
+                              const result = await service.rename(
+                                active.chat.id,
+                                v.title,
+                                active.chat.version,
+                              );
+                              setActive((value) =>
+                                value?.chat.id === active.chat.id
+                                  ? applyChatMetadata(value, result.chat)
+                                  : value,
+                              );
                               await r.refresh();
                             },
                           })
@@ -437,15 +460,27 @@ function TutorWorkspace({
                       />
                     </View>
                   </Card>
+                  {active.nextCursor && <Button label="Load older messages" disabled={a.busy} onPress={() => void a.run(async () => {
+                    const current = active;
+                    const older = await service.chat(current.chat.id, current.nextCursor ?? undefined);
+                    if (older.chat.version !== current.chat.version) throw new Error("The conversation changed. Refresh the chat first.");
+                    setActive(value => value?.chat.id === current.chat.id ? { ...value, messages: [...new Map([...older.messages, ...value.messages].map(item => [item.id, item])).values()], nextCursor: older.nextCursor } : value);
+                  }, "")} />}
                   {active.messages.map((m) => (
                     <Card key={m.id}>
                       <Text style={ui.small}>
                         {m.role === "user" ? "YOU" : "FLO"}
                       </Text>
                       <Copy translate={false}>{m.content}</Copy>
+                      {m.provenance?.source === "seed_example" && <Copy>Example reply</Copy>}
+                      {m.provenance?.source === "curated_exercise_hint" && <Copy>Guided exercise hint.</Copy>}
                       {m.feedback && (
                         <>
                           <Heading>Feedback</Heading>
+                          {m.feedback.source && <Copy>{m.feedback.source === "curated_roleplay" ? "Based on the scenario choices." : "Based on your submitted exercise answer."}</Copy>}
+                          {!preview && <Button label="Explain feedback" disabled={a.busy} onPress={() => {
+                            setLearningContext({ kind: "explain", messageId: m.id }); setMessage("Explain this feedback.");
+                          }} />}
                           <Copy translate={false}>{m.feedback.summary}</Copy>
                           {m.feedback.explanation && (
                             <Copy translate={false}>{m.feedback.explanation}</Copy>
@@ -503,6 +538,7 @@ function TutorWorkspace({
                                       active.chat.id,
                                       m.id,
                                       v.message,
+                                      active.chat.version,
                                     );
                                     setActive(
                                       await service.chat(active.chat.id),
@@ -527,6 +563,7 @@ function TutorWorkspace({
                                       await service.deleteMessage(
                                         active.chat.id,
                                         m.id,
+                                        active.chat.version,
                                       );
                                       setActive(
                                         await service.chat(active.chat.id),
@@ -574,6 +611,7 @@ function TutorWorkspace({
                                 if (!service.hint) return;
                                 const step = (hintSteps[active.chat.id] ?? 0) + 1;
                                 const hint = await service.hint(active.chat.id, step);
+                            if (hint.chatVersion !== undefined && hint.chatVersion !== active.chat.version) throw new Error("The conversation changed. Refresh before using another hint.");
                                 setHintSteps((v) => ({ ...v, [active.chat.id]: hint.step }));
                                 setLiveHints((v) => ({
                                   ...v,
@@ -586,8 +624,12 @@ function TutorWorkspace({
                       )}
                     </Card>
                   )}
-                  {!active.chat.nextTurn?.completed && (
+                  {(!active.chat.nextTurn?.completed || learningContext.kind === "explain") && (
                     <>
+                      {learningContext.kind === "explain" ? <View style={ui.row}><Copy>Feedback attached</Copy><Button label="Remove context" onPress={() => setLearningContext({ kind: "question" })} /></View> : !active.chat.scenarioId && <View style={ui.row}>
+                        <Button label={learningContext.kind === "question" ? "✓ General question" : "General question"} onPress={() => setLearningContext({ kind: "question" })} />
+                        <Button label={learningContext.kind === "grammar" ? "✓ Grammar question" : "Grammar question"} onPress={() => setLearningContext({ kind: "grammar" })} />
+                      </View>}
                       <TextInput
                         accessibilityLabel="Prompt context"
                         placeholder="Optional topic to focus your question on"
@@ -611,11 +653,6 @@ function TutorWorkspace({
                         maxLength={1000}
                         style={ui.input}
                         editable={!a.busy}
-                      />
-                      <Button
-                        label={a.busy ? "Waiting for Flo…" : "Send"}
-                        disabled={a.busy || !message.trim()}
-                        onPress={() => send()}
                       />
                     </>
                   )}
@@ -656,6 +693,7 @@ function TutorWorkspace({
           {tab === "history" && (
             <>
               <Heading>Your conversations</Heading>
+              {r.data.nextChatsCursor && <Button label="Load older chats" disabled={r.loading || a.busy} onPress={() => setChatPages(value => value + 1)} />}
               <Button
                 label="Clear history"
                 danger
@@ -675,11 +713,12 @@ function TutorWorkspace({
                 }
               />
               {!r.data.chats.length && (
-                <Empty text="No saved chats. Start a conversation with history saving enabled." />
+                <Empty text="No conversations yet. Start a chat with Flo." />
               )}
               {r.data.chats.map((c) => (
                 <Card key={c.id}>
                   <Heading translate={false}>{c.title}</Heading>
+                  <Copy>{c.saveHistory ? "Saved history" : "Temporary conversation"}</Copy>
                   <View style={ui.row}>
                     <Button
                       label="Open"
@@ -698,16 +737,16 @@ function TutorWorkspace({
                               label: "Title",
                               value: c.title,
                               required: true,
-                              max: 100,
+                              max: 60,
                             },
                           ],
                           save: async (v) => {
-                            await service.rename(c.id, v.title);
-                            if (active?.chat.id === c.id)
-                              setActive({
-                                ...active,
-                                chat: { ...active.chat, title: v.title },
-                              });
+                            const result = await service.rename(c.id, v.title, c.version);
+                            setActive((current) =>
+                              current?.chat.id === c.id
+                                ? applyChatMetadata(current, result.chat)
+                                : current,
+                            );
                             await r.refresh();
                           },
                         })
@@ -741,6 +780,7 @@ function TutorWorkspace({
           {tab === "notes" && (
             <>
               <Heading>Saved learning notes</Heading>
+              {r.data.nextNotesCursor && <Button label="Load older notes" disabled={r.loading || a.busy} onPress={() => setNotePages(value => value + 1)} />}
               <Button label="Add a note" onPress={() => noteEditor()} />
               {!r.data.notes.length && (
                 <Empty text="Save a useful phrase and add your own example." />
@@ -749,6 +789,7 @@ function TutorWorkspace({
                 <Card key={n.id}>
                   <Heading translate={false}>{n.phrase}</Heading>
                   <Copy translate={false}>{n.pattern}</Copy>
+                  {n.sourceChanged && <Copy>Original reply has changed. Your saved note is unchanged.</Copy>}
                   <Copy translate={!n.personalExample}>{n.personalExample || "No personal example yet."}</Copy>
                   <View style={ui.row}>
                     <Button
