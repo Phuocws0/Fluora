@@ -214,6 +214,7 @@ try {
   assert.equal((await call(b.token, "GET", "/users/me")).user.profileSetupCompleted, false);
 
   const bank = await call(null, "GET", "/placement/questions");
+  assert.equal(bank.version, 1, "omitted version keeps existing mobile clients on the legacy bank");
   const question = bank.questions.find(item => item.id === "vocab-1");
   assert.equal("answer" in question || "explanation" in question, false);
   const correct = { questionId: question.id, optionId: "a" };
@@ -233,6 +234,46 @@ try {
   await call(a.token, "POST", "/placement/attempts", { ...submission, answers: [correct] }, 409);
   const scoreB = await call(b.token, "POST", "/placement/attempts", { ...submission, answers: [correct] }, 201);
   assert.notEqual(scoreB.attemptId, scoreA.attemptId);
+  assert.deepEqual((await call(b.token, "GET", "/placement/attempts")).attempts.map(item => item.id), [scoreB.attemptId]);
+
+  const figmaBank = await call(null, "GET", "/placement/questions?version=2");
+  assert.equal(figmaBank.version, 2);
+  assert.equal(figmaBank.questions.length, 5);
+  assert.equal(figmaBank.questions[0].prompt, "She ___ a student.");
+  assert.deepEqual(figmaBank.questions[0].options.map(option => option.label), ["am", "is", "are", "be"]);
+  assert.equal("answer" in figmaBank.questions[0] || "explanation" in figmaBank.questions[0], false);
+  const figmaAnswers = [
+    { questionId: "grammar-v2-1", optionId: "b" },
+    { questionId: "grammar-v2-2", optionId: "c" },
+    { questionId: "grammar-v2-3", optionId: "a" },
+    { questionId: "grammar-v2-4", optionId: "b" },
+    { questionId: "grammar-v2-5", optionId: "c" },
+  ];
+  assert.deepEqual(await call(null, "POST", "/placement/check", figmaAnswers[0]), {
+    correct: true,
+    explanation: "Use “is” with the singular subject “she.”",
+  });
+  await call(a.token, "POST", "/placement/attempts", {
+    submissionId: figmaBank.submissionId,
+    questionSetVersion: 1,
+    answers: [figmaAnswers[0]],
+  }, 400);
+  const figmaSubmission = {
+    submissionId: figmaBank.submissionId,
+    questionSetVersion: 2,
+    answers: figmaAnswers,
+  };
+  const figmaGuestScore = await call(null, "POST", "/placement/attempts", figmaSubmission);
+  assert.equal(figmaGuestScore.level, "B2");
+  assert.deepEqual(figmaGuestScore.skillBaseline, [{ skill: "grammar", score: 100, correct: 5, total: 5 }]);
+  const [figmaScoreA, figmaReplayA] = await Promise.all([
+    call(a.token, "POST", "/placement/attempts", figmaSubmission, 201),
+    call(a.token, "POST", "/placement/attempts", figmaSubmission, 201),
+  ]);
+  assert.equal(figmaScoreA.level, figmaGuestScore.level);
+  assert.deepEqual(figmaScoreA.skillBaseline, figmaGuestScore.skillBaseline);
+  assert.deepEqual(figmaReplayA, figmaScoreA);
+  assert.equal((await db.query('SELECT "questionSetVersion" FROM placement_attempts WHERE id=$1', [figmaScoreA.attemptId])).rows[0].questionSetVersion, 2);
   assert.deepEqual((await call(b.token, "GET", "/placement/attempts")).attempts.map(item => item.id), [scoreB.attemptId]);
 
   const wrongLogin = await call(null, "POST", "/auth/login", { email: a.email, password: "wrong-password-123" }, 401);

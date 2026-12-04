@@ -12,6 +12,7 @@ export type PlacementQuestion = {
 };
 
 export const PLACEMENT_VERSION = 1;
+export const FIGMA_PLACEMENT_VERSION = 2;
 
 export const PLACEMENT_SKILLS: readonly PlacementSkill[] = ["vocabulary", "grammar", "reading", "listening"];
 
@@ -97,3 +98,52 @@ export const PLACEMENT_QUESTIONS: readonly PlacementQuestion[] = [
     answer: "b",
   },
 ];
+
+export const FIGMA_PLACEMENT_QUESTIONS: readonly PlacementQuestion[] = [
+  {
+    id: "grammar-v2-1",
+    skill: "grammar",
+    prompt: "She ___ a student.",
+    options: [{ id: "a", label: "am" }, { id: "b", label: "is" }, { id: "c", label: "are" }, { id: "d", label: "be" }],
+    answer: "b",
+    explanation: "Use “is” with the singular subject “she.”",
+  },
+  {
+    id: "grammar-v2-2",
+    skill: "grammar",
+    prompt: "They ___ at school.",
+    options: [{ id: "a", label: "am" }, { id: "b", label: "is" }, { id: "c", label: "are" }, { id: "d", label: "be" }],
+    answer: "c",
+    explanation: "Use “are” with the subject “they.”",
+  },
+  {
+    id: "grammar-v2-3",
+    skill: "grammar",
+    prompt: "I ___ a new word every day.",
+    options: [{ id: "a", label: "learn" }, { id: "b", label: "learns" }, { id: "c", label: "learning" }, { id: "d", label: "learned" }],
+    answer: "a",
+    explanation: "Use the base verb with “I” in the present simple.",
+  },
+  {
+    id: "grammar-v2-4",
+    skill: "grammar",
+    prompt: "He ___ English after class.",
+    options: [{ id: "a", label: "study" }, { id: "b", label: "studies" }, { id: "c", label: "studying" }, { id: "d", label: "studied" }],
+    answer: "b",
+    explanation: "Add “-ies” to “study” for “he” in the present simple.",
+  },
+  {
+    id: "grammar-v2-5",
+    skill: "grammar",
+    prompt: "We ___ friends.",
+    options: [{ id: "a", label: "am" }, { id: "b", label: "is" }, { id: "c", label: "are" }, { id: "d", label: "be" }],
+    answer: "c",
+    explanation: "Use “are” with the subject “we.”",
+  },
+];
+
+export function getPlacementQuestionSet(version: number) {
+  if (version === PLACEMENT_VERSION) return { version, questions: PLACEMENT_QUESTIONS };
+  if (version === FIGMA_PLACEMENT_VERSION) return { version, questions: FIGMA_PLACEMENT_QUESTIONS };
+  return undefined;
+}
