@@ -52,7 +52,7 @@ Bảng dưới ghép từng node Figma với capture runtime gần nhất theo �
 | 262-4288 | English selected | [Figma](issue-67/figma/262-4288.png) · [overlay](issue-67/overlays/262-4288.png) | [English selected](issue-67/android/language-en-selected.png) |
 | 262-4300 | Vietnamese selected | [Figma](issue-67/figma/262-4300.png) · [overlay](issue-67/overlays/262-4300.png) | [Vietnamese selected](issue-67/android/language-vi-selected.png), [saved](issue-67/android/language-vi-saved.png) |
 | 262-4312 | Account welcome | [Figma](issue-67/figma/262-4312.png) | [current post-registration state](issue-67/android/account-welcome-360-large-vi.png); CTA/UI còn khác Figma. |
-| 262-4325 | Sign-up preferences (frame 80) | [Figma](issue-67/figma/262-4325.png) | Đã thêm route hoàn thiện hồ sơ sau đăng ký gồm Display name, Username duy nhất và Learning goal; thông tin được lưu qua profile API. |
+| 262-4325 | Sign-up preferences (frame 80) | [Figma](issue-67/figma/262-4325.png) | [APK](issue-67/android/apk-frame80-390dp.png) · [so sánh Figma/APK](issue-67/overlays/262-4325-apk-comparison.png). Route gồm Display name, Username duy nhất và Learning goal; thông tin được lưu qua profile API. |
 | 262-4337 | Signup validation | [Figma](issue-67/figma/262-4337.png) · [overlay](issue-67/overlays/262-4337.png) | [validation](issue-67/android/register-validation-360-large-vi.png) |
 | 262-4349 | Account created | [Figma](issue-67/figma/262-4349.png) | [current post-registration state](issue-67/android/account-welcome-360-large-vi.png); CTA/UI còn khác Figma. |
 | 262-4361 | Sign-in error | [Figma](issue-67/figma/262-4361.png) | Có xử lý lỗi trong UI; capture ổn định riêng còn thiếu. |
@@ -71,6 +71,20 @@ Bảng dưới ghép từng node Figma với capture runtime gần nhất theo �
 
 - Frame 80 (`262-4325`) là màn **Sign-up preferences**, có Display name, Username và Learning goal. Đây là bước hoàn thiện hồ sơ sau khi tạo tài khoản; Terms/Privacy nằm ở hai frame đăng ký `262-2142` và `294-5412`, không nằm trong frame 80.
 
+### Cách review sai lệch Figma còn lại
+
+Overlay chỉ có ý nghĩa khi hai ảnh cùng viewport, ngôn ngữ, dữ liệu chọn và trạng thái. Bóng chữ trong overlay thường là hai nội dung/fixture khác nhau, không tự nó chứng minh sai spacing. Các điểm dưới đây là những quyết định cụ thể còn mở cho #67; toàn bộ release matrix của #85 không phải điều kiện để merge #67.
+
+| Mức | Frame / bằng chứng | Khác biệt app so với Figma | Việc cần review để sign-off |
+|---|---|---|---|
+| Cần quyết định flow | [262-4312](issue-67/figma/262-4312.png), [262-4349](issue-67/figma/262-4349.png), [ảnh account-created](issue-67/android/apk-account-created.png), [frame 80 comparison](issue-67/overlays/262-4325-apk-comparison.png) | Frame 82 cho thấy hồ sơ đã có tên/username, course summary và CTA “Find my level”. APK hiện có welcome “Your account has been created”, email và CTA “Set up your profile”; frame 80 là bước profile mới được thêm theo yêu cầu, rồi luồng xác minh email tiếp tục. | Chốt thứ tự mong muốn: sau đăng ký → xác minh → frame 80 → frame 82/placement, hay giữ màn welcome hiện tại. Nếu frame 82 được giữ, cần hiển thị tên/username/learning summary đã lưu và CTA đúng ý nghĩa. |
+| Cần sửa fixture rồi so lại | [264-2114 Figma](issue-67/figma/264-2114.png), [app](issue-67/android/budget.png), [overlay](issue-67/overlays/264-2114.png) | Figma chọn 10 phút/ngày và Evening; app capture chọn 15 phút/ngày. Figma có nhãn “Choose a time”, app “Continue”; app còn hiện lựa chọn phút và giờ cụ thể. | Chụp lại cùng fixture (10 phút, Evening). Sau đó xác nhận có giữ các lựa chọn phút/giờ chi tiết và CTA “Continue” hay bám nội dung/CTA trong Figma. |
+| Cần thống nhất fixture và hành vi | [262-2222 Figma](issue-67/figma/262-2222.png), [app](issue-67/android/placement-question.png), [overlay](issue-67/overlays/262-2222.png) | Đây không chỉ là nội dung khác: Figma là câu điền từ “She ___ a student”, câu 1/5 với lựa chọn am/is/are/be; app là câu từ vựng “place where you buy bread”, câu 1/10 với Bakery/Library/Pharmacy/Garage và bố cục khác. | Xác nhận câu placement chuẩn. Nếu Figma là chuẩn, cập nhật question fixture và bố cục/state để so đúng câu 1/5; nếu bộ câu hỏi hiện tại là chuẩn, cập nhật Figma reference/ghi ngoại lệ. |
+| Đã có ngoại lệ sản phẩm | [262-2158 Figma](issue-67/figma/262-2158.png), [app](issue-67/android/login-current-390.png) | Figma có Google sign-in; demo hiện được duyệt email/password-only. | Không cần review lại nếu scope demo không đổi; không render nút Google giả. |
+| Đã được yêu cầu trong issue | Terms/Privacy ở register; frame 80 | Hai trang Terms/Privacy là nội dung demo do người dùng yêu cầu tự soạn; frame 80 có Username persist qua API. | Không có sai lệch Figma cần duyệt riêng cho Terms/Privacy; frame 80 có capture và comparison ở trên. |
+
+Các điểm trên là review cụ thể, không phải yêu cầu kiểm từng ghost pixel. Chỉ mục flow (frame 79/82) và placement cần quyết định sản phẩm; budget trước hết cần ảnh chụp cùng fixture. Các mục 360dp/chữ lớn và transient API states là kiểm tra hành vi/accessibility, không phải thiết kế frame mới.
+
 ## Kết quả hành vi/API
 
 - `npm run typecheck` — passed.
@@ -85,7 +99,7 @@ Bảng dưới ghép từng node Figma với capture runtime gần nhất theo �
 
 - Verification/reset use the repository's local demo mailbox token flow; no email delivery is configured for this demo.
 - Google sign-in is not part of the approved Expo Go demo flow.
-- Node-specific pixel remediation/sign-off outside frame 80, dedicated pending/error/success states, both-language keyboard screenshots, and the full standalone release matrix #85 remain unverified. Terms/Privacy copy is explicitly demo text; frame 80 Username is persisted via the profile API and covered by identity smoke. Keep #67 open until remaining visual/release review and PR merge are complete.
+- The remaining #67 review is limited to the account-created/profile/placement sequence described above, matching the budget fixture and deciding its CTA/content, plus any fixes from those decisions. Pending/error/success capture gaps are listed in the evidence table; the broader standalone release matrix is #85. Terms/Privacy copy is explicitly demo text; frame 80 Username is persisted via the profile API and covered by identity smoke. Keep #67 open until its scoped review, required PR approval, and merge are complete.
 
 ## Standalone APK acceptance — 2026-12-04
 
@@ -96,7 +110,7 @@ Bảng dưới ghép từng node Figma với capture runtime gần nhất theo �
 - Cài mới và mở ứng dụng thành công khi Metro tắt: [màn đầu](issue-67/android/apk-first-launch.png).
 - Đăng ký mở được từ deep link; Terms và Privacy mở offline: [form](issue-67/android/apk-register.png), [Terms](issue-67/android/apk-terms.png), [Privacy](issue-67/android/apk-privacy.png).
 - Với tên/email/password hợp lệ nhưng chưa tích consent, đăng ký bị chặn và giữ lại dữ liệu: [consent validation](issue-67/android/apk-consent-validation.png).
-- Sau khi tích consent, tài khoản tạo thành công qua API: [account created](issue-67/android/apk-account-created.png). API log phát token xác minh cục bộ; nhập token và xác minh email thành công: [verified](issue-67/android/apk-verify-result.png).
+- Sau khi tích consent, tài khoản tạo thành công qua API: [account created](issue-67/android/apk-account-created.png). Ảnh lỗi kết nối ban đầu được giữ riêng tại [connection error](issue-67/android/apk-register-connection-error.png). API log phát token xác minh cục bộ; nhập token và xác minh email thành công: [verified](issue-67/android/apk-verify-result.png).
 - Màn frame 80 trên APK hiển thị username được tạo sẵn; Save and continue đã ghi profile rồi chuyển sang bước Verify email: [ảnh APK 390×844 dp](issue-67/android/apk-frame80-390dp.png), [ảnh raw](issue-67/android/apk-frame80.png), [so sánh cạnh nhau với Figma 262-4325](issue-67/overlays/262-4325-apk-comparison.png).
 - Đối chiếu PostgreSQL sau khi lưu: `displayName=QALearner`, `username=qalearner_2cfab7b2ea8a`, `profileSetupCompleted=true`, `termsAcceptedVersion=fluora-terms-demo-v1`, `privacyAcceptedVersion=fluora-privacy-demo-v1`.
 - `aapt dump badging` xác nhận package, version, SDK và ABI; BlueStacks xác nhận màn ứng dụng đang chạy. API có lúc tạm dừng khi tiến trình QA kết thúc; sau khi khởi động lại PostgreSQL/API cục bộ, toàn bộ đăng ký/verify/profile acceptance ở trên thành công.
