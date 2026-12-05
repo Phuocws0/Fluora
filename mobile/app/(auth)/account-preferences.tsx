@@ -71,7 +71,7 @@ export default function AccountPreferencesScreen() {
   if (isLoading || !loaded || !user) return <ActivityIndicator style={{ flex: 1 }} color="#236c19" />;
 
   const goalPrompt = language === "vi" ? "Chọn mục tiêu học tập" : "Choose a learning goal";
-  return <ScreenContainer contentTopPadding={24} fixedFooterBottom={18} fixedFooter={
+  return <ScreenContainer contentTopPadding={30} fixedFooterBottom={18} fixedFooter={
     <Pressable accessibilityRole="button" accessibilityState={{ disabled: saving, busy: saving }} disabled={saving} onPress={() => void save()} style={[styles.continue, saving && { opacity: 0.6 }]}>
       <Text style={styles.continueText}>{saving ? (language === "vi" ? "Đang lưu…" : "Saving…") : (language === "vi" ? "Lưu và tiếp tục" : "Save and continue")}</Text>
     </Pressable>
@@ -120,9 +120,9 @@ export default function AccountPreferencesScreen() {
 const styles = StyleSheet.create({
   back: { alignSelf: "flex-start", flexDirection: "row", alignItems: "center", gap: 9, height: 30, marginBottom: 6 },
   eyebrow: { color: "#65766c", fontFamily: "Nunito_800ExtraBold", fontSize: 11, letterSpacing: 0.5 },
-  title: { color: "#20352b", fontFamily: "Nunito_800ExtraBold", fontSize: 24, lineHeight: 32, marginTop: 6 },
-  subtitle: { color: "#65766c", fontFamily: "Nunito_400Regular", fontSize: 15, lineHeight: 22, marginTop: 8, marginBottom: 16 },
-  fieldCard: { minHeight: 76, borderRadius: 16, borderWidth: 1, borderColor: "#dce7d8", backgroundColor: "white", paddingHorizontal: 18, paddingVertical: 12, justifyContent: "center", marginBottom: 12 },
+  title: { color: "#20352b", fontFamily: "Nunito_800ExtraBold", fontSize: 24, lineHeight: 32, marginTop: 18 },
+  subtitle: { color: "#65766c", fontFamily: "Nunito_400Regular", fontSize: 15, lineHeight: 22, marginTop: 8, marginBottom: 20 },
+  fieldCard: { minHeight: 76, borderRadius: 16, borderWidth: 1, borderColor: "#dce7d8", backgroundColor: "white", paddingHorizontal: 18, paddingVertical: 12, justifyContent: "center", marginBottom: 16 },
   label: { color: "#20352b", fontFamily: "Nunito_700Bold", fontSize: 12, lineHeight: 18 },
   input: { flex: 1, minHeight: 28, color: "#53665b", fontFamily: "Nunito_400Regular", fontSize: 16, paddingHorizontal: 0, paddingVertical: 0 },
   usernameRow: { flexDirection: "row", alignItems: "center" }, at: { color: "#65766c", fontFamily: "Nunito_400Regular", fontSize: 16, marginRight: 4 },

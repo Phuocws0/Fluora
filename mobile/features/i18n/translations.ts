@@ -4,6 +4,14 @@ let selectedLanguage: AppLanguage = "en";
 
 /** UI copy only. Course, exercise, story, and learner-authored content stays as stored. */
 const VI: Record<string, string> = {
+  "Find my level": "Xác định trình độ của tôi",
+  "Choose the correct answer": "Chọn đáp án đúng",
+  "See my results": "Xem kết quả của tôi",
+  "Start my journey": "Bắt đầu hành trình học",
+  "Your personal learning path is ready": "Lộ trình học của bạn đã sẵn sàng",
+  "Back to personal setup": "Quay lại thiết lập cá nhân",
+  "View results": "Xem kết quả",
+  "You’re off to a great start!": "Bạn đã có khởi đầu thật tốt!",
   "Personalization uses earlier messages from this conversation only. Personal details means your name, starting level and learning language.": "Cá nhân hóa chỉ dùng tin nhắn trước trong cuộc trò chuyện này. Thông tin cá nhân gồm tên, trình độ ban đầu và ngôn ngữ bạn học.",
   "Temporary conversation": "Cuộc trò chuyện tạm thời",
   "No conversations yet. Start a chat with Flo.": "Chưa có cuộc trò chuyện nào. Hãy bắt đầu cùng Flo.",
@@ -319,6 +327,13 @@ const VI: Record<string, string> = {
   "minutes / day": "phút / ngày",
   "A steady little habit": "Một thói quen nhỏ bền vững",
   "YOUR WEEK AT THIS PACE": "TUẦN CỦA BẠN VỚI NHỊP ĐỘ NÀY",
+  "DIAGNOSTIC": "ĐÁNH GIÁ",
+  "FIND A DAILY RHYTHM": "TÌM NHỊP HỌC MỖI NGÀY",
+  "Choose a time": "Chọn thời điểm",
+  "Choose a rhythm you can keep.": "Chọn nhịp học bạn có thể duy trì.",
+  "Tap to choose": "Chạm để chọn",
+  "Selected for you": "Đã chọn cho bạn",
+  "Your account is ready. Let’s find your learning level.": "Tài khoản của bạn đã sẵn sàng. Cùng tìm trình độ phù hợp nhé.",
   "Daily time budget": "Thời lượng học mỗi ngày",
   "Choose a rhythm you can keep alongside your daily goal.": "Chọn nhịp học phù hợp với mục tiêu hằng ngày.",
   "Choose your time budget": "Chọn thời lượng học",
@@ -1374,6 +1389,11 @@ const VI: Record<string, string> = {
 };
 
 const DYNAMIC: Array<[RegExp, (match: RegExpMatchArray) => string]> = [
+  [/^Question (\d+) \/ (\d+) · Complete the sentence:$/, ([, current, total]) => `Câu ${current} / ${total} · Hoàn thành câu:`],
+  [/^Accept suggested level (A1|A2|B1|B2|C1|C2)$/, ([, level]) => `Chọn trình độ gợi ý ${level}`],
+  [/^(A1|A2|B1|B2|C1|C2) is a good starting point\. Let’s try some simple conversations\.$/, ([, level]) => `${level} là trình độ khởi đầu phù hợp. Hãy thử vài cuộc hội thoại đơn giản.`],
+  [/^(A1|A2|B1|B2|C1|C2) · (Beginner|Elementary|Intermediate|Upper Intermediate|Advanced|Mastery)$/, ([, level, title]) => `${level} · ${VI[title] ?? title}`],
+  [/^Option ([A-D]): (.+)$/, ([, option, label]) => `Đáp án ${option}: ${label}`],
   [/^(\d+) days?$/, ([, count]) => `${count} ngày`],
   [/^(\d+) min(?:utes?)?$/, ([, count]) => `${count} phút`],
   [/^(\d+) hours?$/, ([, count]) => `${count} giờ`],

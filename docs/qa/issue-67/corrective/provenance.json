@@ -1,0 +1,10 @@
+{
+  "source": "79f3afebe7681f1d22f0b9602823e4949053dc13",
+  "trackedBuildInputsCompared": 192,
+  "allMatch": true,
+  "apkSha256": "0dfae3ba6e8e032c8c0ced3ff6947e7845ab91b7ce1982521cbc14645f480559",
+  "apkBytes": 35899349,
+  "hermesBundleSha256": "405bd70ceface05d775de15f0e7167a6a22be3ebf55902ffa5b29cb0cce5bc88",
+  "sourcemapMatchesChangedFiles": true,
+  "metroListening": false
+}

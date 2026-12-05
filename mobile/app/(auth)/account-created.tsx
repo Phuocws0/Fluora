@@ -1,4 +1,4 @@
-import { StyleSheet, View } from "react-native";
+import { Image, StyleSheet, View } from "react-native";
 import { useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { ScreenContainer } from "../../components/ScreenContainer";
@@ -14,7 +14,7 @@ export default function AccountCreatedScreen() {
   const language = settings?.courseLanguage ? languageNames[settings.courseLanguage] ?? settings.courseLanguage : "English";
   const level = settings?.startingLevel ?? "A1";
   const minutes = settings?.dailyGoalMinutes ?? 10;
-  const time = settings?.reminderTime ?? "20:00";
+
 
   return (
     <ScreenContainer fixedFooterBottom={20} fixedFooter={
@@ -24,41 +24,32 @@ export default function AccountCreatedScreen() {
       </Pressable>
     }>
       <View style={styles.content}>
-        <View style={styles.icon}><Ionicons name="checkmark" size={32} color="#236c19" /></View>
-        <Text style={styles.eyebrow}>YOUR ACCOUNT IS READY</Text>
-        <Text accessibilityRole="header" style={styles.title}>Welcome to Fluora, {name}!</Text>
-        <Text style={styles.subtitle}>Your personal learning path is ready to grow.</Text>
+        <Text style={styles.eyebrow}>YOUR PERSONAL SPACE</Text>
+        <Image accessible={false} source={require("../../assets/fluora-flo-sprout.png")} style={styles.mascot} resizeMode="contain" />
+        <Text accessibilityRole="header" style={styles.title}>Welcome to Fluora!</Text>
+        <Text style={styles.subtitle}>Your account is ready. Let’s find your learning level.</Text>
         <View style={styles.summary}>
-          <Text style={styles.summaryTitle}>YOUR LEARNING PLAN</Text>
-          <SummaryRow icon="language-outline" label="Learning" value={language} />
-          <SummaryRow icon="leaf-outline" label="Starting level" value={`${level} · ${level === "A1" ? "Beginner" : "Personalized"}`} />
-          <SummaryRow icon="time-outline" label="Daily practice" value={`${minutes} minutes`} />
-          <SummaryRow icon="notifications-outline" label="Reminder" value={settings?.reminderEnabled === false ? "Off" : time} />
+          <Text translate={false} style={styles.cardTitle}>{name}</Text>
+          <Text translate={false} style={styles.cardDetail}>@{user?.username}</Text>
+        </View>
+        <View style={styles.summary}>
+          <Text style={styles.cardTitle}>{language} {level}</Text>
+          <Text style={styles.cardDetail}>{minutes} minutes / day</Text>
         </View>
       </View>
     </ScreenContainer>
   );
 }
 
-function SummaryRow({ icon, label, value }: { icon: keyof typeof Ionicons.glyphMap; label: string; value: string }) {
-  return <View style={styles.row}>
-    <Ionicons name={icon} size={20} color="#236c19" />
-    <Text style={styles.rowLabel}>{label}</Text>
-    <Text style={styles.rowValue}>{value}</Text>
-  </View>;
-}
-
 const styles = StyleSheet.create({
-  content: { flex: 1, justifyContent: "center", paddingBottom: 30 },
-  icon: { width: 64, height: 64, borderRadius: 32, backgroundColor: "#eaf8de", alignItems: "center", justifyContent: "center", alignSelf: "center", marginBottom: 20 },
-  eyebrow: { textAlign: "center", color: "#236c19", fontFamily: "Nunito_800ExtraBold", fontSize: 11, letterSpacing: 1.1 },
-  title: { marginTop: 10, color: "#20352b", fontFamily: "Nunito_800ExtraBold", fontSize: 28, lineHeight: 36, textAlign: "center" },
-  subtitle: { marginTop: 8, color: "#65766c", fontFamily: "Nunito_400Regular", fontSize: 15, lineHeight: 23, textAlign: "center" },
-  summary: { marginTop: 28, borderColor: "#dee8d9", borderWidth: 1, borderRadius: 20, padding: 18, gap: 16, backgroundColor: "#fff" },
-  summaryTitle: { color: "#65766c", fontFamily: "Nunito_800ExtraBold", fontSize: 11, letterSpacing: 0.8, marginBottom: 2 },
-  row: { flexDirection: "row", alignItems: "center", gap: 10 },
-  rowLabel: { flex: 1, color: "#65766c", fontFamily: "Nunito_400Regular", fontSize: 13 },
-  rowValue: { color: "#20352b", fontFamily: "Nunito_700Bold", fontSize: 13 },
+  content: { flex: 1, paddingTop: 16 },
+  eyebrow: { color: "#65766c", fontFamily: "Nunito_800ExtraBold", fontSize: 11, marginLeft: 32 },
+  mascot: { alignSelf: "center", width: 144, height: 144, marginTop: 32 },
+  title: { marginTop: 22, color: "#20352b", fontFamily: "Nunito_800ExtraBold", fontSize: 24, textAlign: "center" },
+  subtitle: { marginVertical: 16, color: "#65766c", fontFamily: "Nunito_400Regular", fontSize: 16, lineHeight: 24, textAlign: "center" },
+  summary: { backgroundColor: "#eaf8de", borderRadius: 16, paddingHorizontal: 20, paddingVertical: 12, marginBottom: 16, gap: 4 },
+  cardTitle: { color: "#20352b", fontFamily: "Nunito_800ExtraBold", fontSize: 16 },
+  cardDetail: { color: "#65766c", fontFamily: "Nunito_400Regular", fontSize: 14 },
   primaryButton: { minHeight: 56, borderRadius: 16, backgroundColor: "#58cc02", alignItems: "center", justifyContent: "center", flexDirection: "row", gap: 8 },
   primaryButtonText: { color: "#20352b", fontFamily: "Nunito_800ExtraBold", fontSize: 16 },
   pressed: { opacity: 0.82 },

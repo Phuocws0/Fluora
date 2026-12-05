@@ -1,0 +1,17 @@
+{
+  "profileSetupCompleted": true,
+  "emailVerified": true,
+  "termsAcceptedVersion": "fluora-terms-demo-v1",
+  "privacyAcceptedVersion": "fluora-privacy-demo-v1",
+  "appLanguage": "en",
+  "startingLevel": "B2",
+  "dailyGoalMinutes": 10,
+  "dailyTimeBudgetMinutes": 10,
+  "reminderTime": "20:00",
+  "floCompanion": "flo-mentor",
+  "learningPromise": "Tôi cam kết dành vài phút mỗi ngày để rèn luyện kỹ năng. EN QA95",
+  "onboardingCompleted": true,
+  "placementAttemptCount": 1,
+  "placementVersion": 2,
+  "placementAnswerCount": 5
+}

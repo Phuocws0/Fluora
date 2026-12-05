@@ -327,7 +327,7 @@ function WizardForLearner({ owner }: { owner: string | null }) {
 
   return (
     <SafeAreaView style={styles.safeArea}>
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : "height"}>
       {/* Top Header */}
       <View style={[styles.header, { height: 32 + headerTopPadding, paddingTop: headerTopPadding }]}>
         <Pressable
@@ -342,7 +342,7 @@ function WizardForLearner({ owner }: { owner: string | null }) {
         >
           <Text style={styles.backChevron}>‹</Text>
         </Pressable>
-        <Text style={styles.headerEyebrow}>YOUR PERSONAL SETUP</Text>
+        <Text style={styles.headerEyebrow}>{step === 5 ? "DIAGNOSTIC" : "YOUR PERSONAL SETUP"}</Text>
       </View>
 
       {/* Main Step Container */}
@@ -560,9 +560,9 @@ function WizardForLearner({ owner }: { owner: string | null }) {
         {/* STEP 5: DAILY TIME BUDGET */}
         {step === 5 && (
           <View style={styles.stepContainer}>
+            <Text style={styles.stepTitle}>Daily time budget</Text>
+            <Text style={styles.stepSubtitle}>Choose a rhythm you can keep.</Text>
             <Text style={styles.dailyRhythmEyebrow}>FIND A DAILY RHYTHM</Text>
-            <Text style={styles.stepTitle}>Make room for learning</Text>
-            <Text style={styles.stepSubtitle}>A small daily practice is a great place to start.</Text>
 
             <View style={styles.budgetRing} accessibilityLabel={`${draft.dailyTimeBudgetMinutes} minutes daily time budget`}>
               <View style={styles.budgetRingInner}>
@@ -571,7 +571,6 @@ function WizardForLearner({ owner }: { owner: string | null }) {
               </View>
             </View>
 
-            <Text style={[styles.sectionLabel, { marginTop: 12 }]}>Choose a time of day</Text>
             <View style={styles.cardsColumn}>
               {STUDY_TIME_OPTIONS.map((option) => {
                 const selected = draft.reminderTime === option.time;
@@ -589,7 +588,7 @@ function WizardForLearner({ owner }: { owner: string | null }) {
                   >
                     <View style={styles.cardTextContainer}>
                       <Text style={[styles.cardTitle, selected && styles.cardTitleSelected]}>{option.label}</Text>
-                      <Text style={styles.cardDesc}>{option.time}</Text>
+                      <Text style={styles.cardDesc}>{selected ? "Selected for you" : "Tap to choose"}</Text>
                     </View>
                     {selected ? <Ionicons name="checkmark-circle" size={22} color="#236c19" /> : null}
                   </Pressable>
@@ -1068,7 +1067,7 @@ function WizardForLearner({ owner }: { owner: string | null }) {
           >
             <Text style={styles.primaryButtonText}>{step === 5 ? "Choose a time" : "Continue"}</Text>
           </Pressable>
-          <Text style={styles.footerBrand}>FLUORA · GROW AT YOUR OWN PACE</Text>
+          {step !== 5 && <Text style={styles.footerBrand}>FLUORA · GROW AT YOUR OWN PACE</Text>}
         </View>
       )}
 
@@ -1857,11 +1856,14 @@ const styles = StyleSheet.create({
   },
   companionTitleRow: {
     flexDirection: "row",
+    flexWrap: "wrap",
     alignItems: "center",
-    justifyContent: "space-between",
+    columnGap: 8,
+    rowGap: 2,
     marginBottom: 2,
   },
   companionRoleBadge: {
+    flexShrink: 1,
     fontFamily: "Nunito_700Bold",
     fontSize: 11,
     fontWeight: "700",
