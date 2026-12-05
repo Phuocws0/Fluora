@@ -24,7 +24,7 @@ Bảng dưới ghép từng node Figma với capture runtime gần nhất theo �
 | 294-5481 | Forgot password | [Figma](issue-67/figma/294-5481.png) · [overlay](issue-67/overlays/294-5481.png) | [form](issue-67/android/forgot.png), [keyboard](issue-67/android/forgot-keyboard.png), [sent](issue-67/android/reset-sent.png) |
 | 294-7825 | App language | [Figma](issue-67/figma/294-7825.png) · [overlay](issue-67/overlays/294-7825.png) | [English](issue-67/android/language-en.png), [Vietnamese](issue-67/android/language-vi.png), [saved](issue-67/android/language-selected-success.png) |
 | 264-2114 | Daily time budget | [Figma](issue-67/figma/264-2114.png) · [overlay](issue-67/overlays/264-2114.png) | [390dp](issue-67/android/budget.png), [360dp chữ lớn](issue-67/android/budget-360-large-vi.png) |
-| 264-2213 | Learning promise | [Figma](issue-67/figma/264-2213.png) · [overlay](issue-67/overlays/264-2213.png) | [390dp](issue-67/android/promise.png), [360dp chữ lớn](issue-67/android/promise-360-large-vi.png) |
+| 264-2213 | Learning promise | [Figma](issue-67/figma/264-2213.png) · [overlay](issue-67/overlays/264-2213.png) | [390dp](issue-67/android/promise.png), [360dp chữ lớn](issue-67/android/promise-360-large-vi.png), [so sánh step 7 sửa lại](issue-67/postmerge/candidate-compare-264-2213.png) |
 | 294-10340 | Placement correct | [Figma](issue-67/figma/294-10340.png) · [overlay](issue-67/overlays/294-10340.png) | [correct](issue-67/android/placement-correct.png) |
 | 294-10346 | Placement retry | [Figma](issue-67/figma/294-10346.png) · [overlay](issue-67/overlays/294-10346.png) | [retry](issue-67/android/placement-retry.png) |
 | 294-10448 | Signup loading | [Figma](issue-67/figma/294-10448.png) | [Loading đăng ký](issue-67/postmerge/signup-loading.png) |
@@ -153,9 +153,35 @@ PostgreSQL xác nhận tài khoản QA có `profileSetupCompleted=true`, email �
 | Placement question | [262-2222](issue-67/figma/262-2222.png) | [capture](issue-67/postmerge/candidate-placement-question.png) · [side-by-side](issue-67/postmerge/candidate-compare-262-2222.png) | Question heading now starts at the Figma position (no extra top margin). Disabled CTA uses the sage state; enabled CTA is dark green only after an option is selected. Circular close button and CTA arrow remain app styling. |
 | Placement result | [262-2229](issue-67/figma/262-2229.png) | [capture](issue-67/postmerge/candidate-placement-result.png) · [side-by-side](issue-67/postmerge/candidate-compare-262-2229.png) | Result CTA now uses the bright green Figma CTA. Header uses the circular back control; the brand footer is not rendered inside the placement modal. |
 | Daily rhythm | [264-2114](issue-67/figma/264-2114.png) | [capture](issue-67/postmerge/candidate-daily-rhythm.png) · [side-by-side](issue-67/postmerge/candidate-compare-264-2114.png) | Title **Daily time budget**, section label, **Tap to choose** / **Selected for you** labels and **Choose a time** CTA now match. CTA-only footer during incomplete onboarding is the user-approved exception; the Figma tab bar is intentionally absent. Extra check icon and ring spacing remain minor app styling. |
-| Reminder time sheet | [264-2213](issue-67/figma/264-2213.png) | [capture](issue-67/postmerge/candidate-daily-rhythm-time.png) · [side-by-side](issue-67/postmerge/candidate-compare-264-2213.png) | Reminder-time labels and layout match; 20:00 default is retained. |
+| Learning promise (step 7) | [264-2213](issue-67/figma/264-2213.png) | [capture at 390dp](issue-67/postmerge/candidate-learning-promise.png) · [companion section](issue-67/postmerge/candidate-learning-promise-companion.png) · [side-by-side](issue-67/postmerge/candidate-compare-264-2213.png) | Corrected pairing: this column is the real step 7 **Learning Promise & Companion**, not the earlier mis-paired step-6 capture. Node 264-2213 is Page 10 draft concept `105 · Learning promise`, planned as "Onboarding and editable learning preference" ([FIGMA.md](../FIGMA.md)), so the app deliberately implements an editable promise input, suggestion presets and a Flo companion picker instead of the static Figma commitment card. Recorded as an open divergence for reviewer sign-off, not as approved pixel parity. |
+| Study reminder (step 6, app-only) | — | [capture at 390dp](issue-67/postmerge/candidate-study-reminder.png) | The app inserts a **Build Your Study Habit** reminder step before step 7. It is **not** node 264-2213; its Page 09 references are the Study reminder nodes 294-5394 / 262-2127 above. The earlier "reminder time sheet" label on 264-2213 was a mapping error and is corrected here. |
 
 50% overlays for the same pairs are in `issue-67/postmerge/candidate-overlay-<node>.png`.
+
+### 360 dp / 130% device check — changed screens (P2)
+
+Fresh-account run on BlueStacks at 540×1266 px = 360 dp, density 240, font scale 1.3, 2026-12-05. Evidence is in `issue-67/postmerge/`. The 390 dp captures above remain the same-viewport Figma comparisons; this pass checks the changed layouts for clipping and reachability at the DoD size.
+
+| Screen / state | Evidence | Result at 360 dp / 130% |
+|---|---|---|
+| Frame 80 profile (EN) | [360-frame80](issue-67/postmerge/360-frame80.png) | Display name, username and learning goal fit; Save and continue visible. |
+| Frame 80 profile (VI) | [360-frame80-vi](issue-67/postmerge/360-frame80-vi.png) | Vietnamese title wraps; all fields and CTA remain visible, no horizontal clipping. |
+| Frame 80 keyboard | [360-frame80-keyboard](issue-67/postmerge/360-frame80-keyboard.png) | CTA stays above the on-screen keyboard while editing the name. |
+| Frame 82 account ready (EN) | [360-frame82](issue-67/postmerge/360-frame82.png) | Mascot, both summary cards and the CTA fit. |
+| Frame 82 account ready (VI) | [360-frame82-vi](issue-67/postmerge/360-frame82-vi.png) | Title wraps to two lines; cards and CTA visible. **Find my level** stays English in the Vietnamese UI — minor localization gap, not a layout break. |
+| Verified confirmation | [360-verified](issue-67/postmerge/360-verified.png) | Confirmation copy and **Continue setup** fit. |
+| Placement intro | [360-placement-intro](issue-67/postmerge/360-placement-intro.png) | Copy and **Start placement test** fit. |
+| Placement question | [360-placement-question](issue-67/postmerge/360-placement-question.png) | Four options and the results CTA fit; disabled sage CTA and selected state render correctly. |
+| Placement correct | [360-placement-correct](issue-67/postmerge/360-placement-correct.png) | Feedback sheet and **Continue** fit. |
+| Placement result | [360-placement-result](issue-67/postmerge/360-placement-result.png) | **B2 · Upper Intermediate** result and **Start my journey** fit. |
+| Daily rhythm (EN) | [360-daily-rhythm](issue-67/postmerge/360-daily-rhythm.png) | Budget ring, three time cards and fixed **Choose a time** CTA fit. |
+| Daily rhythm (VI) | [360-daily-rhythm-vi](issue-67/postmerge/360-daily-rhythm-vi.png) · [after scroll](issue-67/postmerge/360-daily-rhythm-vi-scrolled.png) | Title wraps; the selected card's subtitle sits partly behind the fixed CTA on first paint. Scrolling reveals it, so the content is reachable and the CTA stays fixed. Recorded as scroll behaviour, not a blocker. |
+| Study reminder / step 6 | [360-study-reminder](issue-67/postmerge/360-study-reminder.png) | Reminder times and CTA fit; the **Active Practice Days** chips sit under the fixed CTA until scrolled. App-only step, not node 264-2213. |
+| Learning promise / step 7 (EN) | [360-learning-promise](issue-67/postmerge/360-learning-promise.png) · [companion](issue-67/postmerge/360-learning-promise-companion.png) | Promise input, counter and suggestions fit; the Flo companion picker is below the fixed CTA and reachable by scrolling. |
+| Learning promise / step 7 (VI) | [360-learning-promise-vi](issue-67/postmerge/360-learning-promise-vi.png) | Title wraps; suggestion cards extend under the fixed CTA and scroll reaches the companion section. No horizontal clipping. |
+| Learning promise keyboard | [360-learning-promise-keyboard](issue-67/postmerge/360-learning-promise-keyboard.png) | Keyboard covers the **Continue** CTA until dismissed; the promise field stays editable. |
+
+Observed but not blockers at this size: fixed CTA footer overlaying the tail of scrollable content on daily rhythm (VI), step 6 and step 7, all reachable by scroll; frame 82 `Find my level` remains untranslated in Vietnamese. No unreachable controls or horizontal overflow were found on the changed screens.
 
 ### Remaining differences and decision
 
@@ -163,6 +189,8 @@ PostgreSQL xác nhận tài khoản QA có `profileSetupCompleted=true`, email �
 - Placement result has no brand footer and uses the app's circular back control. The reviewer-filed items were question position and result CTA colour; both are resolved.
 - Daily rhythm tab bar is absent during incomplete onboarding; the user approved the CTA-only footer. Ring spacing and the selected check icon are minor styling differences.
 - Frame 80 Learning goal is an interactive dropdown rather than a static Figma row.
+- Step 7 (`264-2213`, `105 · Learning promise`) is implemented as the editable **Learning Promise & Companion** screen instead of the static Page 10 draft card. This is an intentional adaptation of the promoted concept, recorded here as an open divergence for reviewer sign-off — not self-approved parity.
+- At 360 dp / 130% the fixed CTA footer overlays the tail of scrollable content on daily rhythm (VI), step 6 and step 7; the clipped content is reachable by scrolling and no control is unreachable. Frame 82 `Find my level` remains English in the Vietnamese UI (minor localization gap).
 
 ### Fresh and returning journeys
 
