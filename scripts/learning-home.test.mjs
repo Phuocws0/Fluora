@@ -26,6 +26,7 @@ async function loadActivity(completions, courses = [{ id: "course", title: "Engl
   }).outputText, { context });
   await module.link(async (specifier) => {
     const exports = specifier.includes("db/prisma") ? { prisma }
+      : specifier.includes("notifications") ? { notifyFriendActivity: async () => {} }
       : specifier.includes("placement") ? { latestPlacementBaseline: async () => null }
       : { getWalletBalance: async (userId) => { assert.equal(userId, "learner"); return 8; } };
     return new vm.SyntheticModule(Object.keys(exports), function () {

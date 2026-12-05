@@ -12,11 +12,17 @@ model User {
   id          String   @id @default(uuid()) @db.Uuid
   email       String   @unique
   displayName String?
+  username String @unique
   bio             String?   @db.Text
   avatarUrl       String?
   passwordHash    String?
   googleSubject   String?   @unique
   emailVerifiedAt DateTime?
+  termsAcceptedVersion String?
+  termsAcceptedAt DateTime?
+  privacyAcceptedVersion String?
+  privacyAcceptedAt DateTime?
+  profileSetupCompleted Boolean @default(true)
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
   settings          UserSettings?
@@ -58,6 +64,9 @@ model User {
   enrollments             Enrollment[]
   writingDrafts           WritingDraft[]
   practiceSessions        PracticeSession[]
+  leagueState             LeagueState?
+  leagueMemberships       LeagueMembership[]
+  weeklySummaryDeliveries WeeklySummaryDelivery[]
 }
 
 model Session {
@@ -753,6 +762,7 @@ model GroupPlanTask {
   id          String     @id @default(uuid()) @db.Uuid
   groupId     String     @db.Uuid
   createdById String     @db.Uuid
+  version     Int        @default(1)
   title       String
   lane        String     @default("todo")
   order       Int        @default(0)
@@ -770,6 +780,7 @@ model WhiteboardNote {
   groupId   String     @db.Uuid
   authorId  String     @db.Uuid
   text      String
+  version   Int        @default(1)
   x         Int        @default(0)
   y         Int        @default(0)
   color     String     @default("yellow")
@@ -853,6 +864,7 @@ model Reward {
 }
 
 model RewardRedemption {
+  clientMutationId String? @db.Uuid
   id           String              @id @default(uuid()) @db.Uuid
   userId       String              @db.Uuid
   rewardId     String              @db.Uuid
@@ -866,6 +878,7 @@ model RewardRedemption {
 
   @@index([userId, createdAt])
   @@map("reward_redemptions")
+  @@unique([userId, clientMutationId])
 }
 
 model WalletTransaction {
@@ -904,6 +917,7 @@ model TutorScenario {
 
 model TutorConversation {
   id             String         @id @default(uuid()) @db.Uuid
+  version        Int            @default(1)
   userId         String         @db.Uuid
   scenarioId     String?        @db.Uuid
   kind           String
@@ -918,6 +932,7 @@ model TutorConversation {
   scenario       TutorScenario? @relation(fields: [scenarioId], references: [id], onDelete: Restrict)
   messages       TutorMessage[]
   notes          TutorNote[]
+  sendIntents    TutorSendIntent[]
 
   @@index([userId, createdAt])
   @@index([userId, saved, lastActivityAt])
@@ -926,11 +941,13 @@ model TutorConversation {
 
 model TutorMessage {
   id             String            @id @default(uuid()) @db.Uuid
+  version        Int               @default(1)
   conversationId String            @db.Uuid
   role           String
   body           String            @db.Text
   context        Json?
   feedback       Json?
+  provenance     Json?
   turnKey        String?
   replyToId      String?           @unique @db.Uuid
   editedAt       DateTime?
@@ -939,6 +956,7 @@ model TutorMessage {
   replyTo        TutorMessage?     @relation("TutorReply", fields: [replyToId], references: [id], onDelete: Cascade)
   reply          TutorMessage?     @relation("TutorReply")
   notes          TutorNote[]
+  sendIntent     TutorSendIntent?
 
   @@index([conversationId, createdAt])
   @@map("tutor_messages")
@@ -949,6 +967,7 @@ model TutorNote {
   userId          String             @db.Uuid
   conversationId  String?            @db.Uuid
   messageId       String?            @db.Uuid
+  sourceMessageVersion Int?
   phrase          String
   pattern         String
   personalExample String?            @db.Text
@@ -1019,4 +1038,79 @@ model PracticeSession {
 
   @@index([userId, createdAt])
   @@map("practice_sessions")
+}
+
+// Retry tombstones survive message deletion, but contain no prompt or reply text.
+model TutorSendIntent {
+  id String @id @default(uuid()) @db.Uuid
+  conversationId String @db.Uuid
+  clientMutationId String @db.Uuid
+  requestHash String
+  messageId String? @unique @db.Uuid
+  createdAt DateTime @default(now())
+  conversation TutorConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  message TutorMessage? @relation(fields: [messageId], references: [id], onDelete: SetNull)
+  @@unique([conversationId, clientMutationId])
+  @@map("tutor_send_intents")
+}
+
+
+// Weekly promotion membership is distinct from lifetime XP / achievements.
+model LeagueState {
+  userId String @id @db.Uuid
+  tierKey String
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@map("league_states")
+}
+
+model LeagueCohort {
+  id String @id @default(uuid()) @db.Uuid
+  periodStart DateTime
+  tierKey String
+  sequence Int
+  settledAt DateTime?
+  memberships LeagueMembership[]
+  @@unique([periodStart, tierKey, sequence])
+  @@index([settledAt, periodStart])
+  @@map("league_cohorts")
+}
+
+model LeagueMembership {
+  id String @id @default(uuid()) @db.Uuid
+  userId String @db.Uuid
+  cohortId String @db.Uuid
+  periodStart DateTime
+  rank Int?
+  weeklyXp Int?
+  promotedTo String?
+  settledAt DateTime?
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  cohort LeagueCohort @relation(fields: [cohortId], references: [id], onDelete: Cascade)
+  @@unique([userId, periodStart])
+  @@index([cohortId])
+  @@map("league_memberships")
+}
+
+model PromotionalCampaign {
+  id String @id @default(uuid()) @db.Uuid
+  slug String @unique
+  title String
+  body String @db.Text
+  publishedAt DateTime @default(now())
+  dispatchedAt DateTime?
+  @@map("promotional_campaigns")
+}
+
+model WeeklySummaryDelivery {
+  id String @id @default(uuid()) @db.Uuid
+  userId String @db.Uuid
+  periodStart DateTime
+  status String @default("pending")
+  attemptedAt DateTime?
+  acceptedAt DateTime?
+  errorCode String?
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@unique([userId, periodStart])
+  @@index([status, attemptedAt])
+  @@map("weekly_summary_deliveries")
 }

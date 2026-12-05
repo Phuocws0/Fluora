@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { prisma } from "../../db/prisma.js";
 import { isUniqueViolation } from "../../db/prisma-errors.js";
 import { HttpError } from "../../http/errors.js";
@@ -6,6 +7,7 @@ import { consumeToken, issueToken, logDevMail, newTokenData } from "./auth-token
 import { hashPassword, verifyAgainstDummyHash, verifyPassword } from "./credentials.js";
 import type { GoogleIdentity } from "./google.js";
 import { createSession, newSessionData, type SessionClient } from "./session.service.js";
+import { TERMS_VERSION, PRIVACY_VERSION } from "./legal.js";
 
 export type AuthResult = { token: string; user: PublicUser };
 
@@ -17,9 +19,14 @@ function emailTaken(): HttpError {
   return new HttpError(409, "EMAIL_TAKEN", "An account with this email already exists.");
 }
 
+function generatedUsername(label: string): string {
+  const base = label.toLowerCase().replace(/[^a-z0-9_.-]+/g, "_").replace(/^[^a-z]+/, "").slice(0, 17) || "learner";
+  return `${base}_${randomUUID().replaceAll("-", "").slice(0, 12)}`;
+}
+
 /** Creates the account, default settings, first session, and a verification token in one nested write. */
 export async function register(
-  input: { email: string; password: string; displayName: string },
+  input: { email: string; password: string; displayName: string; termsVersion: string; privacyVersion: string },
   client: SessionClient,
 ): Promise<AuthResult> {
   const passwordHash = await hashPassword(input.password);
@@ -31,8 +38,15 @@ export async function register(
       data: {
         email: input.email,
         displayName: input.displayName,
+        username: generatedUsername(input.displayName || input.email.split("@")[0] || "learner"),
+        profileSetupCompleted: false,
+        termsAcceptedVersion: input.termsVersion,
+        termsAcceptedAt: new Date(),
+        privacyAcceptedVersion: input.privacyVersion,
+        privacyAcceptedAt: new Date(),
         passwordHash,
         settings: { create: {} },
+        leagueState: { create: { tierKey: "seedling" } },
         sessions: { create: session.data },
         authTokens: { create: verification.data },
       },
@@ -109,10 +123,15 @@ export async function resetPassword(token: string, newPassword: string): Promise
  * Signs in with a verified Google identity: match by Google subject, then link a verified email,
  * otherwise create a password-less account.
  */
-export async function googleSignIn(identity: GoogleIdentity, client: SessionClient): Promise<AuthResult & { created: boolean }> {
+export async function googleSignIn(identity: GoogleIdentity, client: SessionClient, legal?: { termsVersion: string; privacyVersion: string }): Promise<AuthResult & { created: boolean }> {
   const bySubject = await prisma.user.findUnique({ where: { googleSubject: identity.subject }, select: publicUserSelect });
   if (bySubject) {
-    return { token: await createSession(bySubject.id, client), user: toPublicUser(bySubject), created: false };
+    const user = legal ? await prisma.user.update({
+      where: { id: bySubject.id },
+      data: { termsAcceptedVersion: legal.termsVersion, termsAcceptedAt: new Date(), privacyAcceptedVersion: legal.privacyVersion, privacyAcceptedAt: new Date() },
+      select: publicUserSelect,
+    }) : bySubject;
+    return { token: await createSession(user.id, client), user: toPublicUser(user), created: false };
   }
 
   if (!identity.email) throw new HttpError(401, "INVALID_GOOGLE_TOKEN", "The Google account has no email address.");
@@ -122,21 +141,33 @@ export async function googleSignIn(identity: GoogleIdentity, client: SessionClie
     if (!identity.emailVerified) throw emailTaken();
     const user = await prisma.user.update({
       where: { id: byEmail.id },
-      data: { googleSubject: identity.subject, ...(byEmail.emailVerifiedAt ? {} : { emailVerifiedAt: new Date() }) },
+      data: {
+        googleSubject: identity.subject,
+        ...(byEmail.emailVerifiedAt ? {} : { emailVerifiedAt: new Date() }),
+        ...(legal ? { termsAcceptedVersion: legal.termsVersion, termsAcceptedAt: new Date(), privacyAcceptedVersion: legal.privacyVersion, privacyAcceptedAt: new Date() } : {}),
+      },
       select: publicUserSelect,
     });
     return { token: await createSession(user.id, client), user: toPublicUser(user), created: false };
   }
 
+  if (!legal) throw new HttpError(400, "LEGAL_ACCEPTANCE_REQUIRED", "Review and accept the current Terms and Privacy notice to create an account.");
   const session = newSessionData(client);
   try {
     const user = await prisma.user.create({
       data: {
         email: identity.email,
         displayName: identity.name ?? identity.email.split("@")[0]?.slice(0, 50) ?? "Learner",
+        username: generatedUsername(identity.name ?? identity.email.split("@")[0] ?? "learner"),
+        profileSetupCompleted: false,
+        termsAcceptedVersion: legal.termsVersion,
+        termsAcceptedAt: new Date(),
+        privacyAcceptedVersion: legal.privacyVersion,
+        privacyAcceptedAt: new Date(),
         googleSubject: identity.subject,
         emailVerifiedAt: identity.emailVerified ? new Date() : null,
         settings: { create: {} },
+        leagueState: { create: { tierKey: "seedling" } },
         sessions: { create: session.data },
       },
       select: publicUserSelect,

@@ -7,11 +7,14 @@ import {
   readNullableHttpUrl,
   readNullableText,
   readOptionalText,
+  readOptionalBoolean,
+  readOptionalEnum,
   readPassword,
   readUuidParam,
   requireSomeField,
 } from "../../http/validation.js";
 import * as accountService from "./account.service.js";
+import * as settingsService from "./settings.service.js";
 import { listSessions, revokeSession } from "./session.service.js";
 
 export async function getMe(_request: Request, response: Response): Promise<void> {
@@ -19,19 +22,32 @@ export async function getMe(_request: Request, response: Response): Promise<void
 }
 
 export async function updateMe(request: Request, response: Response): Promise<void> {
-  const body = readBody(request.body, ["displayName", "bio", "avatarUrl"]);
+  const body = readBody(request.body, ["displayName", "username", "bio", "avatarUrl", "motivation", "profileSetupCompleted"]);
   requireSomeField(body);
 
   const displayName = readOptionalText(body, "displayName", { max: 50 });
+  const username = readOptionalText(body, "username", { min: 3, max: 50 });
+  if (username !== undefined && !/^[a-z0-9_.-]+$/i.test(username)) {
+    throw new HttpError(400, "VALIDATION_ERROR", "username may contain only letters, numbers, dots, underscores and hyphens.");
+  }
   const bio = readNullableText(body, "bio", 160);
   const avatarUrl = readNullableHttpUrl(body, "avatarUrl", 500);
+  const motivation = readOptionalEnum(body, "motivation", ["people", "career", "explore", "curiosity"] as const);
+  const profileSetupCompleted = readOptionalBoolean(body, "profileSetupCompleted");
+  if (profileSetupCompleted === false) throw new HttpError(400, "VALIDATION_ERROR", "profileSetupCompleted can only be set to true.");
+  if (profileSetupCompleted === true && (displayName === undefined || username === undefined || motivation === undefined)) {
+    throw new HttpError(400, "VALIDATION_ERROR", "Completing profile setup requires displayName, username and motivation.");
+  }
 
   const user = await accountService.updateProfile(currentUserId(response), {
     ...(displayName !== undefined ? { displayName } : {}),
+    ...(username !== undefined ? { username: username.toLowerCase() } : {}),
     ...(bio !== undefined ? { bio } : {}),
     ...(avatarUrl !== undefined ? { avatarUrl } : {}),
+    ...(motivation !== undefined ? { motivation } : {}),
+    ...(profileSetupCompleted !== undefined ? { profileSetupCompleted } : {}),
   });
-  response.json({ user });
+  response.json({ user, ...(motivation !== undefined ? { settings: await settingsService.getSettings(currentUserId(response)) } : {}) });
 }
 
 export async function changePassword(request: Request, response: Response): Promise<void> {

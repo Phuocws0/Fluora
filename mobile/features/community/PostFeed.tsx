@@ -1,3 +1,4 @@
+import { useLivePages } from "./useLiveResource";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { router } from "expo-router";
 import { View } from "react-native";
@@ -15,7 +16,6 @@ import {
   confirmAction,
   ui,
   useAction,
-  useResource,
   type EditorSpec,
 } from "../shared/feature-ui";
 import { formatUiDate, LocalizedTextInput as TextInput, useAppLanguage } from "../i18n/i18n";
@@ -37,18 +37,17 @@ export function PostFeed({
     () => postFeed(kind, parentId, postId),
     [kind, parentId, postId],
   );
-  const r = useResource(useCallback(() => service.list(), [service]));
+  const r = useLivePages(useCallback((cursor?: string | null) => service.list(cursor), [service]));
   const a = useAction();
   const [body, setBody] = useState("");
   const [reply, setReply] = useState<Post | null>(null);
   const [editor, setEditor] = useState<EditorSpec | null>(null);
-  const [older, setOlder] = useState<Post[]>([]);
-  const [cursor, setCursor] = useState<string | null>(null);
   useEffect(() => {
-    setOlder([]);
-    setCursor(r.data?.nextBefore ?? null);
-  }, [r.data]);
-  const items = [...(r.data?.items ?? []), ...older];
+    if (r.error && !r.data) { setEditor(null); setReply(null); }
+  }, [r.error, r.data]);
+  const cursor = r.data?.nextBefore ?? null;
+  useEffect(() => { if (!writable) setReply(null); }, [writable]);
+  const items = r.data?.items ?? [];
   return (
     <>
       <View style={ui.row}>
@@ -60,7 +59,7 @@ export function PostFeed({
       </View>
       <ResourceState resource={r} />
       <ActionState action={a} />
-      {writable ? (
+      {r.data && (writable ? (
         <>
           <TextInput
             accessibilityLabel="Write a message"
@@ -81,7 +80,7 @@ export function PostFeed({
             </View>
           )}
           <Button
-            label="Send"
+            label={kind === "discussion" ? "Publish post" : kind === "comments" ? "Post comment" : "Send"}
             disabled={a.busy || !body.trim()}
             onPress={() =>
               void a.run(async () => {
@@ -95,7 +94,7 @@ export function PostFeed({
         </>
       ) : (
         <Copy>Join the open room before sending messages.</Copy>
-      )}
+      ))}
       {r.data && !r.loading && (
         <>
           {!items.length && (
@@ -184,14 +183,7 @@ export function PostFeed({
               disabled={a.busy}
               onPress={() =>
                 void a.run(async () => {
-                  const page = await service.list(cursor);
-                  setOlder((previous) => [
-                    ...previous,
-                    ...page.items.filter(
-                      (p) => !items.some((old) => old.id === p.id),
-                    ),
-                  ]);
-                  setCursor(page.nextBefore);
+                  await r.loadMore();
                 }, "")
               }
             />
@@ -210,7 +202,7 @@ export default function DiscussionScreen({
   postId?: string;
 }) {
   return (
-    <Page title={postId ? "Comments" : "Group discussion"} back>
+    <Page activeTab="League" title={postId ? "Comments" : "Group discussion"} back>
       <PostFeed
         key={`${groupId}/${postId ?? ""}`}
         parentId={groupId}

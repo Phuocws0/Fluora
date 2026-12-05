@@ -1,5 +1,6 @@
+import { useLiveResource } from "./useLiveResource";
 import { useCallback, useState } from "react";
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import { View } from "react-native";
 import { community } from "./community.service";
 import type { Person, Relationship } from "./community.types";
@@ -15,15 +16,15 @@ import {
   confirmAction,
   ui,
   useAction,
-  useResource,
 } from "../shared/feature-ui";
 import { LocalizedTextInput as TextInput } from "../i18n/i18n";
 export default function FriendsScreen() {
+  const { requestId } = useLocalSearchParams<{ requestId?: string }>();
   const [query, setQuery] = useState("");
   const [users, setUsers] = useState<
     (Person & { relationship: Relationship })[] | null
   >(null);
-  const r = useResource(
+  const r = useLiveResource(
     useCallback(
       async () => ({
         ...(await community.friends()),
@@ -38,10 +39,12 @@ export default function FriendsScreen() {
     if (users !== null && query.trim().length >= 2)
       setUsers((await community.searchUsers(query.trim())).users);
   };
+  const requests = r.data?.requests.filter(item => !requestId || item.id === requestId) ?? [];
   const profile = (userId: string) =>
     router.push({ pathname: "/community/users/[userId]", params: { userId } });
   return (
-    <Page title="Friends" back>
+    <Page activeTab="League" title="Friends" back>
+      {!requestId && <>
       <Copy>Find someone to grow with.</Copy>
       <TextInput
         accessibilityLabel="Find friends"
@@ -72,6 +75,7 @@ export default function FriendsScreen() {
           onPress={() => void a.run(refresh, "")}
         />
       </View>
+      </>}
       <ActionState action={a} />
       <ResourceState resource={r} />
       {users && (
@@ -105,10 +109,10 @@ export default function FriendsScreen() {
       {r.data && (
         <>
           <Heading>Friend requests</Heading>
-          {!r.data.requests.length && (
-            <Empty text="No pending friend requests." />
+          {!requests.length && (
+            <Empty text={requestId ? "This request is no longer available." : "No pending friend requests."} />
           )}
-          {r.data.requests.map((item) => (
+          {requests.map((item) => (
             <Card key={item.id}>
               <Copy translate={false}>
                 {item.user.displayName ?? "Learner"} · {item.direction} ·{" "}
@@ -202,11 +206,11 @@ export default function FriendsScreen() {
   );
 }
 export function FriendProfileScreen({ userId }: { userId: string }) {
-  const r = useResource(useCallback(() => community.profile(userId), [userId]));
+  const r = useLiveResource(useCallback(() => community.profile(userId), [userId]));
   const a = useAction();
   const u = r.data?.user;
   return (
-    <Page title="Learner profile" back>
+    <Page activeTab="League" title="Learner profile" back>
       <ResourceState resource={r} />
       <ActionState action={a} />
       {u && (
@@ -215,6 +219,7 @@ export function FriendProfileScreen({ userId }: { userId: string }) {
           <Copy translate={!u.bio}>{u.bio ?? "No bio yet."}</Copy>
           <Copy>Connection: {u.relationship}</Copy>
           <Card>
+            {u.progress && <Copy translate={false}>CEFR: {u.progress.startingLevel ?? "—"}</Copy>}
             <Copy>
               {u.progress
                 ? `${u.progress.totalXp} XP · ${u.progress.weeklyXp} weekly XP · ${u.progress.currentStreak} day streak`

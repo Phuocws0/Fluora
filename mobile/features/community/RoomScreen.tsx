@@ -1,7 +1,9 @@
-import { useCallback, useState } from "react";
+import { useLiveResource } from "./useLiveResource";
+import { useCallback, useEffect, useState } from "react";
 import { router } from "expo-router";
 import { View } from "react-native";
 import { community } from "./community.service";
+import { progressPercent } from "./community-display";
 import { PostFeed } from "./PostFeed";
 import type { Poll } from "./community.types";
 import {
@@ -17,13 +19,12 @@ import {
   confirmAction,
   ui,
   useAction,
-  useResource,
   type EditorSpec,
 } from "../shared/feature-ui";
 import { formatUiDate, useAppLanguage } from "../i18n/i18n";
 export default function RoomScreen({ roomId }: { roomId: string }) {
   const { language } = useAppLanguage();
-  const r = useResource(
+  const r = useLiveResource(
     useCallback(
       async () => ({
         ...(await community.room(roomId)),
@@ -34,6 +35,7 @@ export default function RoomScreen({ roomId }: { roomId: string }) {
   );
   const a = useAction();
   const [editor, setEditor] = useState<EditorSpec | null>(null);
+  useEffect(() => { if (r.error && !r.data) setEditor(null); }, [r.error, r.data]);
   const room = r.data?.room;
   const editPoll = (poll?: Poll) =>
     setEditor({
@@ -44,7 +46,7 @@ export default function RoomScreen({ roomId }: { roomId: string }) {
           label: "Question",
           value: poll?.question,
           min: 3,
-          max: 200,
+          max: 120,
           required: true,
         },
         ...(!poll || poll.totalVotes === 0
@@ -93,12 +95,13 @@ export default function RoomScreen({ roomId }: { roomId: string }) {
           {room.startsAt && (
             <Copy>Starts: {formatUiDate(room.startsAt, language, { dateStyle: "medium", timeStyle: "short" })}</Copy>
           )}
-          <Copy>
-            Participants:{" "}
-            {room.participants
-              .map((p) => p.displayName ?? "Learner")
-              .join(", ") || "None"}
-          </Copy>
+          <Heading>Participants</Heading>
+          <View style={ui.row}>
+            {room.participants.length === 0 && <Copy>None</Copy>}
+            {room.participants.map(person => <View key={person.id} style={{ padding: 8, borderRadius: 12, backgroundColor: "#eff5eb" }}>
+              <Copy translate={!person.displayName}>{person.displayName ?? "Learner"}</Copy>
+            </View>)}
+          </View>
           <View style={ui.row}>
             <Button
               label="Refresh room"
@@ -148,13 +151,13 @@ export default function RoomScreen({ roomId }: { roomId: string }) {
                           label: "Name",
                           value: room.name,
                           required: true,
-                          max: 80,
+                          max: 60,
                         },
                         {
                           key: "focus",
                           label: "Focus",
                           value: room.focus ?? "",
-                          max: 200,
+                          max: 120,
                         },
                         {
                           key: "startsAt",
@@ -224,10 +227,12 @@ export default function RoomScreen({ roomId }: { roomId: string }) {
               <Copy>
                 {p.closed ? "Closed" : "Open"} · {p.totalVotes} votes
               </Copy>
-              {p.choices.map((choice) => (
+              {p.choices.map((choice) => {
+                const percent = progressPercent(choice.voteCount, p.totalVotes);
+                return <View key={choice.id} style={{ gap: 4, marginBottom: 10 }}>
                 <Button
-                  key={choice.id}
-                  label={`${choice.id === p.myChoiceId ? "✓ " : ""}${choice.label} · ${choice.voteCount}`}
+                  translateLabel={false}
+                  label={`${choice.id === p.myChoiceId ? "✓ " : ""}${choice.label} · ${choice.voteCount} (${percent}%)`}
                   disabled={
                     a.busy ||
                     p.closed ||
@@ -244,7 +249,11 @@ export default function RoomScreen({ roomId }: { roomId: string }) {
                     )
                   }
                 />
-              ))}
+                <View style={{ height: 6, borderRadius: 3, backgroundColor: "#e1e8da" }}>
+                  <View style={{ height: 6, borderRadius: 3, backgroundColor: "#357526", width: `${percent}%` }} />
+                </View>
+                </View>;
+              })}
               <View style={ui.row}>
                 {p.myChoiceId && !p.closed && !room.closedAt && (
                   <Button

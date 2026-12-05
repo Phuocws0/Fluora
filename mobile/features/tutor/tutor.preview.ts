@@ -147,14 +147,18 @@ export function createTutorPreview(): TutorService {
     },
     chat: async (chatId) => clone(find(chatId)),
     rename: async (chatId, title) => {
-      find(chatId).chat.title = title;
+      const chat = find(chatId).chat;
+      chat.title = title;
+      return { chat: clone(chat) };
     },
     setChatSaving: async (chatId, value) => {
       if (value && !saveHistory)
         throw new Error(
           "Enable future chat history before saving this conversation.",
         );
-      find(chatId).chat.saveHistory = value;
+      const chat = find(chatId).chat;
+      chat.saveHistory = value;
+      return { chat: clone(chat) };
     },
     send,
     editMessage: async (chatId, messageId, content) => {

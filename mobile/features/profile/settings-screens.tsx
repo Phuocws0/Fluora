@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type ComponentRef } from "react";
 import { Image, View } from "react-native";
 import { ActionState, Button, Card, Copy, Empty, Heading, ResourceState, confirmAction, ui, useAction, useResource } from "../../features/shared/feature-ui";
 import { Learner, Settings, WeeklyDay, profileService } from "../../features/profile/service";
+import { authErrorMessage } from "../auth/auth-error";
 import { useAuth } from "../auth/AuthContext";
 import { ApiError } from "../../services/api";
 import { eraseDownloads } from "../practice/downloads";
@@ -100,15 +101,16 @@ function EditProfile() {
   const resource = useResource(profileService.profile);
   const action = useAction();
   const photoInput = useRef<ComponentRef<typeof TextInput>>(null);
-  const [name, setName] = useState(""); const [bio, setBio] = useState(""); const [avatar, setAvatar] = useState(""); const [validation, setValidation] = useState("");
-  useEffect(() => { if (resource.data) { setName(resource.data.displayName || ""); setBio(resource.data.bio || ""); setAvatar(resource.data.avatarUrl || ""); } }, [resource.data]);
+  const [name, setName] = useState(""); const [username, setUsername] = useState(""); const [bio, setBio] = useState(""); const [avatar, setAvatar] = useState(""); const [validation, setValidation] = useState("");
+  useEffect(() => { if (resource.data) { setName(resource.data.displayName || ""); setUsername(resource.data.username); setBio(resource.data.bio || ""); setAvatar(resource.data.avatarUrl || ""); } }, [resource.data]);
   const save = async () => {
     if (!name.trim() || name.trim().length > 50) return setValidation("Display name must be 1–50 characters.");
+    if (!/^[a-z0-9_.-]{3,50}$/i.test(username.trim())) return setValidation("Username must be 3–50 letters, numbers, dots, underscores or hyphens.");
     if (bio.trim().length > 160) return setValidation("Bio must be 160 characters or fewer.");
     if (avatar.trim() && (!/^https?:\/\/\S+$/i.test(avatar.trim()) || avatar.trim().length > 500)) return setValidation("Photo URL must be a valid http(s) link.");
     setValidation("");
     await action.run(async () => {
-      await profileService.updateProfile({ displayName: name.trim(), bio: bio.trim() || null, avatarUrl: avatar.trim() || null });
+      await profileService.updateProfile({ displayName: name.trim(), username: username.trim().toLowerCase(), bio: bio.trim() || null, avatarUrl: avatar.trim() || null });
       await refreshSession();
       await resource.refresh();
     }, "Profile saved.");
@@ -120,6 +122,7 @@ function EditProfile() {
         <View style={{ flex: 1 }}><Text translate={!name} style={{ color: ink, fontFamily: font.heavy, fontSize: 24, lineHeight: 32 }}>{name || "Learner"}</Text><Pressable accessibilityRole="button" onPress={() => photoInput.current?.focus()} style={{ backgroundColor: garden.mint, borderRadius: 16, padding: 8, marginTop: 6, maxWidth: 160 }}><Text style={{ color: green, fontFamily: font.bold, fontSize: 12 }}>Change photo link</Text></Pressable></View>
       </View>
       <GardenCard><Text style={{ color: ink, fontFamily: font.bold, fontSize: 12 }}>Display name</Text><TextInput style={{ color: garden.muted, fontFamily: font.body, fontSize: 16, minHeight: 32 }} accessibilityLabel="Display name" maxLength={50} value={name} onChangeText={setName} /></GardenCard>
+      <GardenCard><Text style={{ color: ink, fontFamily: font.bold, fontSize: 12 }}>Username</Text><TextInput style={{ color: garden.muted, fontFamily: font.body, fontSize: 16, minHeight: 32 }} accessibilityLabel="Username" autoCapitalize="none" autoCorrect={false} maxLength={50} value={username} onChangeText={setUsername} /><Text style={{ color: garden.muted, fontFamily: font.body, fontSize: 12 }}>3–50 letters, numbers, dots, underscores or hyphens. Your username is unique.</Text></GardenCard>
       <GardenCard><Text style={{ color: ink, fontFamily: font.bold, fontSize: 12 }}>Email address</Text><Text style={{ color: garden.muted, fontFamily: font.body, fontSize: 16, marginTop: 4 }} translate={false}>{resource.data.email}</Text></GardenCard>
       <GardenCard tint={garden.blue}><Text style={{ color: green, fontFamily: font.bold, fontSize: 15 }}>ABOUT ME</Text><TextInput style={{ color: garden.muted, fontFamily: font.body, fontSize: 14, minHeight: 70, textAlignVertical: "top", marginTop: 8 }} accessibilityLabel="About me" multiline maxLength={160} value={bio} onChangeText={setBio} placeholder="What are you learning for?" /></GardenCard>
       <GardenCaption>PHOTO LINK</GardenCaption><TextInput ref={photoInput} style={ui.input} accessibilityLabel="Photo URL" maxLength={500} autoCapitalize="none" keyboardType="url" value={avatar} onChangeText={setAvatar} placeholder="https://..." />
@@ -169,6 +172,7 @@ type EditableKey =
   | "saveTutorHistory"
   | "reminderEnabled"
   | "reminderTime"
+  | "notifyFriendActivity"
   | "notifyFriendRequests"
   | "notifyRewards"
   | "notifyReminders"
@@ -182,6 +186,7 @@ function Preferences({ section }: { section: string }) {
   const resource = useResource(profileService.settings);
   const action = useAction();
   const [draft, setDraft] = useState<Settings | null>(null);
+  const [confirmedLanguage, setConfirmedLanguage] = useState<Settings["appLanguage"] | null>(null);
   const [error, setError] = useState("");
   useEffect(() => { if (resource.data) setDraft(resource.data); }, [resource.data]);
   const set = <K extends EditableKey>(key: K, value: Settings[K]) => setDraft(d => d ? { ...d, [key]: value } : d);
@@ -194,12 +199,12 @@ function Preferences({ section }: { section: string }) {
     "low-bandwidth": ["lowBandwidth"],
     wellbeing: ["wellbeingTimerMinutes"],
     privacy: ["progressVisibility", "discoverable", "saveTutorHistory"],
-    notifications: ["reminderEnabled", "reminderTime", "notifyFriendRequests", "notifyRewards", "notifyReminders"],
+    notifications: ["reminderEnabled", "reminderTime", "notifyFriendActivity", "notifyFriendRequests", "notifyRewards", "notifyReminders"],
     goals: ["dailyGoalMinutes", "dailyTimeBudgetMinutes", "learningPromise", "floCompanion"],
   };
 
   const titles: Record<string, string> = {
-    language: "App language",
+    language: "Choose your app language",
     accessibility: "Learn more comfortably",
     "large-type": "Larger text preview",
     focus: "Focus mode",
@@ -234,11 +239,12 @@ function Preferences({ section }: { section: string }) {
     }
     setError("");
     const patch = Object.fromEntries(fields[section].map(k => [k, draft[k]])) as Partial<Settings>;
-    await action.run(async () => {
+    const applied = await action.run(async () => {
       await profileService.updateSettings(patch);
       await refreshSession();
       await resource.refresh();
     }, "Preferences saved.");
+    if (applied && section === "language") setConfirmedLanguage(draft.appLanguage);
   };
 
   const clearTutor = () => confirmAction("Clear tutor chat history?", "All past Flo conversations will be permanently deleted. This cannot be undone.", () => void action.run(async () => {
@@ -250,12 +256,34 @@ function Preferences({ section }: { section: string }) {
     else router.back();
   };
 
-  return <Page title={titles[section] || "Preferences"} eyebrow={section === "low-bandwidth" || section === "wellbeing" ? "ACCESSIBILITY" : "YOUR PERSONAL SPACE"} onBack={back} action={{ label: action.busy ? "Saving…" : "Save preferences", onPress: () => void save(), disabled: action.busy || !dirty || (section === "wellbeing" && draft?.wellbeingTimerMinutes !== null && (!Number.isInteger(draft?.wellbeingTimerMinutes) || (draft?.wellbeingTimerMinutes ?? 0) < 5 || (draft?.wellbeingTimerMinutes ?? 0) > 180)) }}>
+  if (section === "language" && confirmedLanguage) {
+    return <Page title="You're all set!" footer="none" onBack={() => setConfirmedLanguage(null)}
+      action={{ label: "Continue", onPress: () => router.replace("/(tabs)/profile") }}>
+      <Image source={require("../../assets/fluora-flo-sprout.png")} accessible={false}
+        style={{ width: 128, height: 128, alignSelf: "center" }} resizeMode="contain" />
+      <GardenSubtitle>{confirmedLanguage === "vi" ? "Fluora will use Vietnamese across the app." : "Fluora will use English across the app."}</GardenSubtitle>
+      <GardenCard tint={garden.mint}><Text translate={false} style={ui.heading}>{confirmedLanguage === "vi" ? "Tiếng Việt" : "English"}</Text><Copy>App language</Copy></GardenCard>
+      <Pressable accessibilityRole="button" onPress={() => setConfirmedLanguage(null)}>
+        <GardenCard tint={garden.mint}><Text style={ui.heading}>Change it anytime</Text><Copy>Settings → App language</Copy></GardenCard>
+      </Pressable>
+    </Page>;
+  }
+  const saveLabel = section === "language" ? (draft?.appLanguage === "vi" ? "Use Vietnamese" : "Use English") : "Save preferences";
+  return <Page title={titles[section] || "Preferences"} footer={["language", "low-bandwidth", "wellbeing"].includes(section) ? "none" : "local"} eyebrow={section === "low-bandwidth" || section === "wellbeing" ? "ACCESSIBILITY" : "YOUR PERSONAL SPACE"} onBack={back} action={{ label: action.busy ? "Saving…" : saveLabel, onPress: () => void save(), disabled: action.busy || !draft || (!dirty && section !== "language") || (section === "wellbeing" && draft?.wellbeingTimerMinutes !== null && (!Number.isInteger(draft?.wellbeingTimerMinutes) || (draft?.wellbeingTimerMinutes ?? 0) < 5 || (draft?.wellbeingTimerMinutes ?? 0) > 180)) }}>
     {subtitles[section] && <GardenSubtitle>{subtitles[section]}</GardenSubtitle>}<ResourceState resource={resource} />
     {draft && <>
       {section === "language" && <>
-        <Copy>Choose the language used for Fluora menus and messages. Course and exercise content stays in its learning language.</Copy>
-        <Choice title="App language" value={draft.appLanguage} choices={[{ value: "en", label: "English" }, { value: "vi", label: "Tiếng Việt" }]} onChange={v => set("appLanguage", v)} />
+        <GardenSubtitle>Your course language stays the same. Only the app interface changes.</GardenSubtitle>
+        {(["en", "vi"] as const).map(code => (
+          <Pressable key={code} accessibilityRole="radio" accessibilityState={{ selected: draft.appLanguage === code }}
+            disabled={action.busy} onPress={() => set("appLanguage", code)}
+            style={{ minHeight: 56, marginBottom: 16, padding: 12, justifyContent: "center", alignItems: "center",
+              borderRadius: 16, borderWidth: 1, borderColor: garden.line, backgroundColor: draft.appLanguage === code ? garden.mint : "white" }}>
+            <Text translate={false} style={{ fontFamily: font.bold, color: draft.appLanguage === code ? green : ink, fontSize: 16 }}>
+              {code === "en" ? "English" : "Tiếng Việt"}
+            </Text>
+          </Pressable>
+        ))}
       </>}
 
       {section === "accessibility" || section === "large-type" ? <>
@@ -298,7 +326,8 @@ function Preferences({ section }: { section: string }) {
       {section === "notifications" && <>
         <Toggle title="Daily study reminder" value={draft.reminderEnabled} onChange={v => set("reminderEnabled", v)} />
         {draft.reminderEnabled && <><Copy>Reminder time (HH:MM)</Copy><TextInput style={ui.input} accessibilityLabel="Reminder time" value={draft.reminderTime || ""} onChangeText={v => set("reminderTime", v || null)} placeholder="19:00" /></>}
-        <Toggle title="Friend activity" value={draft.notifyFriendRequests} onChange={v => set("notifyFriendRequests", v)} />
+        <Toggle title="Friend activity" value={draft.notifyFriendActivity} onChange={v => set("notifyFriendActivity", v)} />
+        <Toggle title="Friend requests" value={draft.notifyFriendRequests} onChange={v => set("notifyFriendRequests", v)} />
         <Toggle title="Rewards" value={draft.notifyRewards} onChange={v => set("notifyRewards", v)} />
         <Toggle title="Learning reminders" value={draft.notifyReminders} onChange={v => set("notifyReminders", v)} />
       </>}
@@ -331,14 +360,25 @@ function Security() {
     if (resource.data?.hasPassword && !currentPassword) return setValidation("Enter your current password.");
     if (newPassword.length < 8 || newPassword.length > 128) return setValidation("New password must be 8–128 characters.");
     setValidation("");
-    if (await action.run(() => profileService.changePassword(currentPassword, newPassword), "Password changed. Other devices were signed out.")) { setCurrentPassword(""); setNewPassword(""); await sessions.refresh(); }
+    const updated = await action.run(async () => {
+      try {
+        await profileService.changePassword(currentPassword, newPassword);
+      } catch (cause) {
+        throw new Error(authErrorMessage(cause, "change"));
+      }
+    }, "Password changed. Other devices were signed out.");
+    if (updated) {
+      setCurrentPassword("");
+      setNewPassword("");
+      await sessions.refresh();
+    }
   };
 
   const signOut = () => confirmAction("Sign out of Fluora?", "You will need to sign in again to access your account.", () => void action.run(async () => {
     try { await logout(); } finally { router.replace("/(auth)/welcome"); }
   }, "Signed out."));
 
-  return <Page title="Keep your account safe" action={{ label: action.busy ? "Updating…" : "Change password", onPress: () => void changePassword(), disabled: action.busy || !resource.data }}><GardenSubtitle>Manage your sign-in details and connected devices.</GardenSubtitle><ResourceState resource={resource} />
+  return <Page title="Keep your account safe" footer="none" action={{ label: action.busy ? "Updating…" : "Change password", onPress: () => void changePassword(), disabled: action.busy || !resource.data }}><GardenSubtitle>Manage your sign-in details and connected devices.</GardenSubtitle><ResourceState resource={resource} />
     {resource.data && <><View style={{ flexDirection: "row", alignItems: "center", gap: 20, marginTop: 8, marginBottom: 24 }}><View style={{ width: 76, height: 76, borderRadius: 38, backgroundColor: garden.mint, alignItems: "center", justifyContent: "center" }}><Text style={{ color: green, fontFamily: font.heavy, fontSize: 32 }}>✓</Text></View><View style={{ flex: 1 }}><Text style={{ color: green, fontFamily: font.heavy, fontSize: 24 }}>Account protected</Text><Text style={{ color: garden.muted, fontFamily: font.bold, fontSize: 12 }} translate={false}>{resource.data.hasPassword ? "Password set" : "Google sign-in"} · {resource.data.email}</Text></View></View>
       <GardenCaption>SIGNED-IN SESSIONS</GardenCaption><ResourceState resource={sessions} />
       {!sessions.loading && !sessions.error && (sessions.data?.length ? sessions.data.map(s => <GardenCard key={s.id} tint={s.current ? garden.mint : "white"}>

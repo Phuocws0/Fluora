@@ -1,3 +1,4 @@
+import { notifyFriendActivity } from "../community/notifications.service.js";
 import type { Prisma } from "../../generated/prisma/client.js";
 import { prisma } from "../../db/prisma.js";
 import { latestPlacementBaseline } from "../identity/placement.service.js";
@@ -120,7 +121,11 @@ export async function completeLesson(userId: string, lessonId: string) {
   if (lesson.exercises.some((exercise) => !answeredIds.has(exercise.id))) throw new ActivityError(409, "INCOMPLETE_LESSON", "Answer each lesson exercise before completing it.");
   const xpEarned = 10 + lesson.exercises.length * 2;
   try {
-    const completion = await prisma.lessonCompletion.create({ data: { userId, lessonId, xpEarned } });
+    const completion = await prisma.$transaction(async tx => {
+      const row = await tx.lessonCompletion.create({ data: { userId, lessonId, xpEarned } });
+      await notifyFriendActivity(userId, `lesson:${row.id}`, "completed a lesson.", tx);
+      return row;
+    });
     return { lessonId, completedAt: completion.completedAt, xpEarned, alreadyCompleted: false };
   } catch (cause) {
     if (typeof cause === "object" && cause !== null && "code" in cause && cause.code === "P2002") {

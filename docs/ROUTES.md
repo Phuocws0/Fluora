@@ -28,6 +28,10 @@ learning/insights
 ├── welcome
 ├── login
 ├── register
+├── terms
+├── privacy
+├── account-preferences
+├── account-created
 ├── onboarding
 ├── verify-email
 ├── forgot-password

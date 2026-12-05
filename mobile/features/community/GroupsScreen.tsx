@@ -1,3 +1,4 @@
+import { useLiveResource } from "./useLiveResource";
 import { useCallback, useState } from "react";
 import { router } from "expo-router";
 import { View } from "react-native";
@@ -14,7 +15,6 @@ import {
   ResourceState,
   ui,
   useAction,
-  useResource,
   type EditorSpec,
 } from "../shared/feature-ui";
 import { LocalizedTextInput as TextInput } from "../i18n/i18n";
@@ -23,12 +23,12 @@ export default function GroupsScreen() {
   const [search, setSearch] = useState("");
   const [mine, setMine] = useState(false);
   const [editor, setEditor] = useState<EditorSpec | null>(null);
-  const r = useResource(
+  const r = useLiveResource(
     useCallback(() => community.groups(search, mine), [search, mine]),
   );
   const a = useAction();
   return (
-    <Page title="Study groups" back>
+    <Page activeTab="League" title="Study groups" back>
       <Copy>Share a goal. Make progress together.</Copy>
       <TextInput
         accessibilityLabel="Search groups"
@@ -59,7 +59,7 @@ export default function GroupsScreen() {
                 { key: "goal", label: "Shared goal", max: 200, required: true },
                 {
                   key: "topic",
-                  label: "Topic slug (e.g. english)",
+                  label: "Topic (e.g. english)",
                   required: true,
                   max: 50,
                 },

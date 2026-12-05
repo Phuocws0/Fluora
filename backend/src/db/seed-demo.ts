@@ -1,4 +1,5 @@
 import { WRITING_SAMPLE, TOOL_CONTENT_VERSION } from "../features/practice/tool-content.js";
+import { seedCommunityRelease } from "./seed-community-release.js";
 import { REFERENCE_VOCABULARY } from "../features/practice/reference-vocabulary.js";
 import { createHash } from "node:crypto";
 import type { Prisma } from "../generated/prisma/client.js";
@@ -14,8 +15,9 @@ export const DEMO_USERS = [
   { key: "linh", email: "demo.linh@fluora.local", name: "Linh (demo)", level: "A1", completions: 0 },
   { key: "minh", email: "demo.minh@fluora.local", name: "Minh (demo)", level: "A1", completions: 2 },
   { key: "an", email: "demo.an@fluora.local", name: "An (demo)", level: "B1", completions: Infinity },
+  { key: "showcase", email: "demo.showcase@fluora.local", name: "Showcase (demo)", level: "A2", completions: 5 },
+  { key: "private", email: "demo.private@fluora.local", name: "Private learner (demo)", level: "B1", completions: 1 },
   { key: "new", email: "demo.new@fluora.local", name: "New learner (demo)", level: "A1", completions: 0 },
-  { key: "showcase", email: "demo.showcase@fluora.local", name: "Showcase (demo)", level: "A2", completions: 6 },
 ] as const;
 
 /** Stable UUIDs keep fixture rows separate from ordinary learner-created rows and make reruns non-duplicating. */
@@ -57,14 +59,15 @@ async function seedAccounts() {
     const existing = await prisma.user.findUnique({ where: { email: definition.email } });
     const passwordHash = existing?.passwordHash ?? await hashPassword(DEMO_PASSWORD);
     const user = await prisma.user.upsert({ where: { email: definition.email },
-      create: { email: definition.email, displayName: definition.name, passwordHash, emailVerifiedAt: now(), bio: "A local Fluora demo account. Sample data can be edited through the app." },
+      create: { email: definition.email, displayName: definition.name, username: `demo_${definition.key}`, passwordHash, emailVerifiedAt: now(), bio: "A local Fluora demo account. Sample data can be edited through the app." },
       update: existing?.passwordHash ? {} : { passwordHash, emailVerifiedAt: now() },
     });
     const settings = await prisma.userSettings.findUnique({ where: { userId: user.id } });
     await prisma.userSettings.upsert({ where: { userId: user.id }, create: {
       userId: user.id, courseLanguage: "en", startingLevel: definition.level, dailyGoalMinutes: 10, dailyTimeBudgetMinutes: 15,
-      learningPromise: "A little practice every day.", floCompanion: "flo-sprout", timezone: "Asia/Ho_Chi_Minh", discoverable: true,
-      progressVisibility: "public", onboardingCompletedAt: definition.key === "new" ? null : now(),
+      learningPromise: "A little practice every day.", floCompanion: "flo-sprout", timezone: "Asia/Ho_Chi_Minh", discoverable: definition.key !== "private",
+      notifyFriendActivity: definition.key === "showcase", notifyPromotionalNews: definition.key === "showcase", notifyWeeklySummaryEmail: definition.key === "showcase",
+      progressVisibility: definition.key === "private" ? "private" : "public", onboardingCompletedAt: definition.key === "new" ? null : now(),
     }, update: {
       ...(!settings?.courseLanguage ? { courseLanguage: "en" } : {}),
       ...(!settings?.startingLevel ? { startingLevel: definition.level } : {}),
@@ -162,7 +165,7 @@ async function seedCommunity(users: DemoUser[]) {
   for (const [requester, addressee, status] of [[an, linh, "accepted"], [minh, linh, "pending"], [an, minh, "pending"]] as const) {
     const pairKey = friendPairKey(requester.id, addressee.id);
     const request = await prisma.friendRequest.upsert({ where: { pairKey }, create: { requesterId: requester.id, addresseeId: addressee.id, pairKey, status, respondedAt: status === "accepted" ? dateAt(-1) : null }, update: {} });
-    if (request.status === "pending") {
+    if (request.status === "pending" && (await prisma.userSettings.findUnique({ where: { userId: addressee.id } }))?.notifyFriendRequests !== false) {
       const dedupeKey = `demo:friend:${pairKey}`;
       await prisma.notification.upsert({ where: { userId_dedupeKey: { userId: addressee.id, dedupeKey } }, create: { userId: addressee.id, dedupeKey, type: "friend_request_received", title: "A demo study buddy request", body: `${requester.name} wants to learn with you.`, data: { requestId: request.id, fromUserId: requester.id } }, update: {} });
     }
@@ -193,7 +196,7 @@ async function seedCommunity(users: DemoUser[]) {
     for (const user of members) await prisma.challengeParticipant.upsert({ where: { challengeId_userId: { challengeId: challenge.id, userId: user.id } }, create: { challengeId: challenge.id, userId: user.id }, update: {} });
     for (const [taskIndex, lane] of ["todo", "doing", "done"].entries()) {
       const taskId = demoId(`group:${index}:task:${taskIndex}`);
-      await prisma.groupPlanTask.upsert({ where: { id: taskId }, create: { id: taskId, groupId: id, createdById: members[taskIndex % members.length].id, title: ["Choose a topic", "Practise a dialogue", "Share useful phrases"][taskIndex], lane, order: 1 }, update: {} });
+      await prisma.groupPlanTask.upsert({ where: { id: taskId }, create: { id: taskId, groupId: id, createdById: members[taskIndex % members.length].id, title: ["Choose a topic", "Practise a dialogue", "Share useful phrases"][taskIndex], lane, order: 0 }, update: {} });
       const noteId = demoId(`group:${index}:note:${taskIndex}`);
       await prisma.whiteboardNote.upsert({ where: { id: noteId }, create: { id: noteId, groupId: id, authorId: members[taskIndex % members.length].id, text: words[taskIndex + 5][2], x: taskIndex * 130, y: taskIndex * 30, color: ["yellow", "green", "blue"][taskIndex] }, update: {} });
     }
@@ -252,9 +255,9 @@ async function seedTutorHistory(user: DemoUser) {
   await prisma.tutorConversation.upsert({ where: { id: chatId }, create: { id: chatId, userId: user.id, kind: "chat", title: "Seeded example · asking for help", saved: true }, update: {} });
   const learnerId = demoId(`${user.key}:chat:question`), tutorId = demoId(`${user.key}:chat:reply`);
   await prisma.tutorMessage.upsert({ where: { id: learnerId }, create: { id: learnerId, conversationId: chatId, role: "learner", body: "How do I ask for help politely?" }, update: {} });
-  await prisma.tutorMessage.upsert({ where: { id: tutorId }, create: { id: tutorId, conversationId: chatId, replyToId: learnerId, role: "tutor", body: "Seeded example: You can say, “Could you help me, please?” Use could you plus the base verb for a polite request." }, update: {} });
+  const tutorReply = await prisma.tutorMessage.upsert({ where: { id: tutorId }, create: { id: tutorId, conversationId: chatId, replyToId: learnerId, role: "tutor", provenance: { source: "seed_example", contextKind: "question", rubricVersion: null }, body: "Seeded example: You can say, “Could you help me, please?” Use could you plus the base verb for a polite request." }, update: {} });
   const noteId = demoId(`${user.key}:tutor-note`);
-  await prisma.tutorNote.upsert({ where: { id: noteId }, create: { id: noteId, userId: user.id, conversationId: chatId, messageId: tutorId, phrase: "Could you help me, please?", pattern: "Could you + base verb ...?", personalExample: "Could you explain this sentence, please?" }, update: {} });
+  await prisma.tutorNote.upsert({ where: { id: noteId }, create: { id: noteId, userId: user.id, conversationId: chatId, messageId: tutorId, sourceMessageVersion: tutorReply.body.startsWith("Seeded example:") && tutorReply.version === 1 ? 1 : null, phrase: "Could you help me, please?", pattern: "Could you + base verb ...?", personalExample: "Could you explain this sentence, please?" }, update: {} });
   const scenario = await prisma.tutorScenario.findFirstOrThrow({ orderBy: { order: "asc" } });
   const turns = parseTurns(scenario.turns);
   for (const completed of [false, true]) {
@@ -267,7 +270,7 @@ async function seedTutorHistory(user: DemoUser) {
         const turn = findTurn(turns, key), choice = turn.choices[0];
         const learnerId = demoId(`${id}:learner:${step}`), replyId = demoId(`${id}:reply:${step}`);
         await prisma.tutorMessage.upsert({ where: { id: learnerId }, create: { id: learnerId, conversationId: id, role: "learner", body: choice.label, turnKey: key, createdAt: new Date(Date.now() - 120000 + step * 2000) }, update: {} });
-        await prisma.tutorMessage.upsert({ where: { id: replyId }, create: { id: replyId, conversationId: id, replyToId: learnerId, role: "tutor", turnKey: key, body: choice.next ? findTurn(turns, choice.next).tutorLine : scenario.closingLine, feedback: { verdict: "correct", correction: null, explanation: choice.explanation }, createdAt: new Date(Date.now() - 119000 + step * 2000) }, update: {} });
+        await prisma.tutorMessage.upsert({ where: { id: replyId }, create: { id: replyId, conversationId: id, replyToId: learnerId, role: "tutor", turnKey: key, body: choice.next ? findTurn(turns, choice.next).tutorLine : scenario.closingLine, provenance: { source: "seed_example", contextKind: "role_play", rubricVersion: "roleplay-v1" }, feedback: { verdict: "correct", correction: null, explanation: choice.explanation, source: "curated_roleplay", criterion: "exact_choice", rubricVersion: "roleplay-v1", referenceId: scenario.id, turnKey: key }, createdAt: new Date(Date.now() - 119000 + step * 2000) }, update: {} });
         key = choice.next; step++;
         if (step > turns.length) throw new Error("Demo role-play path must terminate.");
       }
@@ -289,6 +292,7 @@ export async function seedFullDemo() {
   await prisma.writingDraft.upsert({ where: { id: draftId }, create: { id: draftId, userId: showcase.id, title: "A trip to the market", versions: { create: { version: 1, text: WRITING_SAMPLE.text, review: { source: "guided_sample", version: 1, contentVersion: TOOL_CONTENT_VERSION, annotations: WRITING_SAMPLE.annotations, revision: WRITING_SAMPLE.revision } } } }, update: {} });
   const sessionId = demoId("showcase:dictation");
   await prisma.practiceSession.upsert({ where: { id: sessionId }, create: { id: sessionId, userId: showcase.id, toolId: "listening", contentVersion: TOOL_CONTENT_VERSION, input: { mode: "dictation", text: "I usually take the train to work." }, result: { source: "curated_comparison", correct: true, score: 100, expected: "I usually take the train to work." } }, update: {} });
-  for (const user of users.slice(0, 3)) await listAchievements(user.id);
-  console.log("Full local demo fixtures ready: five sign-in accounts, learning/review/planner, groups/rooms/polls, wallet, profile/support and Tutor history. Existing non-demo users are untouched.");
+  await seedCommunityRelease(users, demoId, DEMO_PASSWORD, answerFor);
+  for (const user of users.filter(u => u.key !== "new")) await listAchievements(user.id);
+  console.log("Full local demo fixtures ready: six presenter accounts and a 30-member weekly League cohort, learning/review/planner, groups/rooms/polls, wallet, profile/support and Tutor history. Existing non-demo users are untouched.");
 }

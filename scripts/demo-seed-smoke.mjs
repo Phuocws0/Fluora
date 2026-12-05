@@ -25,7 +25,7 @@ let admin = new Client({ connectionString: original.href });
 let db, server, base, checks = 0;
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 function run(args, stage) {
-  const result = spawnSync("npm", args, { cwd: root, env, encoding: "utf8", timeout: 120000 });
+  const result = spawnSync(process.execPath, args[1] === "db:deploy" ? [fileURLToPath(new URL("../node_modules/prisma/build/index.js",import.meta.url)),"migrate","deploy","--config","backend/prisma.config.ts"] : [fileURLToPath(new URL("../node_modules/tsx/dist/cli.mjs",import.meta.url)),"backend/src/db/seed.ts"], { cwd: root, env, encoding: "utf8", timeout: 120000 });
   if (result.status !== 0) {
     const sensitive = [original.href, target.href, decodeURIComponent(original.password), password].filter(Boolean);
     let output = String(result.stderr || result.stdout || result.error || "");
@@ -75,13 +75,13 @@ try {
   }
   const first = await counts();
   assert.equal(first.courses, 3); assert.equal(first.units, 6); assert.equal(first.lessons, 12); assert.equal(first.exercises, 22);
-  assert.equal(first.stories, 5); assert.equal(first.User, process.env.FLUORA_TEST_UPGRADE === "1" ? 6 : 5); assert.equal(first.vocabulary_sets, 8); assert.equal(first.vocabulary_cards, 120);
+  assert.equal(first.stories, 5); assert.equal(first.User, process.env.FLUORA_TEST_UPGRADE === "1" ? 36 : 35); assert.equal(first.vocabulary_sets, 10); assert.equal(first.vocabulary_cards, 150);
   assert.equal(first.study_groups, 3); assert.equal(first.study_rooms, 6); assert.equal(first.polls, 6);
   assert(first.tutor_conversations >= 9 && first.tutor_notes >= 3 && first.wallet_transactions > 0);
   assert.deepEqual((await db.query("SELECT DISTINCT type FROM exercises ORDER BY type")).rows.map(r => r.type), ["dictation", "listening_choice", "matching", "multiple_choice", "sentence_tiles", "speaking", "transcript_gap"]);
 
   const sentinel = randomUUID();
-  await db.query('INSERT INTO "User" (id,email,"displayName","updatedAt") VALUES($1,$2,$3,NOW())', [sentinel, "seed.sentinel@fluora.local", "Preserve this ordinary user"]);
+  await db.query('INSERT INTO "User" (id,email,"displayName",username,"updatedAt") VALUES($1,$2,$3,$4,NOW())', [sentinel, "seed.sentinel@fluora.local", "Preserve this ordinary user", `sentinel_${sentinel.replaceAll("-", "")}`]);
   await db.query('INSERT INTO user_settings("userId","dailyGoalMinutes","updatedAt") VALUES($1,37,NOW())', [sentinel]);
   const card = (await db.query("SELECT id FROM vocabulary_cards LIMIT 1")).rows[0];
   await db.query("UPDATE vocabulary_cards SET front=$1 WHERE id=$2", ["Preserve this edited card", card.id]);

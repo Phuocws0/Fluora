@@ -1,5 +1,6 @@
-import { useCallback, useState } from "react";
-import { ScrollView, View } from "react-native";
+import { useLiveResource } from "./useLiveResource";
+import { useCallback, useEffect, useState } from "react";
+import { Pressable, ScrollView, View } from "react-native";
 import { community } from "./community.service";
 import type { BoardNote, Task } from "./community.types";
 import {
@@ -15,7 +16,6 @@ import {
   confirmAction,
   ui,
   useAction,
-  useResource,
   type EditorSpec,
 } from "../shared/feature-ui";
 import { LocalizedText as Text } from "../i18n/i18n";
@@ -26,7 +26,7 @@ const colors = {
   pink: "#ffe4ef",
 };
 export default function BoardScreen({ groupId }: { groupId: string }) {
-  const r = useResource(
+  const r = useLiveResource(
     useCallback(
       async () => ({
         ...(await community.tasks(groupId)),
@@ -37,6 +37,24 @@ export default function BoardScreen({ groupId }: { groupId: string }) {
   );
   const a = useAction();
   const [editor, setEditor] = useState<EditorSpec | null>(null);
+  useEffect(() => { if (r.error && !r.data) setEditor(null); }, [r.error, r.data]);
+  const [moving, setMoving] = useState<BoardNote | null>(null);
+  useEffect(() => {
+    if (!moving || !r.data) {
+      if (!r.data) setMoving(null);
+      return;
+    }
+    const current = r.data.notes.find(note => note.id === moving.id);
+    if (!current?.canEdit) setMoving(null);
+  }, [r.data, moving]);
+  const moveNote = (note: BoardNote, x: number, y: number) => void a.run(async () => {
+    try {
+      await community.updateNote(groupId, note.id, { x, y, expectedVersion: note.version });
+    } finally {
+      setMoving(null);
+      await r.refresh();
+    }
+  }, "Note moved.");
   const taskEditor = (task?: Task) =>
     setEditor({
       title: task ? "Rename task" : "Add task",
@@ -50,7 +68,7 @@ export default function BoardScreen({ groupId }: { groupId: string }) {
         },
       ],
       save: async (v) => {
-        if (task) await community.updateTask(groupId, task.id, v);
+        if (task) await community.updateTask(groupId, task.id, { ...v, expectedVersion: task.version });
         else await community.createTask(groupId, v);
         await r.refresh();
       },
@@ -89,9 +107,9 @@ export default function BoardScreen({ groupId }: { groupId: string }) {
       save: async (v) => {
         const x = Number(v.x),
           y = Number(v.y);
-        if (x < 0 || x > 4000 || y < 0 || y > 4000)
+        if (!Number.isInteger(x) || !Number.isInteger(y) || x < 0 || x > 4000 || y < 0 || y > 4000)
           throw new Error("Positions must be between 0 and 4000.");
-        const body = { text: v.text, color: v.color, x, y };
+        const body = { text: v.text, color: v.color, x, y, ...(note ? { expectedVersion: note.version } : {}) };
         if (note) await community.updateNote(groupId, note.id, body);
         else await community.createNote(groupId, body);
         await r.refresh();
@@ -107,13 +125,16 @@ export default function BoardScreen({ groupId }: { groupId: string }) {
           disabled={a.busy || r.loading}
           onPress={() => void r.refresh()}
         />
-        <Button label="Add task" onPress={() => taskEditor()} />
-        <Button label="Add note" onPress={() => noteEditor()} />
+        {r.data && <>
+          <Button label="Add task" onPress={() => taskEditor()} />
+          <Button label="Add note" onPress={() => noteEditor()} />
+        </>}
       </View>
       {r.data && (
         <>
+          <ScrollView horizontal nestedScrollEnabled contentContainerStyle={{ gap: 12, alignItems: "flex-start" }}>
           {(["todo", "doing", "done"] as const).map((lane) => (
-            <View key={lane}>
+            <View key={lane} style={{ width: 268, padding: 12, backgroundColor: "#eff5eb", borderRadius: 16 }}>
               <Heading>{lane.toUpperCase()}</Heading>
               {!r.data?.tasks.some((t) => t.lane === lane) && (
                 <Empty text="No tasks in this lane." />
@@ -137,7 +158,7 @@ export default function BoardScreen({ groupId }: { groupId: string }) {
                             onPress={() =>
                               void a.run(async () => {
                                 await community.updateTask(groupId, t.id, {
-                                  lane: target,
+                                  lane: target, expectedVersion: t.version,
                                 });
                                 await r.refresh();
                               }, "Task moved.")
@@ -150,7 +171,7 @@ export default function BoardScreen({ groupId }: { groupId: string }) {
                         onPress={() =>
                           void a.run(async () => {
                             await community.updateTask(groupId, t.id, {
-                              order: 0,
+                              order: 0, expectedVersion: t.version,
                             });
                             await r.refresh();
                           }, "Task order updated.")
@@ -182,21 +203,29 @@ export default function BoardScreen({ groupId }: { groupId: string }) {
                 ))}
             </View>
           ))}
+          </ScrollView>
           <Heading>Shared whiteboard</Heading>
           <Copy>
             Scroll the board. Use Edit / move to change your note's text,
             position or color.
           </Copy>
+          {moving && <Card><Copy translate={false}>{moving.text}</Copy>
+            <Copy>Tap an empty spot on the board to place the note.</Copy>
+            <Button label="Cancel move" disabled={a.busy} onPress={() => setMoving(null)} />
+          </Card>}
           {!r.data.notes.length && <Empty text="No notes yet." />}
           <ScrollView horizontal nestedScrollEnabled>
             <View
               style={{
-                width: Math.max(340, ...r.data.notes.map((n) => n.x + 240)),
-                height: Math.max(200, ...r.data.notes.map((n) => n.y + 200)),
+                width: Math.max(moving ? Math.min(4240, moving.x + 500) : 340, ...r.data.notes.map((n) => n.x + 240)),
+                height: Math.max(moving ? Math.min(4200, moving.y + 480) : 200, ...r.data.notes.map((n) => n.y + 200)),
                 backgroundColor: "#f5f8f4",
                 borderRadius: 12,
               }}
             >
+              {moving && <Pressable accessible={false} disabled={a.busy}
+                style={{ position: "absolute", top: 0, right: 0, bottom: 0, left: 0 }}
+                onPress={({ nativeEvent }) => moveNote(moving, Math.min(4000, Math.max(0, Math.round(nativeEvent.locationX))), Math.min(4000, Math.max(0, Math.round(nativeEvent.locationY))))} />}
               {r.data.notes.map((n) => (
                 <View
                   key={n.id}
@@ -211,6 +240,7 @@ export default function BoardScreen({ groupId }: { groupId: string }) {
                   }}
                 >
                   <Copy translate={false}>{n.text}</Copy>
+                  {n.canEdit && !moving && <Button label="Move note" disabled={a.busy} onPress={() => setMoving(n)} />}
                   <Text style={ui.small}>
                     {n.author.displayName ?? "Learner"}
                   </Text>

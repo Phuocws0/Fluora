@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { TERMS_VERSION, PRIVACY_VERSION } from "../backend/src/features/identity/legal.ts";
 import { randomUUID } from "node:crypto";
 import { spawnSync } from "node:child_process";
 import { setTimeout as delay } from "node:timers/promises";
@@ -43,7 +44,7 @@ try {
   await api("POST", "/api/auth/register", { email: "invalid" }, undefined, 400);
   for (let i = 0; i < 2; i++) {
     const email = `demo-qa-${randomUUID()}@example.invalid`, password = randomUUID();
-    const registration = await api("POST", "/api/auth/register", { email, password, displayName: "Demo QA" }, undefined, 201);
+    const registration = await api("POST", "/api/auth/register", { email, password, displayName: "Demo QA", termsVersion: TERMS_VERSION, privacyVersion: PRIVACY_VERSION }, undefined, 201);
     accounts.push({ email, password, token: registration.token, id: registration.user.id });
     noCredentials(registration.user);
   }

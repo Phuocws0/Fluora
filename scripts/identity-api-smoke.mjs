@@ -70,7 +70,13 @@ async function call(token, method, path, body, expected = 200) {
 async function register(label) {
   const email = `${label}-${randomUUID().slice(0,8)}@example.invalid`;
   const password = `pw-${randomUUID()}`;
-  const { token } = await call(null, "POST", "/auth/register", { email, password, displayName: label }, 201);
+  const { token } = await call(null, "POST", "/auth/register", {
+    email,
+    password,
+    displayName: label,
+    termsVersion: TERMS_VERSION,
+    privacyVersion: PRIVACY_VERSION,
+  }, 201);
   const me = await call(token, "GET", "/users/me");
   return { email, password, token, id: me.user.id };
 }
@@ -91,6 +97,8 @@ const NEW_CONSENT_FLAGS = [
   "includePersonalDetails",
 ];
 const LEGACY_NOTIFICATION_FLAGS = ["notifyFriendRequests", "notifyRewards", "notifyReminders"];
+const TERMS_VERSION = "fluora-terms-demo-v1";
+const PRIVACY_VERSION = "fluora-privacy-demo-v1";
 
 async function stopBackend() {
   if (!server) return;
@@ -145,29 +153,130 @@ try {
     await db.query('SET LOCAL search_path TO identity_upgrade_probe');
     const migrations = join(root, "backend/prisma/migrations");
     const upgrade = "20261202000000_identity_preferences";
+    const usernameUpgrade = "20261204000000_issue67_username_legal_consent";
     for (const name of readdirSync(migrations).sort()) {
       const sql = join(migrations, name, "migration.sql");
-      if (name !== upgrade && existsSync(sql)) await db.query(readFileSync(sql, "utf8"));
+      if (name !== upgrade && name !== usernameUpgrade && existsSync(sql)) await db.query(readFileSync(sql, "utf8"));
     }
     const oldId = randomUUID();
-    await db.query('INSERT INTO "User" (id,email,"updatedAt") VALUES ($1,$2,NOW())', [oldId, "upgrade@example.invalid"]);
+    await db.query('INSERT INTO "User" (id,email,"displayName","updatedAt") VALUES ($1,$2,$3,NOW())', [oldId, "upgrade@example.invalid", "Minh Nguyễn"]);
     await db.query(`INSERT INTO user_settings ("userId","appLanguage","notifyFriendRequests","reminderDays","onboardingCompletedAt","updatedAt")
       VALUES ($1,'vi',false,ARRAY[1,3],NOW(),NOW())`, [oldId]);
     await db.query(readFileSync(join(migrations, upgrade, "migration.sql"), "utf8"));
+    await db.query(readFileSync(join(migrations, usernameUpgrade, "migration.sql"), "utf8"));
     const oldRow = (await db.query('SELECT * FROM user_settings WHERE "userId"=$1', [oldId])).rows[0];
     for (const key of NEW_CONSENT_FLAGS) assert.equal(oldRow[key], false, `${key} backfills false on an existing row`);
     assert.equal(oldRow.appLanguage, "vi");
     assert.equal(oldRow.notifyFriendRequests, false);
     assert.deepEqual(oldRow.reminderDays, [1,3]);
     assert.ok(oldRow.onboardingCompletedAt);
+    const upgradedUser = (await db.query('SELECT username,"termsAcceptedVersion","privacyAcceptedVersion","profileSetupCompleted" FROM "User" WHERE id=$1', [oldId])).rows[0];
+    assert.match(upgradedUser.username, /^learner_[a-z0-9_.-]+_[a-f0-9]{32}$/);
+    assert.equal(upgradedUser.termsAcceptedVersion, null, "legacy accounts are not assigned fabricated consent");
+    assert.equal(upgradedUser.privacyAcceptedVersion, null, "legacy accounts are not assigned fabricated consent");
+    assert.equal(upgradedUser.profileSetupCompleted, true, "legacy accounts do not get blocked by the new profile setup");
   } finally {
     await db.query('ROLLBACK');
   }
   console.log("Historical-schema migration preserves existing settings and backfills all five opt-ins false.");
   await startBackend();
 
+  const noConsentEmail = `no-consent-${randomUUID().slice(0,8)}@example.invalid`;
+  await call(null, "POST", "/auth/register", { email: noConsentEmail, password: "no-consent-pass-123", displayName: "No Consent" }, 400);
+  await call(null, "POST", "/auth/register", { email: noConsentEmail, password: "no-consent-pass-123", displayName: "No Consent", termsVersion: "old-terms", privacyVersion: "old-privacy" }, 400);
+
   a = await register("identity-a");
   b = await register("identity-b");
+
+  const registeredUser = await call(a.token, "GET", "/users/me");
+  assert.match(registeredUser.user.username, /^identity-a_[a-f0-9]{12}$/);
+  assert.equal(registeredUser.user.profileSetupCompleted, false, "new accounts must complete frame 80 before normal app entry");
+  await call(a.token, "PATCH", "/users/me", { profileSetupCompleted: true }, 400);
+  const storedConsent = (await db.query('SELECT "termsAcceptedVersion","privacyAcceptedVersion","termsAcceptedAt","privacyAcceptedAt" FROM "User" WHERE id=$1', [a.id])).rows[0];
+  assert.deepEqual(storedConsent, {
+    termsAcceptedVersion: TERMS_VERSION,
+    privacyAcceptedVersion: PRIVACY_VERSION,
+    termsAcceptedAt: storedConsent.termsAcceptedAt,
+    privacyAcceptedAt: storedConsent.privacyAcceptedAt,
+  });
+  assert.ok(storedConsent.termsAcceptedAt instanceof Date);
+  assert.ok(storedConsent.privacyAcceptedAt instanceof Date);
+
+  const completedSetup = await call(a.token, "PATCH", "/users/me", {
+    displayName: "Identity A",
+    username: "Learner_A",
+    motivation: "people",
+    profileSetupCompleted: true,
+  });
+  assert.equal(completedSetup.user.username, "learner_a");
+  assert.equal(completedSetup.user.profileSetupCompleted, true);
+  assert.equal(completedSetup.settings.motivation, "people");
+  await call(b.token, "PATCH", "/users/me", { username: "LEARNER_A" }, 409);
+  await call(b.token, "PATCH", "/users/me", { username: "ab" }, 400);
+  assert.equal((await call(b.token, "GET", "/users/me")).user.profileSetupCompleted, false);
+
+  const bank = await call(null, "GET", "/placement/questions");
+  assert.equal(bank.version, 1, "omitted version keeps existing mobile clients on the legacy bank");
+  const question = bank.questions.find(item => item.id === "vocab-1");
+  assert.equal("answer" in question || "explanation" in question, false);
+  const correct = { questionId: question.id, optionId: "a" };
+  const wrong = { questionId: question.id, optionId: "b" };
+  assert.deepEqual(await call(null, "POST", "/placement/check", wrong), { correct: false });
+  assert.deepEqual(await call(null, "POST", "/placement/check", correct), { correct: true, explanation: "A bakery sells bread." });
+  await call(null, "POST", "/placement/check", { ...correct, optionId: "missing" }, 400);
+  const submission = { submissionId: bank.submissionId, answers: [wrong] };
+  const guestScore = await call(null, "POST", "/placement/attempts", submission);
+  assert.equal(guestScore.attemptId, null);
+  const [scoreA, replayA] = await Promise.all([
+    call(a.token, "POST", "/placement/attempts", submission, 201),
+    call(a.token, "POST", "/placement/attempts", submission, 201),
+  ]);
+  assert.deepEqual(scoreA, replayA);
+  assert.deepEqual(scoreA.skillBaseline, guestScore.skillBaseline);
+  await call(a.token, "POST", "/placement/attempts", { ...submission, answers: [correct] }, 409);
+  const scoreB = await call(b.token, "POST", "/placement/attempts", { ...submission, answers: [correct] }, 201);
+  assert.notEqual(scoreB.attemptId, scoreA.attemptId);
+  assert.deepEqual((await call(b.token, "GET", "/placement/attempts")).attempts.map(item => item.id), [scoreB.attemptId]);
+
+  const figmaBank = await call(null, "GET", "/placement/questions?version=2");
+  assert.equal(figmaBank.version, 2);
+  assert.equal(figmaBank.questions.length, 5);
+  assert.equal(figmaBank.questions[0].prompt, "She ___ a student.");
+  assert.deepEqual(figmaBank.questions[0].options.map(option => option.label), ["am", "is", "are", "be"]);
+  assert.equal("answer" in figmaBank.questions[0] || "explanation" in figmaBank.questions[0], false);
+  const figmaAnswers = [
+    { questionId: "grammar-v2-1", optionId: "b" },
+    { questionId: "grammar-v2-2", optionId: "c" },
+    { questionId: "grammar-v2-3", optionId: "a" },
+    { questionId: "grammar-v2-4", optionId: "b" },
+    { questionId: "grammar-v2-5", optionId: "c" },
+  ];
+  assert.deepEqual(await call(null, "POST", "/placement/check", figmaAnswers[0]), {
+    correct: true,
+    explanation: "Use “is” with the singular subject “she.”",
+  });
+  await call(a.token, "POST", "/placement/attempts", {
+    submissionId: figmaBank.submissionId,
+    questionSetVersion: 1,
+    answers: [figmaAnswers[0]],
+  }, 400);
+  const figmaSubmission = {
+    submissionId: figmaBank.submissionId,
+    questionSetVersion: 2,
+    answers: figmaAnswers,
+  };
+  const figmaGuestScore = await call(null, "POST", "/placement/attempts", figmaSubmission);
+  assert.equal(figmaGuestScore.level, "B2");
+  assert.deepEqual(figmaGuestScore.skillBaseline, [{ skill: "grammar", score: 100, correct: 5, total: 5 }]);
+  const [figmaScoreA, figmaReplayA] = await Promise.all([
+    call(a.token, "POST", "/placement/attempts", figmaSubmission, 201),
+    call(a.token, "POST", "/placement/attempts", figmaSubmission, 201),
+  ]);
+  assert.equal(figmaScoreA.level, figmaGuestScore.level);
+  assert.deepEqual(figmaScoreA.skillBaseline, figmaGuestScore.skillBaseline);
+  assert.deepEqual(figmaReplayA, figmaScoreA);
+  assert.equal((await db.query('SELECT "questionSetVersion" FROM placement_attempts WHERE id=$1', [figmaScoreA.attemptId])).rows[0].questionSetVersion, 2);
+  assert.deepEqual((await call(b.token, "GET", "/placement/attempts")).attempts.map(item => item.id), [scoreB.attemptId]);
 
   const wrongLogin = await call(null, "POST", "/auth/login", { email: a.email, password: "wrong-password-123" }, 401);
   const unknownLogin = await call(null, "POST", "/auth/login", { email: `unknown-${randomUUID().slice(0,8)}@example.invalid`, password: "wrong-password-123" }, 401);
@@ -181,7 +290,7 @@ try {
   const firstRead = await call(a.token, "GET", "/users/me/settings");
   for (const key of NEW_CONSENT_FLAGS) assert.equal(firstRead.settings[key], false, `${key} defaults false for a new account`);
   for (const key of LEGACY_NOTIFICATION_FLAGS) assert.equal(firstRead.settings[key], true, `${key} keeps its legacy default`);
-  assert.equal(firstRead.capabilities.settings.notifyFriendActivity, "stored_only");
+  assert.equal(firstRead.capabilities.settings.notifyFriendActivity, "implemented");
   assert.equal(firstRead.capabilities.settings.notifyFriendRequests, "implemented");
   assert.equal(firstRead.capabilities.features.rawVoiceUpload, "unsupported");
   assert.equal(firstRead.capabilities.features.rawChatTranscriptSharing, "unsupported");
@@ -224,6 +333,9 @@ try {
   await stopBackend();
   await startBackend();
   const restarted = await call(a.token, "GET", "/users/me/settings");
+  assert.deepEqual(await call(a.token, "POST", "/placement/attempts", submission, 201), scoreA);
+  assert.deepEqual(await call(a.token, "POST", "/placement/attempts", figmaSubmission, 201), figmaScoreA);
+  assert.deepEqual((await call(a.token, "GET", "/placement/attempts")).attempts.map(item => item.id).sort(), [scoreA.attemptId, figmaScoreA.attemptId].sort());
   for (const [key, value] of Object.entries(patch)) assert.deepEqual(restarted.settings[key], value, `${key} survives restart`);
   console.log("Backend restart preserves settings, onboarding and the existing bearer session.");
 
@@ -328,11 +440,11 @@ try {
 
   // Verification and reset expiry use real DB expiry rather than fake client clocks.
   const bVerify = devMailToken(b.email, "email_verification");
-  await db.query(`UPDATE auth_tokens SET "expiresAt"=NOW()-interval '1 minute' WHERE "userId"=$1 AND purpose='email_verification'`, [b.id]);
+  await db.query(`UPDATE auth_tokens SET "expiresAt"=(CURRENT_TIMESTAMP AT TIME ZONE 'UTC') - interval '1 minute' WHERE "userId"=$1 AND purpose='email_verification'`, [b.id]);
   await call(null, "POST", "/auth/verify-email", { token: bVerify }, 410);
   await call(null, "POST", "/auth/password/forgot", { email: b.email });
   const expiredReset = devMailToken(b.email, "password_reset");
-  await db.query(`UPDATE auth_tokens SET "expiresAt"=NOW()-interval '1 minute' WHERE "userId"=$1 AND purpose='password_reset'`, [b.id]);
+  await db.query(`UPDATE auth_tokens SET "expiresAt"=(CURRENT_TIMESTAMP AT TIME ZONE 'UTC') - interval '1 minute' WHERE "userId"=$1 AND purpose='password_reset'`, [b.id]);
   await call(null, "POST", "/auth/password/reset", { token: expiredReset, newPassword: "expired-password-123" }, 410);
 
   // --- Forgot-password does not enumerate accounts. ------------------------------------------
@@ -390,7 +502,7 @@ try {
   await call(a.token, "GET", "/users/me");
   assert.equal((await call(a.token, "GET", "/users/me/sessions")).sessions.some((s) => s.id === target2.id), false);
   await call("not-a-real-session", "GET", "/users/me", undefined, 401);
-  await db.query(`UPDATE sessions SET "expiresAt"=NOW() - interval '1 minute' WHERE "userId"=(SELECT id FROM "User" WHERE email=$1)`, [a.email]);
+  await db.query(`UPDATE sessions SET "expiresAt"=(CURRENT_TIMESTAMP AT TIME ZONE 'UTC') - interval '1 minute' WHERE "userId"=(SELECT id FROM "User" WHERE email=$1)`, [a.email]);
   await call(a.token, "GET", "/users/me", undefined, 401);
   const reloginA2 = await call(null, "POST", "/auth/login", { email: a.email, password: "changed-password-123" });
   a.token = reloginA2.token;

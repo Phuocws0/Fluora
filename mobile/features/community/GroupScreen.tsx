@@ -1,6 +1,8 @@
-import { useCallback, useState } from "react";
+import { useLiveResource } from "./useLiveResource";
+import { useCallback, useEffect, useState } from "react";
 import { router } from "expo-router";
 import { View } from "react-native";
+import { progressPercent } from "./community-display";
 import { community } from "./community.service";
 import { ApiError } from "../../services/api";
 import {
@@ -16,7 +18,6 @@ import {
   confirmAction,
   ui,
   useAction,
-  useResource,
   type EditorSpec,
 } from "../shared/feature-ui";
 import type { Challenge, Group } from "./community.types";
@@ -25,7 +26,7 @@ export default function GroupScreen({ groupId }: { groupId: string }) {
   const { language } = useAppLanguage();
   const [editor, setEditor] = useState<EditorSpec | null>(null);
   const a = useAction();
-  const r = useResource(
+  const r = useLiveResource(
     useCallback(async () => {
       const { group } = await community.group(groupId);
       if (!group.myRole) return { group, members: [], challenge: null };
@@ -40,6 +41,7 @@ export default function GroupScreen({ groupId }: { groupId: string }) {
       return { group, ...members, ...challenge };
     }, [groupId]),
   );
+  useEffect(() => { if (r.error && !r.data) setEditor(null); }, [r.error, r.data]);
   const g = r.data?.group;
   const c = r.data?.challenge;
   const owner = g?.myRole === "owner";
@@ -58,7 +60,7 @@ export default function GroupScreen({ groupId }: { groupId: string }) {
         { key: "goal", label: "Goal", value: group.goal, max: 200 },
         {
           key: "topic",
-          label: "Topic slug",
+          label: "Topic",
           value: group.topic,
           required: true,
           max: 50,
@@ -138,7 +140,7 @@ export default function GroupScreen({ groupId }: { groupId: string }) {
       },
     });
   return (
-    <Page title={g?.name ?? "Study group"} translateTitle={!g?.name} back>
+    <Page activeTab="League" title={g?.name ?? "Study group"} translateTitle={!g?.name} back>
       <ResourceState resource={r} />
       <ActionState action={a} />
       {g && (
@@ -273,6 +275,9 @@ export default function GroupScreen({ groupId }: { groupId: string }) {
                     {formatUiDate(c.endsAt, language, { dateStyle: "medium", timeStyle: "short" })}
                   </Copy>
                   <Copy>Your progress: {c.myProgress ?? "not joined"}</Copy>
+                  <View style={{ height: 8, borderRadius: 4, backgroundColor: "#e1e8da" }}>
+                    <View style={{ width: `${progressPercent(c.groupProgress, c.target)}%`, height: 8, borderRadius: 4, backgroundColor: "#357526" }} />
+                  </View>
                   {c.participants.map((p) => (
                     <Copy key={p.id}>
                       {p.displayName ?? "Learner"}: {p.progress}
