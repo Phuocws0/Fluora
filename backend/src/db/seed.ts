@@ -1,5 +1,6 @@
 import { seedAdditionalContent } from "./demo-content.js";
 import { seedFullDemo } from "./seed-demo.js";
+import { seedStory } from "./seed-story.js";
 import type { Prisma } from "../generated/prisma/client.js";
 import { assertScenarioGraph, type RolePlayTurn } from "../features/tutor/role-play.js";
 import { prisma } from "./prisma.js";
@@ -312,21 +313,12 @@ async function seedLearningContent() {
     comprehension: [{ question: "What is the first greeting in the conversation?", options: ["Good morning", "Good night"] }],
   };
 
-  await prisma.story.upsert({
-    where: { slug: "first-conversation" },
-    create: {
-      slug: "first-conversation",
-      title: "A first conversation",
-      kind: "dialogue",
-      content: storyContent,
-      assessment: [{ optionIndex: 0, evidenceParagraphs: [0, 1], explanation: "Mia and Leo greet each other with Good morning." }],
-    },
-    update: {
-      title: "A first conversation",
-      kind: "dialogue",
-      content: storyContent,
-      assessment: [{ optionIndex: 0, evidenceParagraphs: [0, 1], explanation: "Mia and Leo greet each other with Good morning." }],
-    },
+  await seedStory({
+    slug: "first-conversation",
+    title: "A first conversation",
+    kind: "dialogue",
+    content: storyContent,
+    assessment: [{ optionIndex: 0, evidenceParagraphs: [0, 1], explanation: "Mia and Leo greet each other with Good morning." }],
   });
 
   // Page 10 promoted reader modes, using the design's short demo texts.
@@ -351,7 +343,7 @@ async function seedLearningContent() {
   ];
   for (const story of practiceStories) {
     const assessment = [{ optionIndex: 0, evidenceParagraphs: story.kind === "article" ? [2] : [1, 3], explanation: story.kind === "article" ? "The last paragraph mentions a conversation with a shopkeeper." : "The learner asks for tea and then a sandwich." }];
-    await prisma.story.upsert({ where: { slug: story.slug }, create: { ...story, assessment }, update: { title: story.title, kind: story.kind, content: story.content, assessment } });
+    await seedStory({ ...story, assessment });
   }
 
   for (const goal of [

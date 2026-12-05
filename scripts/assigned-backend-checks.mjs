@@ -1,19 +1,46 @@
 import assert from "node:assert/strict";
+import { TERMS_VERSION, PRIVACY_VERSION } from "../backend/src/features/identity/legal.ts";
 import { randomUUID } from "node:crypto";
+import { readFileSync } from "node:fs";
 
 /** Reuses the disposable seed runtime; all writes target dedicated acceptance accounts. */
 export async function checkAssignedBackend({ call, accounts, db, restart }) {
+  const mapping = JSON.parse(readFileSync(new URL("../docs/qa/2026-12-03-backend-fixtures.json", import.meta.url)));
+  const manifest = JSON.parse(readFileSync(new URL("../docs/qa/2026-12-01-figma-screen-manifest.json", import.meta.url)));
+  const expectedRows = [...manifest.primary, ...manifest.supporting, ...manifest.variants];
+  assert.equal(mapping.rows.length, expectedRows.length);
+  assert.equal(new Set(mapping.rows.map(row => row.id)).size, expectedRows.length);
+  for (const row of expectedRows) {
+    const fixture = mapping.rows.find(item => item.id === row.id);
+    assert.equal(fixture?.figmaNode, row.node, row.id);
+    assert(mapping.fixtureProfiles[fixture.fixture], row.id);
+  }
+  for (const profile of Object.values(mapping.fixtureProfiles)) {
+    if (profile.account?.startsWith("demo.")) {
+      assert.equal((await db.query('SELECT count(*)::int n FROM "User" WHERE email=$1', [profile.account])).rows[0].n, 1);
+    }
+  }
   const register = async label => {
     const email = `${label.replaceAll(" ", "-")}-${randomUUID()}@example.invalid`;
-    return { email, ...await call(null, "POST", "/api/auth/register", { email, password: "AcceptanceOnly42!", displayName: label }, 201) };
+    return { email, ...await call(null, "POST", "/api/auth/register", { email, password: "AcceptanceOnly42!", displayName: label, termsVersion: TERMS_VERSION, privacyVersion: PRIVACY_VERSION }, 201) };
   };
   const a = await register("Assigned A"), b = await register("Assigned B");
   const req = (who, method, path, body, status) => call(who?.token, method, `/api${path}`, body, status);
   const { paths } = await req(null, "GET", "/learning-paths");
   assert(paths.every(path => path.syllabus.length > 0 && path.outcomes.length > 0));
+  for (const path of paths) {
+    const lessons = (await db.query('SELECT l.slug FROM lessons l JOIN units u ON u.id=l."unitId" WHERE u."courseId"=$1', [path.course.id])).rows.map(row => row.slug);
+    assert(path.syllabus.every(week => week.deliverable && week.lessonSlugs.length && week.lessonSlugs.every(slug => lessons.includes(slug))));
+  }
   const first = paths[0], other = paths.find(path => path.course.id !== first.course.id);
   await req(null, "GET", "/enrollments", undefined, 401);
   assert.equal((await req(a, "GET", "/learning/skill-baseline")).source, "none");
+  const placementBank = await req(null, "GET", "/placement/questions?version=2");
+  const placement = await req(a, "POST", "/placement/attempts", { questionSetVersion: 2, submissionId: placementBank.submissionId, answers: placementBank.questions.map(question => ({ questionId: question.id, optionId: question.options[0].id })) }, 201);
+  const placedBaseline = await req(a, "GET", "/learning/skill-baseline");
+  assert.equal(placedBaseline.source, "placement");
+  assert.equal(placedBaseline.skills[0].confidence, placement.skillBaseline[0].score);
+  assert.equal(placedBaseline.skills[0].total, 5);
   const enrollment = (await req(a, "POST", "/enrollments", { courseId: other.course.id, pathId: other.id }, 201)).enrollment;
   assert.equal((await req(a, "GET", "/home")).course.id, other.course.id);
   await req(a, "POST", "/enrollments", { courseId: other.course.id }, 409);
@@ -29,6 +56,11 @@ export async function checkAssignedBackend({ call, accounts, db, restart }) {
   assert.equal((await req(a, "GET", "/home")).selection.available, false);
   await req(a, "PATCH", `/enrollments/${enrollment.id}`, { selected: true }, 404);
   await db.query('UPDATE learning_paths SET "isPublished"=true WHERE id=$1', [other.id]);
+  await db.query('UPDATE courses SET "isPublished"=false');
+  const emptyCatalog = await req(a, "GET", "/home");
+  assert.equal(emptyCatalog.course, null);assert.equal(emptyCatalog.selection.available, false);
+  await req(a, "PATCH", `/enrollments/${enrollment.id}`, { selected: true }, 404);
+  await db.query('UPDATE courses SET "isPublished"=true');
 
   const calendar = await req(a, "GET", "/learning/calendar?end=2026-03-01&days=91");
   assert.equal(calendar.days.length, 91); assert.equal(calendar.timezone, "UTC");
@@ -109,26 +141,87 @@ export async function checkAssignedBackend({ call, accounts, db, restart }) {
   const ticket = (await req(a, "POST", "/support/requests", { message: "Help", screenshot: "data:image/png;base64,iVBORw0KGgo=", deviceDetails: {} }, 201)).request;
   await req(b, "PATCH", `/support/requests/${ticket.id}`, { message: "no" }, 404);
   await req(b, "DELETE", `/support/requests/${ticket.id}`, undefined, 404);
+  assert(!(await req(b, "GET", "/support/requests")).requests.some(row => row.id === ticket.id));
   await req(a, "PATCH", `/support/requests/${ticket.id}`, { screenshot: null, message: "Updated" });
   await req(a, "POST", "/support/requests", { message: "Help", screenshot: "data:text/html;base64,SGVsbG8=", deviceDetails: {} }, 400);
   await req(a, "POST", "/support/requests", { message: "Help", status: "closed", deviceDetails: {} }, 400);
+  const image = Buffer.alloc(5 * 1024 * 1024);
+  Buffer.from("iVBORw0KGgo=", "base64").copy(image);
+  const largeTicket = (await req(a, "POST", "/support/requests", { message: "Synthetic attachment size boundary", screenshot: `data:image/png;base64,${image.toString("base64")}`, deviceDetails: {} }, 201)).request.id;
+  await req(a, "DELETE", `/support/requests/${largeTicket}`);
+  await req(a, "POST", "/support/requests", { message: "Oversized attachment", screenshot: `data:image/png;base64,${Buffer.concat([image, Buffer.alloc(1)]).toString("base64")}`, deviceDetails: {} }, 400);
   await db.query("UPDATE support_requests SET status='closed' WHERE id=$1", [ticket.id]);
   await req(a, "PATCH", `/support/requests/${ticket.id}`, { message: "no" }, 409);
   await req(a, "DELETE", `/support/requests/${ticket.id}`, undefined, 409);
   const job = await req(a, "POST", "/users/me/data-exports", {}, 201);
+  await req(b, "GET", `/users/me/data-exports/${job.exportId}`, undefined, 404);
+  await db.query("UPDATE data_export_requests SET status='pending' WHERE id=$1", [job.exportId]);
+  await req(a, "GET", `/users/me/data-exports/${job.exportId}/download`, undefined, 409);
+  await db.query("UPDATE data_export_requests SET status='ready' WHERE id=$1", [job.exportId]);
+  await req(a, "GET", "/leagues/current");
+  await db.query('INSERT INTO weekly_summary_deliveries (id,"userId","periodStart",status) VALUES ($1,$2,$3,$4)', [randomUUID(), a.user.id, new Date("2026-01-05T00:00:00Z"), "failed"]);
+  const chat = (await req(a, "POST", "/tutor/chats", { title: "Integrated export fixture" }, 201)).chat;
+  const reply = await req(a, "POST", `/tutor/chats/${chat.id}/messages`, { message: "Explain the present tense.", clientMutationId: randomUUID(), expectedVersion: chat.version }, 201);
+  const note = (await req(a, "POST", "/tutor/notes", { chatId: chat.id, messageId: reply.tutorMessage.id, sourceMessageVersion: reply.tutorMessage.version, phrase: "present tense", pattern: "Use a base verb." }, 201)).note;
   const exported = await req(a, "GET", `/users/me/data-exports/${job.exportId}/download`);
   assert.equal(exported.version, 4); assert.equal(exported.user.writingDrafts[0].versions.length, 3);
   assert.equal(exported.user.enrollments.length, 2); assert(exported.user.practiceSessions.length > 5);
   assert(exported.user.practiceSessions.every(row => row.userId === a.user.id));
-  assert.doesNotMatch(JSON.stringify(exported), /passwordHash|tokenHash|googleSubject|LLM_API_KEY/);
+  assert.equal(exported.user.username, a.user.username);
+  assert.equal(exported.user.profileSetupCompleted, false);
+  assert.equal(exported.user.termsAcceptedVersion, TERMS_VERSION);
+  assert.equal(exported.user.privacyAcceptedVersion, PRIVACY_VERSION);
+  assert(exported.user.termsAcceptedAt && exported.user.privacyAcceptedAt);
+  assert.equal(exported.user.leagueState.tierKey, "seedling");
+  assert.equal(exported.user.leagueMemberships.length, 1);
+  assert.equal(exported.user.weeklySummaryDeliveries[0].status, "failed");
+  const exportedChat = exported.user.tutorConversations.find(item => item.id === chat.id);
+  assert.equal(exportedChat.version, reply.chat.version);
+  assert.equal(exportedChat.messages.find(item => item.id === reply.tutorMessage.id).provenance.source, "local_rules");
+  assert.equal(exported.user.tutorNotes.find(item => item.id === note.id).sourceMessageVersion, reply.tutorMessage.version);
+  assert.doesNotMatch(JSON.stringify(exported), /passwordHash|tokenHash|googleSubject|LLM_API_KEY|requestHash|sendIntents/);
+  const foreignJob = await req(b, "POST", "/users/me/data-exports", {}, 201);
+  const foreignExport = await req(b, "GET", `/users/me/data-exports/${foreignJob.exportId}/download`);
+  assert.equal(foreignExport.user.enrollments.length, 0);
+  assert.equal(foreignExport.user.writingDrafts.length, 0);
+  assert.equal(foreignExport.user.practiceSessions.length, 0);
+  assert.equal(foreignExport.user.tutorConversations.length, 0);
+  assert(!JSON.stringify(foreignExport).includes(draft.id));
+  await db.query('UPDATE "User" SET bio=NULL WHERE id=$1', [a.user.id]);
+  await db.query('UPDATE user_settings SET "learningPromise"=NULL WHERE "userId"=$1', [a.user.id]);
+  let stopWrites = false, committedWrites = 0;
+  const writer = (async () => {
+    for (let i = 0; i < 60 && !stopWrites; i++) {
+      await db.query("BEGIN");
+      try {
+        await db.query('UPDATE "User" SET bio=$1 WHERE id=$2', [`snapshot-${i}`, a.user.id]);
+        await new Promise(resolve => setTimeout(resolve, 3));
+        await db.query('UPDATE user_settings SET "learningPromise"=$1 WHERE "userId"=$2', [`snapshot-${i}`, a.user.id]);
+        await db.query("COMMIT");committedWrites++;
+      } catch (error) { await db.query("ROLLBACK");throw error; }
+      await new Promise(resolve => setTimeout(resolve, 1));
+    }
+  })();
+  try {
+    for (let i = 0; i < 6; i++) {
+      const snapshot = await req(a, "GET", `/users/me/data-exports/${job.exportId}/download`);
+      assert.equal(snapshot.user.bio, snapshot.user.settings.learningPromise, "Export must not mix two committed profile/settings revisions");
+    }
+  } finally { stopWrites = true;await writer; }
+  assert(committedWrites > 1, "Concurrent export test must overlap multiple committed writes");
   await req(b, "GET", `/users/me/data-exports/${job.exportId}/download`, undefined, 404);
   await req(a, "DELETE", `/users/me/data-exports/${job.exportId}`);
   await req(a, "GET", `/users/me/data-exports/${job.exportId}/download`, undefined, 404);
   await req(a, "DELETE", `/users/me/data-exports/${job.exportId}`, undefined, 404);
+  const retriedExport = await req(a, "POST", "/users/me/data-exports", {}, 201);
+  assert.notEqual(retriedExport.exportId, job.exportId);
+  assert.equal((await req(a, "GET", `/users/me/data-exports/${retriedExport.exportId}`)).export.status, "ready");
 
   db = await restart();
   assert.equal((await req(a, "GET", "/home")).course.id, other.course.id);
   assert.equal((await req(a, "GET", `/writing-drafts/${draft.id}`)).draft.version, 3);
+  assert.equal((await req(a, "GET", `/practice/sessions/${wrong.id}`)).session.result.correct, false);
+  assert.equal((await req(b, "GET", `/users/me/data-exports/${foreignJob.exportId}/download`)).user.id, b.user.id);
   await req(b, "DELETE", `/enrollments/${enrollment.id}`, undefined, 404);
   await req(a, "DELETE", `/enrollments/${enrollment.id}`);
   await req(a, "DELETE", `/enrollments/${second.id}`);
@@ -141,8 +234,12 @@ export async function checkAssignedBackend({ call, accounts, db, restart }) {
   assert.equal((await req(b, "GET", `/study-groups/${group.id}`)).group.myRole, "owner");
   assert.equal((await req(b, "GET", `/study-rooms/${room.id}`)).room.host.id, b.user.id);
   assert((await req(b, "GET", `/study-groups/${group.id}/discussion`)).posts.some(row => row.id === sharedPost.id));
-  for (const table of ["writing_drafts", "practice_sessions", "enrollments", "support_requests", "data_export_requests"]) assert.equal((await db.query(`SELECT count(*) FROM ${table} WHERE "userId"=$1`, [a.user.id])).rows[0].count, "0");
+  for (const table of ["writing_drafts", "practice_sessions", "enrollments", "support_requests", "data_export_requests", "league_states", "league_memberships", "weekly_summary_deliveries", "tutor_conversations", "tutor_notes", "sessions", "auth_tokens", "user_settings"]) assert.equal((await db.query(`SELECT count(*) FROM ${table} WHERE "userId"=$1`, [a.user.id])).rows[0].count, "0");
   assert.equal((await db.query('SELECT count(*) FROM writing_versions WHERE "draftId"=$1', [draft.id])).rows[0].count, "0");
+  for (const table of ["tutor_messages", "tutor_send_intents"]) assert.equal((await db.query(`SELECT count(*) FROM ${table} WHERE "conversationId"=$1`, [chat.id])).rows[0].count, "0");
+  const survivingExport = await req(b, "GET", `/users/me/data-exports/${foreignJob.exportId}/download`);
+  assert(survivingExport.user.hostedRooms.some(item => item.id === room.id));
+  assert(survivingExport.user.groupMemberships.some(item => item.groupId === group.id && item.role === "owner"));
   await req(b, "DELETE", "/users/me", { confirmEmail: b.email });
   console.log("Assigned backend acceptance passed: selections, calendar, tool input/results, writing versions/reviews, reading evidence, support/export, restart and account cascade/ownership transfer.");
 }

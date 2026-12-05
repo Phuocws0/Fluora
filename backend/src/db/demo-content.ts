@@ -1,5 +1,6 @@
 import type { Prisma } from "../generated/prisma/client.js";
 import { prisma } from "./prisma.js";
+import { seedStory } from "./seed-story.js";
 
 type Activity = { type: string; prompt: string; instruction?: string; content: Prisma.InputJsonObject; answerKey: Prisma.InputJsonObject; explanation: string; options?: string[] };
 type DemoLesson = { slug: string; title: string; skill: string; exercises: Activity[] };
@@ -83,6 +84,6 @@ export async function seedAdditionalContent() {
       comprehension: [{ question: courseIndex ? "How did the team find a solution?" : "Where will the learners meet?", options: courseIndex ? ["By discussing their ideas", "By refusing to listen"] : ["At the library", "At the station"] }],
       challenge: { lessonId: first.id, exerciseId: first.exercises[0].id, prompt: first.exercises[0].prompt, options: first.exercises[0].options },
     } };
-    await prisma.story.upsert({ where: { slug: story.slug }, create: { ...story, assessment: [{ optionIndex: 0, evidenceParagraphs: courseIndex ? [2] : [0], explanation: courseIndex ? "The team shared opinions politely and decided together." : "Mai suggests meeting at the library." }] }, update: { ...story, assessment: [{ optionIndex: 0, evidenceParagraphs: courseIndex ? [2] : [0], explanation: courseIndex ? "The team shared opinions politely and decided together." : "Mai suggests meeting at the library." }] } });
+    await seedStory({ ...story, assessment: [{ optionIndex: 0, evidenceParagraphs: courseIndex ? [2] : [0], explanation: courseIndex ? "The team shared opinions politely and decided together." : "Mai suggests meeting at the library." }] });
   }
 }

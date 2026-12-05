@@ -6,7 +6,7 @@
     "commit": "4f70845da3fec47ba050728b59dfa47f8965c69c",
     "path": "docs/qa/2026-12-01-figma-screen-manifest.json"
   },
-  "policy": "Fixture setup mapping only. No native/visual PASS; API tests alone cannot sign off a row. Resolve field/behavior gaps in owning FE issue. Final #84 integration waits for #81/#82 and final #85 waits for all child issues.",
+  "policy": "Fixture setup mapping only. All 333 rows remain pending native/visual review. BE fixture provisioning is verified independently of FE acceptance; main integration includes identity, League and Tutor. Final #85 remains gated by all owning FE/native issues.",
   "counts": {
     "primary": 117,
     "supporting": 209,
@@ -67,14 +67,19 @@
       "layer": "device",
       "account": "demo.linh@fluora.local",
       "setup": "Download actual lesson/story on device, interrupt transport; compare cached/empty/corrupt library, pending sync and account B. Never seed fake local files in DB."
+    },
+    "private": {
+      "layer": "database",
+      "account": "demo.private@fluora.local",
+      "setup": "Non-discoverable learner with private progress; use a disposable second account to verify denied profile/progress reads."
     }
   },
   "crossCuttingStates": {
     "accountB": "Register two disposable learners; owner/resource isolation is exercised by scripts/assigned-backend-checks.mjs.",
-    "privacy": "Private Writing lab plus temporary preference changes; restore fixture choices.",
+    "privacy": "Private learner and Writing lab plus temporary preference changes on disposable accounts; restore presenter choices.",
     "tokenExpiry": "Revoke a disposable session and retry the pending action.",
     "deletedTarget": "Create/delete a resource on disposable account; retry its old ID.",
-    "notifications": "Toggle all consent combinations on a disposable learner; #81/#82 consumer integration pending.",
+    "notifications": "Exercise all consent combinations on disposable learners; #81/#82 backend consumers are integrated and regression-tested. Native controls remain under #75/#76/#77.",
     "errors": "400/401/404/409 via API checks; 403/private group via seed checks; 5xx/timeout via controlled service/proxy interruption. Never persist fake error rows.",
     "nativeStorage": "Download/record/import on device; account switch, restart, interrupted transfer, corrupt file, permission denial and no-data setup are device actions."
   },
@@ -2083,5 +2088,6 @@
     "buildId": null,
     "reviewer": null,
     "evidence": null
-  }
+  },
+  "integrationBaseline": "e87c3f238a840f76041af8af7ba3187c39fc3882"
 }

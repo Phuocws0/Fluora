@@ -182,6 +182,8 @@ Integrity rules:
 
 ## Modeling guidance
 
+PR #89 integration retains all identity/consent, League/delivery and Tutor revision/source models from main while adding enrollments and practice/writing records. Export v4 intentionally includes those owned records and excludes sessions/auth tokens and operational Tutor send intents. Story seed updates increment the existing content-version column only when the published definition changes, so old offline answers cannot silently use a new assessment key. Re-seeding does not reset ordinary users or existing selected paths, edited writing versions, preferences or passwords.
+
 - Keep the model proportional to the local demo; combine small settings values where appropriate.
 - Prefer deriving analytics, progress totals, achievement status, and wallet balance from their source activity/transactions when practical.
 - Keep user-owned records associated with their owner and enforce ownership in service/API behavior.

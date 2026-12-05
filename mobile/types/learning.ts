@@ -118,6 +118,7 @@ export type LessonCompletionResult = {
 };
 
 export type HomeSummary = {
+  selection: { enrollmentId: string; pathId: string | null; available: boolean } | null;
   course: {
     id: string;
     title: string;

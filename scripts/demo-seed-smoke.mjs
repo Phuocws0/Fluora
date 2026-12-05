@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { checkAssignedBackend } from "./assigned-backend-checks.mjs";
 import { randomUUID } from "node:crypto";
-import { readFileSync, existsSync, readdirSync } from "node:fs";
+import { readFileSync, existsSync } from "node:fs";
 import { createRequire } from "node:module";
 import { createServer } from "node:net";
 import { once } from "node:events";
@@ -9,6 +9,7 @@ import { spawn, spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
+const prismaCli = fileURLToPath(new URL("../node_modules/prisma/build/index.js", import.meta.url));
 const require = createRequire(new URL("../backend/package.json", import.meta.url));
 const { Client } = require("pg");
 const { parse } = require("dotenv");
@@ -20,18 +21,22 @@ assert(["localhost", "127.0.0.1"].includes(original.hostname), "Seed acceptance 
 const database = `fluora_seed_test_${process.pid}_${Date.now()}`;
 const target = new URL(original); target.pathname = `/${database}`;
 const password = "SeedAcceptanceOnly42!";
+const upgradeMode = process.env.FLUORA_TEST_UPGRADE;
+assert(upgradeMode === undefined || upgradeMode === "1" || upgradeMode === "main", "Upgrade mode must be 1 (7f37e27), main (e87c3f2), or unset");
+const baselineRef = upgradeMode === "main" ? "e87c3f238a840f76041af8af7ba3187c39fc3882" : "7f37e273b7ffda1e7a336a558c038fede44971ff";
 const env = { ...process.env, DATABASE_URL: target.href, DEMO_PASSWORD: password, TUTOR_PROVIDER: "local", LLM_API_KEY: "", NODE_ENV: "test" };
 let admin = new Client({ connectionString: original.href });
 let db, server, base, checks = 0;
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
-function run(args, stage) {
-  const result = spawnSync(process.execPath, args[1] === "db:deploy" ? [fileURLToPath(new URL("../node_modules/prisma/build/index.js",import.meta.url)),"migrate","deploy","--config","backend/prisma.config.ts"] : [fileURLToPath(new URL("../node_modules/tsx/dist/cli.mjs",import.meta.url)),"backend/src/db/seed.ts"], { cwd: root, env, encoding: "utf8", timeout: 120000 });
+function run(args, stage, overrides = {}) {
+  const result = spawnSync(process.execPath, args, { cwd: root, env: { ...env, ...overrides }, encoding: "utf8", timeout: 120000 });
   if (result.status !== 0) {
     const sensitive = [original.href, target.href, decodeURIComponent(original.password), password].filter(Boolean);
     let output = String(result.stderr || result.stdout || result.error || "");
     for (const value of sensitive) output = output.split(value).join("[redacted]");
     throw new Error(`${stage} failed: ${output.slice(-1800)}`);
   }
+  return result.stdout;
 }
 async function counts() {
   const tables = (await db.query("SELECT tablename FROM pg_tables WHERE schemaname='public' AND tablename <> '_prisma_migrations' ORDER BY tablename")).rows;
@@ -52,30 +57,38 @@ async function call(token, method, path, body, expected = 200) {
 await admin.connect();
 try {
   await admin.query(`CREATE DATABASE "${database}"`);
-  if (process.env.FLUORA_TEST_UPGRADE === "1") {
+  if (upgradeMode) {
     const prior = new Client({ connectionString: target.href }); await prior.connect();
     try {
-      const baseline = readdirSync(`${root}/backend/prisma/migrations`).filter(name => /^20/.test(name) && name < "20261202000000").sort();
-      for (const name of baseline) {
-        await prior.query(readFileSync(`${root}/backend/prisma/migrations/${name}/migration.sql`, "utf8"));
-        run(["exec", "--workspace", "@fluora/backend", "--", "prisma", "migrate", "resolve", "--applied", name], "Register baseline migration");
+      const baseline = spawnSync("git", ["ls-tree", "-r", "--name-only", baselineRef, "backend/prisma/migrations"], { cwd: root, encoding: "utf8" });
+      assert.equal(baseline.status, 0, "Historical baseline must exist in local Git history");
+      for (const path of baseline.stdout.trim().split(/\r?\n/).filter(path => path.endsWith("/migration.sql"))) {
+        const name = path.split("/").at(-2);
+        const historicalSql = spawnSync("git", ["show", `${baselineRef}:${path}`], { cwd: root, encoding: "utf8" });
+        assert.equal(historicalSql.status, 0);
+        assert.equal(readFileSync(`${root}/${path}`, "utf8").replaceAll("\r\n", "\n"), historicalSql.stdout.replaceAll("\r\n", "\n"), "Published migrations must remain unchanged");
+        await prior.query(historicalSql.stdout);
+        run([prismaCli, "migrate", "resolve", "--applied", name, "--config", "backend/prisma.config.ts"], "Register baseline migration");
       }
       const historical = randomUUID();
-      await prior.query('INSERT INTO "User" (id,email,"displayName","updatedAt") VALUES($1,$2,$3,NOW())', [historical, "historical@fluora.local", "Pre-upgrade learner"]);
+      if (upgradeMode === "main") await prior.query('INSERT INTO "User" (id,email,"displayName",username,"updatedAt") VALUES($1,$2,$3,$4,NOW())', [historical, "historical@fluora.local", "Pre-upgrade learner", "historical_learner"]);
+      else await prior.query('INSERT INTO "User" (id,email,"displayName","updatedAt") VALUES($1,$2,$3,NOW())', [historical, "historical@fluora.local", "Pre-upgrade learner"]);
       await prior.query('INSERT INTO user_settings("userId","dailyGoalMinutes","updatedAt") VALUES($1,43,NOW())', [historical]);
+      await prior.query('INSERT INTO stories(id,slug,title,kind,content,"updatedAt") VALUES($1,$2,$3,$4,$5::jsonb,NOW())', [randomUUID(), "first-conversation", "Historical dialogue", "dialogue", JSON.stringify({ paragraphs: [{ text: "An old downloaded dialogue." }] })]);
     } finally { await prior.end(); }
   }
-  run(["run", "db:deploy"], "Fresh/upgrade migrations");
-  run(["run", "db:seed"], "First seed");
+  run([prismaCli, "migrate", "deploy", "--config", "backend/prisma.config.ts"], "Fresh/upgrade migrations");
+  run(["--import", "tsx", "backend/src/db/seed.ts"], "First seed");
   db = new Client({ connectionString: target.href }); await db.connect();
-  if (process.env.FLUORA_TEST_UPGRADE === "1") {
+  if (upgradeMode) {
     const row = (await db.query(`SELECT s.* FROM user_settings s JOIN "User" u ON u.id=s."userId" WHERE u.email='historical@fluora.local'`)).rows[0];
     assert.equal(row.dailyGoalMinutes, 43); assert.equal(row.includePersonalDetails, false);
-    console.log("Upgrade from 7f37e27 migration history preserved a historical learner and settings.");
+    assert.equal((await db.query('SELECT "contentVersion" FROM stories WHERE slug=$1', ["first-conversation"])).rows[0].contentVersion, 2);
+    console.log(`Upgrade from ${baselineRef.slice(0, 7)} preserved a historical learner/settings and invalidated the outdated story snapshot.`);
   }
   const first = await counts();
   assert.equal(first.courses, 3); assert.equal(first.units, 6); assert.equal(first.lessons, 12); assert.equal(first.exercises, 22);
-  assert.equal(first.stories, 5); assert.equal(first.User, process.env.FLUORA_TEST_UPGRADE === "1" ? 36 : 35); assert.equal(first.vocabulary_sets, 10); assert.equal(first.vocabulary_cards, 150);
+  assert.equal(first.stories, 5); assert.equal(first.User, upgradeMode ? 36 : 35); assert.equal(first.vocabulary_sets, 10); assert.equal(first.vocabulary_cards, 150);
   assert.equal(first.study_groups, 3); assert.equal(first.study_rooms, 6); assert.equal(first.polls, 6);
   assert(first.tutor_conversations >= 9 && first.tutor_notes >= 3 && first.wallet_transactions > 0);
   assert.deepEqual((await db.query("SELECT DISTINCT type FROM exercises ORDER BY type")).rows.map(r => r.type), ["dictation", "listening_choice", "matching", "multiple_choice", "sentence_tiles", "speaking", "transcript_gap"]);
@@ -85,13 +98,29 @@ try {
   await db.query('INSERT INTO user_settings("userId","dailyGoalMinutes","updatedAt") VALUES($1,37,NOW())', [sentinel]);
   const card = (await db.query("SELECT id FROM vocabulary_cards LIMIT 1")).rows[0];
   await db.query("UPDATE vocabulary_cards SET front=$1 WHERE id=$2", ["Preserve this edited card", card.id]);
+  const ownedDraft = (await db.query('SELECT d.id,d."userId" FROM writing_drafts d JOIN "User" u ON u.id=d."userId" WHERE u.email=$1', ["demo.showcase@fluora.local"])).rows[0];
+  await db.query('UPDATE writing_drafts SET version=2,title=$1 WHERE id=$2', ["Preserve my edited draft", ownedDraft.id]);
+  await db.query('INSERT INTO writing_versions(id,"draftId",version,text) VALUES($1,$2,2,$3)', [randomUUID(), ownedDraft.id, "Keep this learner-written revision."]);
+  await db.query('UPDATE enrollments SET selected=false WHERE "userId"=$1', [ownedDraft.userId]);
   const beforeSecond = await counts();
-  run(["run", "db:seed"], "Second seed");
+  const storyVersions = (await db.query('SELECT id,"contentVersion" FROM stories ORDER BY id')).rows;
+  run(["--import", "tsx", "backend/src/db/seed.ts"], "Second seed");
   assert.deepEqual(await counts(), beforeSecond, "Rerunning the seed must not duplicate fixtures");
+  assert.deepEqual((await db.query('SELECT id,"contentVersion" FROM stories ORDER BY id')).rows, storyVersions, "Identical story seeds retain their published version");
   assert.equal((await db.query('SELECT "dailyGoalMinutes" FROM user_settings WHERE "userId"=$1', [sentinel])).rows[0].dailyGoalMinutes, 37);
   assert.equal((await db.query("SELECT front FROM vocabulary_cards WHERE id=$1", [card.id])).rows[0].front, "Preserve this edited card");
+  assert.equal((await db.query('SELECT title FROM writing_drafts WHERE id=$1', [ownedDraft.id])).rows[0].title, "Preserve my edited draft");
+  assert.equal((await db.query('SELECT text FROM writing_versions WHERE "draftId"=$1 AND version=2', [ownedDraft.id])).rows[0].text, "Keep this learner-written revision.");
+  assert.equal((await db.query('SELECT selected FROM enrollments WHERE "userId"=$1', [ownedDraft.userId])).rows[0].selected, false, "Re-seed must not select a course the learner cleared");
+  await db.query('UPDATE enrollments SET selected=true WHERE "userId"=$1', [ownedDraft.userId]);
   assert.equal((await db.query("SELECT count(*) FROM (SELECT \"groupId\" FROM group_memberships GROUP BY \"groupId\" HAVING count(*) FILTER (WHERE role='owner') <> 1) q")).rows[0].count, "0");
   console.log("Fresh DB: migrations + full seed + repeat seed passed; ordinary user data and edited cards preserved.");
+
+  // An assessment change must invalidate old downloaded content, not silently reuse its version.
+  const changedStory = storyVersions[0];
+  await db.query('UPDATE stories SET assessment=$1::jsonb WHERE id=$2', [JSON.stringify([{ optionIndex: 1, evidenceParagraphs: [999], explanation: "Synthetic outdated assessment" }]), changedStory.id]);
+  run(["--import", "tsx", "backend/src/db/seed.ts"], "Restore changed story definition");
+  assert.equal((await db.query('SELECT "contentVersion" FROM stories WHERE id=$1', [changedStory.id])).rows[0].contentVersion, changedStory.contentVersion + 1);
 
   const listener = createServer(); listener.listen(0, "127.0.0.1"); await once(listener, "listening");
   const port = listener.address().port; await new Promise(resolve => listener.close(resolve));
@@ -113,6 +142,8 @@ try {
     assert.equal(settings.appLanguage, "en");
   }
   const { an, linh, minh } = accounts;
+  const staleContent = await call(accounts.new, "POST", `/api/stories/${changedStory.id}/comprehension`, { contentVersion: changedStory.contentVersion, questionIndex: 0, optionIndex: 0, paragraphIndex: 0 }, 409);
+  assert.equal(staleContent.error.code, "CONTENT_VERSION_MISMATCH");
   const home = await call(an, "GET", "/api/home"); assert.equal(home.progress.completedLessons, 12); assert.equal(home.wallet.gems, 85);
   const unaccentedCafeSearch = await call(null, "GET", "/api/lessons/search?query=cafe");
   assert(unaccentedCafeSearch.lessons.some((lesson) => lesson.title === "Ordering at a café"), "Unaccented search should match accented lesson titles");
@@ -208,7 +239,21 @@ try {
   assert.equal((await call(accounts.new, "GET", "/api/home")).progress.completedLessons, 12);
   await checkAssignedBackend({ call, accounts, db, restart: async () => {
     server.kill("SIGTERM"); await once(server, "exit");
-    if (process.env.FLUORA_TEST_PGDATA) {
+    if (process.env.FLUORA_TEST_POSTGRES_CONTAINER) {
+      const container = process.env.FLUORA_TEST_POSTGRES_CONTAINER;
+      assert(/^fluora-89-/.test(container), "Restart only a dedicated PR89 test container");
+      await db.end(); db = undefined; await admin.end();
+      const result = spawnSync("docker", ["restart", container], { encoding: "utf8", timeout: 30000 });
+      assert.equal(result.status, 0, "Dedicated test PostgreSQL restart failed");
+      for (let i = 0; i < 50; i++) {
+        const candidate = new Client({ connectionString: target.href, connectionTimeoutMillis: 2000 });
+        try { await candidate.connect(); db = candidate; break; }
+        catch { await candidate.end().catch(() => {}); await sleep(200); }
+      }
+      assert(db, "PostgreSQL must accept the same fixed loopback port after restart");
+      admin = new Client({ connectionString: original.href }); await admin.connect();
+      console.log("Dedicated test PostgreSQL container restarted without deleting data.");
+    } else if (process.env.FLUORA_TEST_PGDATA) {
       const pgdata = process.env.FLUORA_TEST_PGDATA;
       assert(pgdata.startsWith("/tmp/fluora-assigned-pg.") && original.port === "55873", "Restart mode is restricted to the dedicated disposable acceptance cluster.");
       await db.end(); db = undefined;
@@ -224,6 +269,10 @@ try {
     for (let i = 0; i < 100; i++) { try { if ((await fetch(`${base}/health`)).ok) return db; } catch {} await sleep(100); }
     throw new Error("Backend did not restart.");
   } });
+  if (process.env.FLUORA_TEST_CONSUMERS === "1") {
+    console.log(run(["--experimental-vm-modules", "scripts/practice-api-smoke.mjs"], "Practice mobile service regression", { FLUORA_API_URL: base }).trim());
+    console.log(run(["scripts/demo-api-smoke.mjs"], "Demo HTTP consumer regression", { FLUORA_API_URL: base }).trim());
+  }
   console.log(`Full demo acceptance passed: ${checks} real HTTP checks plus schema, fixture counts, repeated seed, preservation, roles, pagination, rewards, and Tutor checks.`);
 } finally {
   if (server && server.exitCode === null) { server.kill("SIGTERM"); await Promise.race([once(server, "exit"), sleep(3000)]); if (server.exitCode === null) server.kill("SIGKILL"); }
