@@ -121,6 +121,10 @@ Issue #78 merged in PR #87 at d7d6ca1 and passed post-merge CI plus123 HTTP/Post
 - Complete Android acceptance for mobile email sign-in, onboarding, placement, account profile, and settings (#4, #20).
 - Complete end-to-end Android acceptance for the League/community and Tutor screens (#17, #22).
 
+### Issue #74 — reader and offline progress (partial)
+
+The library uses content-sized cards for large text. The reader caches restored server progress per account and story, retains a pending reset after a connection failure, and waits for the online story before loading bookmarks. Changing a reflection answer clears its previous evidence selection. The graded challenge requires an online reader. Published comprehension data on this baseline contains questions and options without a versioned grading key. Figma comparison, API/database comparison and bundled Android offline acceptance remain pending.
+
 ### Issue #75 — League and community mobile
 
 The League screen exposes Friends, Groups, Rewards, Notifications and Peer Review directly. Missing friend ranks no longer fall back to the league rank. The quest board adapts to width and font scale, and achievements expose their details. Polls and challenges show progress from server counts. Group plans use horizontal lanes; authorized authors can select a board note and tap to move it with its expected version. Numeric note coordinates remain available. Notification actions select the original request, profile, quest or redemption; missing records show their unavailable state. Friend activity and friend requests now save separate preferences. The wallet guards a pending redemption across simultaneous submissions from two screens on one client.
