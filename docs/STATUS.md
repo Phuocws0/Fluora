@@ -142,3 +142,7 @@ The League screen exposes Friends, Groups, Rewards, Notifications and Peer Revie
 Verified in the issue branch: mobile/backend typecheck, backend build, Android bundle export and 61 unit tests. The existing community acceptance suite executed 171 HTTP checks with PostgreSQL 17 and a real local Mailpit, including concurrent changes and backend restart. In the test environment the seed used the same TypeScript module via node --import tsx because the tsx CLI's IPC socket was unavailable. Docker-container restarts were not exercised.
 
 Native sign-off remains pending: capture all 19 Figma/app pairs at 390×844 and 360dp/large type, compare the supporting states, and repeat the cross-client flows on two devices. The baseline API supplies request/profile/quest/redemption references. It does not currently produce a group notification with a specified target contract.
+
+## Issue #67 post-merge acceptance follow-up
+
+Base b3cf2d5, UI commit 77c45f7. Updated frame 80 spacing, frame 82 mascot/cards, placement question header/result CTA, and daily rhythm labels/footer. The user approved the CTA-only daily rhythm footer during incomplete onboarding. Added UI evidence for signup/signin loading, sign-in error, reset success, pre-signup frame 79 and returning Home/restart preferences at 360dp/130% on the source-matched 5fd9be4 APK. Typecheck, backend build, 84 unit tests and 151 Identity HTTP checks passed. Candidate visual comparisons, fresh-flow recording and PR merge remain. See [QA evidence](qa/issue-67-auth-onboarding.md).

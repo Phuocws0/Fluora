@@ -8,7 +8,7 @@
 
 **Ảnh Figma:** 48 node tại `issue-67/figma/`; **ảnh app:** 72 capture tại `issue-67/android/`.
 
-Bảng dưới ghép từng node Figma với capture runtime gần nhất theo đúng trạng thái. Đây là bằng chứng trạng thái/hành vi; chưa tạo overlay pixel cho tất cả node và không dùng bảng này làm tuyên bố pixel parity. Các frame overlay tĩnh ở Figma không nhất thiết là trạng thái runtime có thể capture nguyên dạng. Các capture loading thoáng qua không có ảnh riêng.
+Bảng dưới ghép từng node Figma với capture runtime gần nhất theo đúng trạng thái. Đây là bằng chứng trạng thái/hành vi; chưa tạo overlay pixel cho tất cả node và không dùng bảng này làm tuyên bố pixel parity. Các frame overlay tĩnh ở Figma không nhất thiết là trạng thái runtime có thể capture nguyên dạng. Ảnh bổ sung sau merge cho các trạng thái loading nằm trong bảng.
 
 ## Bằng chứng theo node
 
@@ -27,12 +27,12 @@ Bảng dưới ghép từng node Figma với capture runtime gần nhất theo �
 | 264-2213 | Learning promise | [Figma](issue-67/figma/264-2213.png) · [overlay](issue-67/overlays/264-2213.png) | [390dp](issue-67/android/promise.png), [360dp chữ lớn](issue-67/android/promise-360-large-vi.png) |
 | 294-10340 | Placement correct | [Figma](issue-67/figma/294-10340.png) · [overlay](issue-67/overlays/294-10340.png) | [correct](issue-67/android/placement-correct.png) |
 | 294-10346 | Placement retry | [Figma](issue-67/figma/294-10346.png) · [overlay](issue-67/overlays/294-10346.png) | [retry](issue-67/android/placement-retry.png) |
-| 294-10448 | Signup loading | [Figma](issue-67/figma/294-10448.png) | Trạng thái loading tồn tại trong UI; chưa capture riêng vì thoáng qua. |
-| 294-10457 | Sign-in loading | [Figma](issue-67/figma/294-10457.png) | Trạng thái loading tồn tại trong UI; chưa capture riêng vì thoáng qua. |
+| 294-10448 | Signup loading | [Figma](issue-67/figma/294-10448.png) | [Loading đăng ký](issue-67/postmerge/signup-loading.png) |
+| 294-10457 | Sign-in loading | [Figma](issue-67/figma/294-10457.png) | [Loading đăng nhập, 360dp / 130%](issue-67/postmerge/signin-loading.png) |
 | 294-11099 | Signup validation | [Figma](issue-67/figma/294-11099.png) · [overlay](issue-67/overlays/294-11099.png) | [validation](issue-67/android/register-validation.png), [360dp chữ lớn](issue-67/android/register-validation-360-large-vi.png) |
-| 294-11120 | Account created | [Figma](issue-67/figma/294-11120.png) | [welcome after registration](issue-67/android/account-welcome-360-large-vi.png) |
-| 294-11161 | Sign-in error | [Figma](issue-67/figma/294-11161.png) | Có xử lý lỗi trong UI; chưa có capture riêng ổn định sau khi chuyển sang bản dịch tài khoản mới. |
-| 294-11179 | Password reset success | [Figma](issue-67/figma/294-11179.png) | [reset form](issue-67/android/reset.png); reset hoàn tất được kiểm bằng HTTP smoke. |
+| 294-11120 | Account created | [Figma](issue-67/figma/294-11120.png) | [Xác nhận sau đăng ký](issue-67/postmerge/after-registration.png) |
+| 294-11161 | Sign-in error | [Figma](issue-67/figma/294-11161.png) | [Đăng nhập bằng mật khẩu cũ sau reset](issue-67/postmerge/signin-error.png) |
+| 294-11179 | Password reset success | [Figma](issue-67/figma/294-11179.png) | [Reset thành công qua UI](issue-67/postmerge/reset-success.png) |
 | 262-2033 | Splash | [Figma](issue-67/figma/262-2033.png) · [overlay](issue-67/overlays/262-2033.png) | [clean app capture](issue-67/android/splash-clean.png) |
 | 262-2052 | Welcome | [Figma](issue-67/figma/262-2052.png) · [overlay](issue-67/overlays/262-2052.png) | [clean app capture](issue-67/android/welcome-clean.png) |
 | 262-2070 | Course language | [Figma](issue-67/figma/262-2070.png) · [overlay](issue-67/overlays/262-2070.png) | [390dp](issue-67/android/course-language.png), [360dp chữ lớn](issue-67/android/course-language-360-large-vi.png) |
@@ -51,17 +51,17 @@ Bảng dưới ghép từng node Figma với capture runtime gần nhất theo �
 | 262-4277 | App language | [Figma](issue-67/figma/262-4277.png) · [overlay](issue-67/overlays/262-4277.png) | [390dp](issue-67/android/language-current.png), [360dp chữ lớn](issue-67/android/language-selected-success.png) |
 | 262-4288 | English selected | [Figma](issue-67/figma/262-4288.png) · [overlay](issue-67/overlays/262-4288.png) | [English selected](issue-67/android/language-en-selected.png) |
 | 262-4300 | Vietnamese selected | [Figma](issue-67/figma/262-4300.png) · [overlay](issue-67/overlays/262-4300.png) | [Vietnamese selected](issue-67/android/language-vi-selected.png), [saved](issue-67/android/language-vi-saved.png) |
-| 262-4312 | Account welcome | [Figma](issue-67/figma/262-4312.png) | [current post-registration state](issue-67/android/account-welcome-360-large-vi.png); CTA/UI còn khác Figma. |
+| 262-4312 | Account welcome | [Figma](issue-67/figma/262-4312.png) | [Lời mời trước đăng ký, welcome?intro=account](issue-67/postmerge/79-before-signup.png) |
 | 262-4325 | Sign-up preferences (frame 80) | [Figma](issue-67/figma/262-4325.png) | [APK](issue-67/android/apk-frame80-390dp.png) · [so sánh Figma/APK](issue-67/overlays/262-4325-apk-comparison.png). Route gồm Display name, Username duy nhất và Learning goal; thông tin được lưu qua profile API. |
 | 262-4337 | Signup validation | [Figma](issue-67/figma/262-4337.png) · [overlay](issue-67/overlays/262-4337.png) | [validation](issue-67/android/register-validation-360-large-vi.png) |
 | 262-4349 | Account created | [Figma](issue-67/figma/262-4349.png) | [current post-registration state](issue-67/android/account-welcome-360-large-vi.png); CTA/UI còn khác Figma. |
-| 262-4361 | Sign-in error | [Figma](issue-67/figma/262-4361.png) | Có xử lý lỗi trong UI; capture ổn định riêng còn thiếu. |
+| 262-4361 | Sign-in error | [Figma](issue-67/figma/262-4361.png) | [Đăng nhập bằng mật khẩu cũ sau reset](issue-67/postmerge/signin-error.png) |
 | 262-4372 | Reset password | [Figma](issue-67/figma/262-4372.png) | [form](issue-67/android/reset.png), reset thành công đã kiểm bằng HTTP smoke. |
-| 262-4383 | Password reset success | [Figma](issue-67/figma/262-4383.png) | Reset thành công đã kiểm bằng HTTP smoke; chưa capture màn hình riêng. |
+| 262-4383 | Password reset success | [Figma](issue-67/figma/262-4383.png) | [Reset thành công qua UI](issue-67/postmerge/reset-success.png) |
 | 262-4839 | Placement correct | [Figma](issue-67/figma/262-4839.png) · [overlay](issue-67/overlays/262-4839.png) | [correct](issue-67/android/placement-correct.png) |
 | 262-4844 | Placement retry | [Figma](issue-67/figma/262-4844.png) · [overlay](issue-67/overlays/262-4844.png) | [retry](issue-67/android/placement-retry.png) |
-| 262-4930 | Signup loading | [Figma](issue-67/figma/262-4930.png) | Trạng thái loading tồn tại trong UI; chưa capture riêng vì thoáng qua. |
-| 262-4935 | Sign-in loading | [Figma](issue-67/figma/262-4935.png) | Trạng thái loading tồn tại trong UI; chưa capture riêng vì thoáng qua. |
+| 262-4930 | Signup loading | [Figma](issue-67/figma/262-4930.png) | [Loading đăng ký](issue-67/postmerge/signup-loading.png) |
+| 262-4935 | Sign-in loading | [Figma](issue-67/figma/262-4935.png) | [Loading đăng nhập, 360dp / 130%](issue-67/postmerge/signin-loading.png) |
 
 ## Đối chiếu overlay — sai lệch và quyết định
 
@@ -134,3 +134,18 @@ Các quyết định sản phẩm nêu trên đã được người dùng duyệ
 | Daily rhythm | **Start my journey** mở mục tiêu 10 phút. Tiếp tục với mặc định, màn kế tiếp hiển thị **10 minutes / day**, **Evening · 20:00** đã chọn. Hai giá trị khớp cùng fixture Figma. Tiêu đề, giờ cụ thể trên các lựa chọn và footer khác mẫu. [Daily goal](issue-67/android/5fd9be4-daily-goal.png) · [So sánh daily rhythm](issue-67/overlays/5fd9be4-264-2114.png) |
 
 PostgreSQL xác nhận tài khoản QA có `profileSetupCompleted=true`, email đã xác minh, consent Terms v1, motivation `people`, placement version 2 với năm đáp án và level B2. Unit tests 73/73, typecheck hai workspace và backend build đã qua trên commit này. Các sai lệch hình ảnh trong bảng cần reviewer đánh giá trước khi merge.
+
+## Post-merge acceptance follow-up, 2026-12-05
+
+Base b3cf2d5, UI commit 77c45f7. Frame 80 spacing, frame 82 mascot/cards, placement header/result CTA and daily rhythm labels/footer were updated. The user approved keeping only Choose a time in the daily rhythm footer during incomplete onboarding.
+
+Additional evidence uses the installed 5fd9be4 APK, verified by SHA-256 5bb8e975ac62a0e79d35d6a38d420ccf7f51526ebbf2dffd011b4322529f2c50. Register, login, reset-password, welcome and AuthLoading source files are unchanged through b3cf2d5 and this candidate. API runs from the merged base against isolated PostgreSQL QA on port 56367, with migrations and seed applied.
+
+- Signup/signin loading images linked above capture real HTTP requests held briefly by a transaction lock on sessions, then allowed to complete.
+- Sign-in error uses the old password after a successful UI password reset. Reset success is captured from the app.
+- Frame 79 is welcome?intro=account before signup. The after-registration capture is a separate register state.
+- Fresh account completed profile, verification, five placement questions and onboarding to [Home](issue-67/postmerge/fresh-home.png), with [summary](issue-67/postmerge/fresh-summary.png). Candidate fresh-flow video is pending.
+- [Returning video](issue-67/postmerge/returning.mp4), [Home](issue-67/postmerge/returning-home.png) and [preferences after kill/restart](issue-67/postmerge/returning-restart-preferences.png) show 10-minute goal and budget retained at 360dp and font scale 1.3.
+- [Keyboard capture](issue-67/postmerge/360-keyboard.png) shows reachable sign-in CTA at 360dp/130%.
+
+Workspace typecheck, backend build, 84 unit tests and 151 Identity HTTP checks passed. Candidate visual comparison, fresh-flow video and PR merge remain before issue closure.
