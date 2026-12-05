@@ -8,14 +8,23 @@ export type OfflinePackage = { version: 1; owner: string; lessons: LessonOvervie
 export const STORAGE_LIMIT = 200 * 1024 * 1024;
 function safe(value: string) { if (!/^[a-zA-Z0-9_-]{1,100}$/.test(value)) throw new Error("Invalid local storage key."); return value; }
 function ownerDir(owner: string) { const dir = new Directory(Paths.document, "fluora-offline", safe(owner)); dir.create({ intermediates: true, idempotent: true }); return dir; }
-function write(file: File, value: unknown) { if (!file.exists) file.create(); file.write(JSON.stringify(value)); }
+function write(file: File, value: unknown) {
+  if (!file.exists) file.create();
+  file.writeSync(JSON.stringify(value));
+}
 export function packageDir(owner: string, id: string) { const dir = new Directory(ownerDir(owner), safe(id)); dir.create({ intermediates: true, idempotent: true }); return dir; }
 export async function loadManifest(owner: string): Promise<DownloadEntry[]> {
-  const file = new File(ownerDir(owner), "manifest.json");
+  const library = ownerDir(owner);
+  const file = new File(library, "manifest.json");
   if (!file.exists) return [];
   const parsed: unknown = JSON.parse(await file.text());
   if (!Array.isArray(parsed) || parsed.some(e => !e || typeof e.id !== "string" || typeof e.status !== "string" || !["course", "unit", "lesson", "story"].includes(e.kind))) throw new Error("Download index is damaged. Remove this account's local library to start again.");
-  return parsed as DownloadEntry[];
+  return (parsed as DownloadEntry[]).map(entry => {
+    if (entry.status !== "completed") return entry;
+    // Reconcile packages saved before writes completed synchronously.
+    const directory = new Directory(library, safe(entry.id));
+    return directory.exists ? { ...entry, bytes: directory.size ?? entry.bytes } : entry;
+  });
 }
 export function saveManifest(owner: string, entries: DownloadEntry[]) { write(new File(ownerDir(owner), "manifest.json"), entries); }
 export function savePackage(owner: string, id: string, data: OfflinePackage) {
