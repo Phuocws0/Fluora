@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { TERMS_VERSION, PRIVACY_VERSION } from "../backend/src/features/identity/legal.ts";
 import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import vm from "node:vm";
@@ -24,7 +25,7 @@ const users = [];
 try {
   for (let i = 0; i < 2; i++) {
     const email = `practice-smoke-${randomUUID()}@example.invalid`;
-    const auth = await request("POST", "/auth/register", { email, password: randomUUID(), displayName: "Practice smoke" });
+    const auth = await request("POST", "/auth/register", { email, password: randomUUID(), displayName: "Practice smoke", termsVersion: TERMS_VERSION, privacyVersion: PRIVACY_VERSION });
     assert.equal(typeof auth.token, "string"); users.push({ email, token: auth.token });
   }
   const [a, b] = await Promise.all(users.map(u => client(u.token)));

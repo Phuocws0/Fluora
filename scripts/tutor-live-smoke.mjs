@@ -1,6 +1,7 @@
 // Opt-in live inference. Use only an account/model already authorized by the operator.
 // Creates and removes one disposable local DB; never prints prompts, replies or credentials.
 import assert from "node:assert/strict";
+import { TERMS_VERSION, PRIVACY_VERSION } from "../backend/src/features/identity/legal.ts";
 import { randomUUID } from "node:crypto";
 import { createRequire } from "node:module";
 import { createServer } from "node:net";
@@ -41,7 +42,7 @@ try {
   const migration = spawnSync(process.execPath, ["node_modules/prisma/build/index.js", "migrate", "deploy", "--config", "backend/prisma.config.ts"], { cwd: root, env, timeout: 120000, encoding: "utf8" });
   assert.equal(migration.status, 0, "Live test migration failed");
   db = new Client({ connectionString: target.href }); await db.connect(); await start();
-  const login = await call(null, "POST", "/auth/register", { email: `live-${randomUUID()}@example.invalid`, password: "SyntheticLiveOnly42!", displayName: "Synthetic live fixture" }, 201);
+  const login = await call(null, "POST", "/auth/register", { email: `live-${randomUUID()}@example.invalid`, password: "SyntheticLiveOnly42!", displayName: "Synthetic live fixture", termsVersion: TERMS_VERSION, privacyVersion: PRIVACY_VERSION }, 201);
   assert.equal((await call(login.token, "GET", "/tutor/status")).provider, "openai");
   const chat = (await call(login.token, "POST", "/tutor/chats", {}, 201)).chat;
   report.liveRequests++;

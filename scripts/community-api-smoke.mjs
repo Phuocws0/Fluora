@@ -6,6 +6,7 @@
 // Usage (server role can create databases, PostgreSQL reachable):
 //   npm run build && DATABASE_URL=postgresql://... node scripts/community-api-smoke.mjs
 import assert from "node:assert/strict";
+import { TERMS_VERSION, PRIVACY_VERSION } from "../backend/src/features/identity/legal.ts";
 import { randomUUID } from "node:crypto";
 import { createRequire } from "node:module";
 import { createServer } from "node:net";
@@ -65,7 +66,7 @@ async function call(token, method, path, body, expected = 200) {
 async function register(label) {
   const email = `${label}-${randomUUID().slice(0,8)}@example.invalid`;
   const password = `pw-${randomUUID()}`;
-  const { token } = await call(null, "POST", "/auth/register", { email, password, displayName: label }, 201);
+  const { token } = await call(null, "POST", "/auth/register", { email, password, displayName: label, termsVersion: TERMS_VERSION, privacyVersion: PRIVACY_VERSION }, 201);
   const me = await call(token, "GET", "/users/me");
   return { email, password, token, id: me.user.id };
 }
@@ -171,7 +172,7 @@ try {
   const fixtureShowcase=randomUUID(), ordinaryPeer=randomUUID(), oldCohort=randomUUID(), sharedCohort=randomUUID();
   const monday=new Date(); monday.setUTCHours(0,0,0,0); monday.setUTCDate(monday.getUTCDate()-((monday.getUTCDay()+6)%7));
   const priorMonday=new Date(monday.getTime()-7*86400000);
-  await db.query('INSERT INTO "User" (id,email,"updatedAt") VALUES ($1,$2,NOW()),($3,$4,NOW())',[fixtureShowcase,"demo.showcase@fluora.local",ordinaryPeer,"existing.cohort.member@fluora.local"]);
+  await db.query('INSERT INTO "User" (id,email,username,"updatedAt") VALUES ($1,$2,$3,NOW()),($4,$5,$6,NOW())',[fixtureShowcase,"demo.showcase@fluora.local",`fixture_${fixtureShowcase.replaceAll("-", "")}`,ordinaryPeer,"existing.cohort.member@fluora.local",`fixture_${ordinaryPeer.replaceAll("-", "")}`]);
   await db.query('INSERT INTO user_settings ("userId","updatedAt") VALUES ($1,NOW())',[ordinaryPeer]);
   await db.query('INSERT INTO league_states ("userId","tierKey") VALUES ($1,\'seedling\'),($2,\'sprout\')',[fixtureShowcase,ordinaryPeer]);
   await db.query('INSERT INTO league_cohorts (id,"periodStart","tierKey",sequence) VALUES ($1,$2,\'seedling\',1000),($3,$4,\'sprout\',1)',[oldCohort,priorMonday.toISOString(),sharedCohort,monday.toISOString()]);

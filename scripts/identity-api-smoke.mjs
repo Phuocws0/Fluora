@@ -332,7 +332,8 @@ try {
   await startBackend();
   const restarted = await call(a.token, "GET", "/users/me/settings");
   assert.deepEqual(await call(a.token, "POST", "/placement/attempts", submission, 201), scoreA);
-  assert.deepEqual((await call(a.token, "GET", "/placement/attempts")).attempts.map(item => item.id), [scoreA.attemptId]);
+  assert.deepEqual(await call(a.token, "POST", "/placement/attempts", figmaSubmission, 201), figmaScoreA);
+  assert.deepEqual((await call(a.token, "GET", "/placement/attempts")).attempts.map(item => item.id).sort(), [scoreA.attemptId, figmaScoreA.attemptId].sort());
   for (const [key, value] of Object.entries(patch)) assert.deepEqual(restarted.settings[key], value, `${key} survives restart`);
   console.log("Backend restart preserves settings, onboarding and the existing bearer session.");
 
