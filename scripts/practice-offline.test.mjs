@@ -40,6 +40,10 @@ async function offlineRuntime({ holdMedia = false, mediaStatus = 200 } = {}) {
   class Directory {
     constructor(...segments) { this.uri = path(...segments); }
     get exists() { return directories.has(this.uri); }
+    get size() {
+      return [...files].filter(([name]) => name.startsWith(`${this.uri}/`))
+        .reduce((total, [, value]) => total + Buffer.byteLength(value), 0);
+    }
     create() { directories.add(this.uri); }
     delete() { for (const key of files.keys()) if (key.startsWith(`${this.uri}/`)) files.delete(key); for (const key of directories) if (key === this.uri || key.startsWith(`${this.uri}/`)) directories.delete(key); }
   }
@@ -48,7 +52,11 @@ async function offlineRuntime({ holdMedia = false, mediaStatus = 200 } = {}) {
     get exists() { return files.has(this.uri); }
     get size() { return Buffer.byteLength(files.get(this.uri) ?? ""); }
     create() { files.set(this.uri, ""); }
-    write(value) { assert.ok(this.exists, "create a file before writing"); files.set(this.uri, value); }
+    async write(value) {
+      await new Promise(resolve => setImmediate(resolve));
+      this.writeSync(value);
+    }
+    writeSync(value) { assert.ok(this.exists, "create a file before writing"); files.set(this.uri, value); }
     async text() { if (!this.exists) throw new Error("missing file"); return files.get(this.uri); }
     delete() { files.delete(this.uri); }
   }
@@ -59,7 +67,7 @@ async function offlineRuntime({ holdMedia = false, mediaStatus = 200 } = {}) {
       async cancelAsync() { this.cancelled = true; finish?.(undefined); },
       async downloadAsync() {
         const destination = new File(uri);
-        destination.create(); destination.write("local-audio-data");
+        destination.create(); destination.writeSync("local-audio-data");
         onProgress({ totalBytesWritten: destination.size, totalBytesExpectedToWrite: destination.size });
         return holdMedia ? new Promise(resolve => { finish = resolve; }) : { uri, status: mediaStatus };
       },
@@ -135,10 +143,16 @@ test("cancelled in-flight downloads cannot resurrect files; retry keeps the new 
   await until(api, "alice", entries => entries[0]?.status === "completed");
   assert.equal(api.downloadSnapshot("alice")[0].revision, 2);
 });
-test("text-only downloads omit remote media so offline playback can use a local voice", async () => {
-  const { api } = await offlineRuntime();
+test("text-only downloads report written bytes and omit uncached media", async () => {
+  const { api, storage, files } = await offlineRuntime();
   await api.addDownload("alice", "lesson", "one", "Lesson", false);
   await until(api, "alice", entries => entries[0]?.status === "completed");
+  const [entry] = api.downloadSnapshot("alice");
+  const content = files.get("/documents/fluora-offline/alice/lesson-one/content.json");
+  assert.ok(content, "a completed download is already written");
+  assert.equal(entry.bytes, Buffer.byteLength(content));
+  storage.saveManifest("alice", [{ ...entry, bytes: 0 }]);
+  assert.equal((await storage.loadManifest("alice"))[0].bytes, entry.bytes);
   const lesson = await api.offlineLesson("alice", "one");
   assert.equal(lesson.exercises[0].content.audioUrl, undefined);
 });

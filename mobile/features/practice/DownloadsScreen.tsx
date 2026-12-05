@@ -1,7 +1,7 @@
 import { PreferenceModal as Modal } from "../../components/PreferenceModal";
 import { useCallback, useEffect, useState } from "react";
 import { Switch, View } from "react-native";
-import { router } from "expo-router";
+import { useRouter } from "expo-router";
 import { useAuth } from "../auth/AuthContext";
 import { getCourse, getCourses } from "../learning/learning.service";
 import { practiceApi } from "./practice.service";
@@ -25,6 +25,7 @@ export function useDownloads(owner: string) {
   return { entries, error, loading };
 }
 export function DownloadsScreen() {
+  const router = useRouter();
   const { user, settings } = useAuth();
   const owner = user!.id;
   const local = useDownloads(owner), action = useAction(), catalog = useResource(loadCatalog);

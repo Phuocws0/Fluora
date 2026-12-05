@@ -1,6 +1,6 @@
 import { useCallback } from "react";
 import { StyleSheet, View } from "react-native";
-import { router } from "expo-router";
+import { useRouter } from "expo-router";
 import { useAuth } from "../auth/AuthContext";
 import { practiceApi } from "./practice.service";
 import { Button, GardenCard, GardenSubtitle, LinkCard, PracticePage, ResourceState, Section, s, useResource } from "./practice-ui";
@@ -20,6 +20,7 @@ export function PracticeHubScreen() {
 }
 
 function Hub() {
+  const router = useRouter();
   const { isAuthenticated, sessionNotice, refreshSession } = useAuth();
   const resource = useResource(useCallback(() => isAuthenticated ? practiceApi.summary() : Promise.resolve(null), [isAuthenticated]));
   const section = (name: string) => router.push({ pathname: "/practice/[section]", params: { section: name } });

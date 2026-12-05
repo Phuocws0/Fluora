@@ -1,4 +1,4 @@
-import { router } from "expo-router";
+import { useRouter } from "expo-router";
 import type { ReactNode, RefObject } from "react";
 import { ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View, type ScrollViewInstance } from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
@@ -12,6 +12,7 @@ import { LocalizedPressable as Pressable, LocalizedText as Text } from "../i18n/
 export { GardenButton, font, garden };
 
 export function ProfileAuthGate({ children, inTab = false }: { children: ReactNode; inTab?: boolean }) {
+  const router = useRouter();
   const { isAuthenticated, isLoading } = useAuth();
   if (isLoading) return <SafeAreaView style={styles.loading}><ActivityIndicator color={garden.forest} /></SafeAreaView>;
   if (!isAuthenticated) return <Page title="Welcome back" back={false} footer={inTab ? "navigator" : "local"} action={inTab ? undefined : { label: "Sign in", onPress: () => router.push("/(auth)/login") }}>
@@ -35,6 +36,7 @@ export function Page({ title, children, back = true, onBack, eyebrow = "YOUR PER
   titleColor?: string;
   titleBottomSpacing?: number;
 }) {
+  const router = useRouter();
   const insets = useSafeAreaInsets();
   const footerMetrics = useGardenFooterMetrics();
   const keyboardVisible = useGardenKeyboardVisible();
