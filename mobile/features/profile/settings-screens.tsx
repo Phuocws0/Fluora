@@ -170,6 +170,8 @@ type EditableKey =
   | "progressVisibility"
   | "discoverable"
   | "saveTutorHistory"
+  | "useChatsForPersonalization"
+  | "includePersonalDetails"
   | "reminderEnabled"
   | "reminderTime"
   | "notifyFriendActivity"
@@ -198,7 +200,7 @@ function Preferences({ section }: { section: string }) {
     focus: ["focusMode"],
     "low-bandwidth": ["lowBandwidth"],
     wellbeing: ["wellbeingTimerMinutes"],
-    privacy: ["progressVisibility", "discoverable", "saveTutorHistory"],
+    privacy: ["progressVisibility", "discoverable", "saveTutorHistory", "useChatsForPersonalization", "includePersonalDetails"],
     notifications: ["reminderEnabled", "reminderTime", "notifyFriendActivity", "notifyFriendRequests", "notifyRewards", "notifyReminders"],
     goals: ["dailyGoalMinutes", "dailyTimeBudgetMinutes", "learningPromise", "floCompanion"],
   };
@@ -229,7 +231,7 @@ function Preferences({ section }: { section: string }) {
   const dirty = !!draft && !!saved && fields[section]?.some(k => draft[k] !== saved[k]);
 
   const save = async () => {
-    if (!draft || !fields[section]) return;
+    if (!draft || !saved || !fields[section]) return;
     if (section === "notifications" && draft.reminderEnabled && !draft.reminderTime) return setError("Choose a reminder time before saving.");
     if (section === "notifications" && draft.reminderTime && !/^([01]\d|2[0-3]):[0-5]\d$/.test(draft.reminderTime)) return setError("Use HH:MM for reminder time.");
     if (section === "goals") {
@@ -238,7 +240,7 @@ function Preferences({ section }: { section: string }) {
       if (draft.learningPromise && draft.learningPromise.trim().length > 200) return setError("Learning promise must be 200 characters or fewer.");
     }
     setError("");
-    const patch = Object.fromEntries(fields[section].map(k => [k, draft[k]])) as Partial<Settings>;
+    const patch = Object.fromEntries(fields[section].filter(k => draft[k] !== saved[k]).map(k => [k, draft[k]])) as Partial<Settings>;
     const applied = await action.run(async () => {
       await profileService.updateSettings(patch);
       await refreshSession();
@@ -318,6 +320,8 @@ function Preferences({ section }: { section: string }) {
         <View style={{ flexDirection: "row", gap: 9, marginBottom: 22 }}>{([{ value: "private", label: "Only me", detail: "Private" }, { value: "friends", label: "Friends", detail: "Connected" }, { value: "public", label: "Everyone", detail: "Public" }] as const).map(option => <Pressable key={option.value} accessibilityRole="radio" accessibilityState={{ selected: draft.progressVisibility === option.value }} onPress={() => set("progressVisibility", option.value)} style={{ flex: 1, minHeight: 100, backgroundColor: draft.progressVisibility === option.value ? garden.mint : "#F7FAF6", borderRadius: 16, padding: 12 }}><Text style={{ color: green, fontFamily: font.bold, fontSize: 15 }}>{option.label}</Text><Text style={{ color: garden.muted, fontFamily: font.bold, fontSize: 12, marginTop: 8 }}>{option.detail}</Text></Pressable>)}</View>
         <GardenCaption>DATA PERMISSIONS</GardenCaption>
         <Toggle title="Find me in discovery" value={draft.discoverable} onChange={v => set("discoverable", v)} />
+        <Toggle title="Use chats for personalization" value={draft.useChatsForPersonalization} onChange={v => set("useChatsForPersonalization", v)} />
+        <Toggle title="Include personal details" value={draft.includePersonalDetails} onChange={v => set("includePersonalDetails", v)} />
         <Toggle title="Save tutor history" detail="Keep past AI tutor conversations" value={draft.saveTutorHistory} onChange={v => set("saveTutorHistory", v)} />
         <View style={{ marginTop: 12, marginBottom: 8 }}><Button label="Clear tutor chat history" danger disabled={action.busy} onPress={clearTutor} /></View>
         <Tile icon="download-outline" title="Export my data" detail="Get a personal copy" section="exports" />
