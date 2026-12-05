@@ -46,6 +46,7 @@ export function PostFeed({
     if (r.error && !r.data) { setEditor(null); setReply(null); }
   }, [r.error, r.data]);
   const cursor = r.data?.nextBefore ?? null;
+  useEffect(() => { if (!writable) setReply(null); }, [writable]);
   const items = r.data?.items ?? [];
   return (
     <>
@@ -79,7 +80,7 @@ export function PostFeed({
             </View>
           )}
           <Button
-            label="Send"
+            label={kind === "discussion" ? "Publish post" : kind === "comments" ? "Post comment" : "Send"}
             disabled={a.busy || !body.trim()}
             onPress={() =>
               void a.run(async () => {

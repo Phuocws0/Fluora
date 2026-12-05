@@ -2,6 +2,7 @@ import { useLiveResource } from "./useLiveResource";
 import { useCallback, useEffect, useState } from "react";
 import { router } from "expo-router";
 import { View } from "react-native";
+import { progressPercent } from "./community-display";
 import { community } from "./community.service";
 import { ApiError } from "../../services/api";
 import {
@@ -59,7 +60,7 @@ export default function GroupScreen({ groupId }: { groupId: string }) {
         { key: "goal", label: "Goal", value: group.goal, max: 200 },
         {
           key: "topic",
-          label: "Topic slug",
+          label: "Topic",
           value: group.topic,
           required: true,
           max: 50,
@@ -274,6 +275,9 @@ export default function GroupScreen({ groupId }: { groupId: string }) {
                     {formatUiDate(c.endsAt, language, { dateStyle: "medium", timeStyle: "short" })}
                   </Copy>
                   <Copy>Your progress: {c.myProgress ?? "not joined"}</Copy>
+                  <View style={{ height: 8, borderRadius: 4, backgroundColor: "#e1e8da" }}>
+                    <View style={{ width: `${progressPercent(c.groupProgress, c.target)}%`, height: 8, borderRadius: 4, backgroundColor: "#357526" }} />
+                  </View>
                   {c.participants.map((p) => (
                     <Copy key={p.id}>
                       {p.displayName ?? "Learner"}: {p.progress}

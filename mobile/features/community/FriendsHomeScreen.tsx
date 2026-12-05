@@ -3,7 +3,7 @@ import { useCallback } from "react";
 import { StyleSheet, View } from "react-native";
 import { router } from "expo-router";
 import { community } from "./community.service";
-import { Empty, ResourceState, SessionGate, useResource } from "../shared/feature-ui";
+import { Empty, ResourceState, SessionGate } from "../shared/feature-ui";
 import { font, garden, GardenSubtitle, Page } from "../profile/garden-ui";
 import { LocalizedPressable as Pressable, LocalizedText as Text } from "../i18n/i18n";
 
@@ -29,8 +29,8 @@ function FriendsHome() {
       return <View key={friend.id} style={styles.friendRow}>
         <View style={styles.avatar}><Text style={styles.avatarText} translate={false}>{(friend.displayName ?? "L").trim().charAt(0).toLocaleUpperCase()}</Text></View>
         <View style={styles.friendCopy}>
-          <Text numberOfLines={1} style={styles.friendName} translate={!friend.displayName}>{friend.displayName ?? "Learner"}</Text>
-          <Text numberOfLines={1} style={styles.friendDetail}>{detail}</Text>
+          <Text style={styles.friendName} translate={!friend.displayName}>{friend.displayName ?? "Learner"}</Text>
+          <Text style={styles.friendDetail}>{detail}</Text>
           <Pressable accessibilityRole="button" onPress={() => router.push({ pathname: "/community/users/[userId]", params: { userId: friend.id } })} style={styles.profileAction}>
             <Text style={styles.profileActionText}>View profile</Text>
           </Pressable>
@@ -48,6 +48,6 @@ const styles = StyleSheet.create({
   friendCopy: { flex: 1, gap: 6 },
   friendName: { color: garden.ink, fontFamily: font.bold, fontSize: 15, lineHeight: 22 },
   friendDetail: { color: garden.muted, fontFamily: font.bold, fontSize: 13, lineHeight: 19 },
-  profileAction: { alignItems: "center", alignSelf: "flex-start", backgroundColor: garden.mint, borderRadius: 18, height: 34, justifyContent: "center", marginTop: 4, paddingHorizontal: 16 },
+  profileAction: { alignItems: "center", alignSelf: "flex-start", backgroundColor: garden.mint, borderRadius: 18, minHeight: 44, justifyContent: "center", marginTop: 4, paddingHorizontal: 16 },
   profileActionText: { color: garden.forest, fontFamily: font.bold, fontSize: 12, lineHeight: 18 },
 });

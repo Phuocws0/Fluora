@@ -59,7 +59,7 @@ export default function GroupsScreen() {
                 { key: "goal", label: "Shared goal", max: 200, required: true },
                 {
                   key: "topic",
-                  label: "Topic slug (e.g. english)",
+                  label: "Topic (e.g. english)",
                   required: true,
                   max: 50,
                 },
