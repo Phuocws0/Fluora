@@ -34,7 +34,10 @@ export function parseFeedback(value: unknown): TutorFeedback | null {
   if (!data || typeof data.explanation !== "string") return null;
   if (typeof data.verdict !== "string" || !(VERDICTS as readonly string[]).includes(data.verdict)) return null;
   const correction = typeof data.correction === "string" ? data.correction : null;
-  return { verdict: data.verdict as TutorFeedback["verdict"], correction, explanation: data.explanation };
+  const metadata: Partial<TutorFeedback> = {};
+  if (data.source === "curated_roleplay" || data.source === "submitted_answer") metadata.source = data.source;
+  for (const key of ["criterion", "rubricVersion", "referenceId", "turnKey"] as const) if (typeof data[key] === "string") metadata[key] = data[key];
+  return { verdict: data.verdict as TutorFeedback["verdict"], correction, explanation: data.explanation, ...metadata };
 }
 
 type OptionRow = { id: string; label: string; value: string };
@@ -93,6 +96,8 @@ export async function resolveContext(
   context: ContextInput | null,
 ): Promise<ResolvedContext | null> {
   if (!context) return null;
+
+  if (context.kind === "grammar") return { kind: "grammar" };
 
   if (context.kind === "exercise" && context.exerciseId) {
     const exercise = await prisma.exercise.findFirst({

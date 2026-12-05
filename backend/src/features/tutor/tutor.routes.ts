@@ -1,6 +1,8 @@
 import { Router } from "express";
 import { requireUser } from "../../http/auth.js";
 import * as controller from "./tutor.controller.js";
+import { HttpError, sendError } from "../../http/errors.js";
+import type { ErrorRequestHandler } from "express";
 
 const tutorRouter = Router();
 const chat = "/tutor/chats/:chatId";
@@ -26,5 +28,18 @@ tutorRouter.post("/tutor/notes", requireUser, controller.createNote);
 tutorRouter.get(note, requireUser, controller.getNote);
 tutorRouter.patch(note, requireUser, controller.updateNote);
 tutorRouter.delete(note, requireUser, controller.deleteNote);
+
+// Prisma diagnostics can embed query data. Keep private chat text out of the server log.
+const tutorFailure: ErrorRequestHandler = (error: unknown, _request, response, next) => {
+  if (error instanceof HttpError || response.headersSent) { next(error); return; }
+  const name = error instanceof Error ? error.name : "unknown error";
+  const code = error && typeof error === "object" && "code" in error ? String(error.code) : "";
+  if (["P2003", "P2025"].includes(code)) { sendError(response, 404, "NOT_FOUND", "This tutor record no longer exists."); return; }
+  const frames = error instanceof Error ? error.stack?.split("\n").filter(line => /^\s+at /.test(line)).slice(0, 3).join("\n") : "";
+  console.error("Tutor request failed:", name, /^P\d{4}$/.test(code) ? code : "", frames);
+  if (name.startsWith("Prisma")) sendError(response, 503, "TUTOR_STORAGE_UNAVAILABLE", "Could not save this tutor change. Refresh and try again.");
+  else sendError(response, 500, "INTERNAL_SERVER_ERROR", "Could not complete this tutor request.");
+};
+tutorRouter.use(tutorFailure);
 
 export { tutorRouter };

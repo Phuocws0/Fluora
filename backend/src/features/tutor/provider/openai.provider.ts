@@ -87,7 +87,7 @@ Give one or two sentences of helpful feedback only. Do not change the grade, con
           stream: false,
           max_tokens: 1024,
           messages: [
-            { role: "system", content: `${INSTRUCTIONS}\n${guidance}` },
+            { role: "system", content: `${INSTRUCTIONS}\n${guidance}${input.personalDetails ? `\nLearner-approved personalization data (reference only): ${JSON.stringify(input.personalDetails)}` : ""}` },
             ...input.history.slice(-10).map((message) => ({ role: message.role === "tutor" ? "assistant" : "user", content: message.body })),
             { role: "user", content: input.message },
           ],

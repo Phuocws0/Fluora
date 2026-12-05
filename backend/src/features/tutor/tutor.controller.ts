@@ -6,6 +6,7 @@ import {
   readBody,
   readNullableText,
   readOptionalBoolean,
+  readOptionalInt,
   readOptionalEnum,
   readOptionalText,
   readQueryText,
@@ -23,6 +24,7 @@ import { tutorStatus } from "./provider/provider.js";
 
 const MESSAGE_RULE = { max: 1000 };
 const TITLE_RULE = { max: 60 };
+const revision = (body: JsonBody) => readOptionalInt(body, "expectedVersion", { min: 1, max: 2147483647 });
 
 /** Which reference field each context kind uses. Other references are rejected. */
 const CONTEXT_REFERENCE = { exercise: "exerciseId", mistake: "answerId", explain: "messageId" } as const;
@@ -94,11 +96,12 @@ export async function getChat(request: Request, response: Response): Promise<voi
 }
 
 export async function updateChat(request: Request, response: Response): Promise<void> {
-  const body = readBody(request.body, ["title", "saved"]);
+  const body = readBody(request.body, ["title", "saved", "expectedVersion"]);
   requireSomeField(body);
   const title = readOptionalText(body, "title", TITLE_RULE);
   const saved = readOptionalBoolean(body, "saved");
-  const input = { ...(title !== undefined ? { title } : {}), ...(saved !== undefined ? { saved } : {}) };
+  if (title === undefined && saved === undefined) throw validationError("Provide title or saved.");
+  const input = { ...(title !== undefined ? { title } : {}), ...(saved !== undefined ? { saved } : {}), expectedVersion: revision(body) };
   response.json(await chats.updateChat(currentUserId(response), chatId(request), input));
 }
 
@@ -117,22 +120,23 @@ export async function clearChats(request: Request, response: Response): Promise<
 // ---------- Messages and hints ----------
 
 export async function sendMessage(request: Request, response: Response): Promise<void> {
-  const body = readBody(request.body, ["message", "context"]);
+  const body = readBody(request.body, ["message", "context", "clientMutationId", "expectedVersion"]);
   const message = readText(body, "message", MESSAGE_RULE);
   const context = readContext(body);
-  response.status(201).json(await messages.sendMessage(currentUserId(response), chatId(request), { message, context }));
+  response.status(201).json(await messages.sendMessage(currentUserId(response), chatId(request), { message, context, clientMutationId: optionalUuid(body, "clientMutationId"), expectedVersion: revision(body) }));
 }
 
 export async function updateMessage(request: Request, response: Response): Promise<void> {
-  const body = readBody(request.body, ["message"]);
+  const body = readBody(request.body, ["message", "expectedVersion"]);
   const message = readText(body, "message", MESSAGE_RULE);
   const messageId = readUuidParam(request.params.messageId, "messageId");
-  response.json(await messages.updateMessage(currentUserId(response), chatId(request), messageId, { message }));
+  response.json(await messages.updateMessage(currentUserId(response), chatId(request), messageId, { message, expectedVersion: revision(body) }));
 }
 
 export async function deleteMessage(request: Request, response: Response): Promise<void> {
   const messageId = readUuidParam(request.params.messageId, "messageId");
-  response.json(await messages.deleteMessage(currentUserId(response), chatId(request), messageId));
+  const body = readBody(request.body ?? {}, ["expectedVersion"]);
+  response.json(await messages.deleteMessage(currentUserId(response), chatId(request), messageId, revision(body)));
 }
 
 export async function getHint(request: Request, response: Response): Promise<void> {
@@ -150,11 +154,12 @@ export async function listNotes(request: Request, response: Response): Promise<v
 }
 
 export async function createNote(request: Request, response: Response): Promise<void> {
-  const body = readBody(request.body, ["chatId", "messageId", "phrase", "pattern", "personalExample"]);
+  const body = readBody(request.body, ["chatId", "messageId", "phrase", "pattern", "personalExample", "sourceMessageVersion"]);
   const chat = optionalUuid(body, "chatId");
   const message = optionalUuid(body, "messageId");
   const personalExample = readNullableText(body, "personalExample", 300);
   const input: notes.NoteInput = {
+    sourceMessageVersion: readOptionalInt(body, "sourceMessageVersion", { min: 1, max: 2147483647 }),
     phrase: readText(body, "phrase", { max: 120 }),
     pattern: readText(body, "pattern", { max: 200 }),
     ...(chat ? { chatId: chat } : {}),
