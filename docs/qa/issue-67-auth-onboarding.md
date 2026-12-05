@@ -77,13 +77,13 @@ Overlay chỉ có ý nghĩa khi hai ảnh cùng viewport, ngôn ngữ, dữ li�
 
 | Mức | Frame / bằng chứng | Khác biệt app so với Figma | Việc cần review để sign-off |
 |---|---|---|---|
-| Đã được duyệt và triển khai | [262-4312](issue-67/figma/262-4312.png), [262-4349](issue-67/figma/262-4349.png), [frame 80 reference](issue-67/figma/262-4325.png) | Flow đã chọn là account-created → frame 80 profile/preferences → xác minh email → frame 82 placement. | Route và state đã được nối theo thứ tự này; account-created hiển thị thông tin tài khoản và mở onboarding tại placement. Cần APK mới để chụp lại chuỗi màn trên BlueStacks. |
-| Đã được duyệt và triển khai | [264-2114 Figma](issue-67/figma/264-2114.png), [ảnh app baseline](issue-67/android/budget.png) | Figma dùng mục tiêu 10 phút/ngày và Evening. | Onboarding mới mặc định 10 phút và Evening; ảnh APK mới cùng fixture đang chờ build để đối chiếu trực tiếp. |
-| Đã được duyệt và triển khai | [262-2222 Figma](issue-67/figma/262-2222.png), [ảnh app baseline](issue-67/android/placement-question.png) | Figma dùng câu điền từ “She ___ a student”, câu 1/5 với am/is/are/be; app baseline dùng bộ từ vựng 1/10. | Bộ câu mới dùng 5 câu grammar theo Figma và UI question/result được cập nhật. Checkpoint cũ giữ nguyên version để không đổi câu giữa chừng; ảnh APK mới đang chờ build. |
+| Đã được duyệt và triển khai | [262-4312](issue-67/figma/262-4312.png), [262-4349](issue-67/figma/262-4349.png), [frame 80 reference](issue-67/figma/262-4325.png) | Flow đã chọn là account-created → frame 80 profile/preferences → xác minh email → frame 82 placement. | Route và state đã được nối theo thứ tự này; account-created hiển thị thông tin tài khoản và mở onboarding tại placement. Đã kiểm tra trên BlueStacks ở commit `5fd9be4`, xem lần nghiệm thu ngày 2026-12-05. |
+| Đã được duyệt và triển khai | [264-2114 Figma](issue-67/figma/264-2114.png), [ảnh app baseline](issue-67/android/budget.png) | Figma dùng mục tiêu 10 phút/ngày và Evening. | Onboarding mới mặc định 10 phút và Evening; APK mới đã xác nhận cả hai giá trị mặc định. |
+| Đã được duyệt và triển khai | [262-2222 Figma](issue-67/figma/262-2222.png), [ảnh app baseline](issue-67/android/placement-question.png) | Figma dùng câu điền từ “She ___ a student”, câu 1/5 với am/is/are/be; app baseline dùng bộ từ vựng 1/10. | Bộ câu mới dùng 5 câu grammar theo Figma và UI question/result được cập nhật. Checkpoint cũ giữ nguyên version để không đổi câu giữa chừng; APK mới đã xác nhận bộ v2 từ câu đầu đến kết quả. |
 | Đã có ngoại lệ sản phẩm | [262-2158 Figma](issue-67/figma/262-2158.png), [app](issue-67/android/login-current-390.png) | Figma có Google sign-in; demo hiện được duyệt email/password-only. | Không cần review lại nếu scope demo không đổi; không render nút Google giả. |
 | Đã được yêu cầu trong issue | Terms/Privacy ở register; frame 80 | Hai trang Terms/Privacy là nội dung demo do người dùng yêu cầu tự soạn; frame 80 có Username persist qua API. | Không có sai lệch Figma cần duyệt riêng cho Terms/Privacy; frame 80 có capture và comparison ở trên. |
 
-Các quyết định sản phẩm nêu trên đã được người dùng duyệt. APK mới là bằng chứng còn thiếu để xác nhận trực quan các màn đã cập nhật; bộ ảnh standalone cũ bên dưới chỉ phản ánh commit `2f641c9`, không phải thay đổi follow-up này.
+Các quyết định sản phẩm nêu trên đã được người dùng duyệt. Bộ ảnh ở mục ngày 2026-12-04 phản ánh commit `2f641c9`. Lần chạy ngày 2026-12-05 bên dưới kiểm tra flow đã cập nhật.
 
 ## Kết quả hành vi/API
 
@@ -100,7 +100,7 @@ Các quyết định sản phẩm nêu trên đã được người dùng duyệ
 
 - Verification/reset use the repository's local demo mailbox token flow; no email delivery is configured for this demo.
 - Google sign-in is not part of the approved Expo Go demo flow.
-- Remaining #67 evidence is a new standalone APK build and BlueStacks captures for the approved flow and updated placement/budget screens. The existing capture section below documents the earlier `2f641c9` APK and must not be treated as acceptance of the follow-up code. The broader standalone release matrix is #85. Terms/Privacy copy is demo text; frame 80 Username is persisted via the profile API and covered by identity smoke. Keep #67 open until new acceptance evidence, required PR approval, and merge are complete.
+- Follow-up Android acceptance at `5fd9be4` is recorded below. Scoped visual review, required PR approval and merge remain. The broader release matrix is tracked in #85.
 
 ## Standalone APK acceptance — 2026-12-04
 
@@ -117,3 +117,20 @@ Các quyết định sản phẩm nêu trên đã được người dùng duyệ
 - `aapt dump badging` xác nhận package, version, SDK và ABI; BlueStacks xác nhận màn ứng dụng đang chạy. API có lúc tạm dừng khi tiến trình QA kết thúc; sau khi khởi động lại PostgreSQL/API cục bộ, toàn bộ đăng ký/verify/profile acceptance ở trên thành công.
 
 Đây là acceptance cho luồng APK/Terms/Privacy/frame 80 được yêu cầu. Nó chưa hoàn tất toàn bộ ma trận thiết bị, trạng thái và Figma của release gate #85; các sai lệch Figma cũ trong bảng phía trên vẫn chưa được sign-off.
+
+## Nghiệm thu APK ngày 2026-12-05
+
+**Bản đã chạy** — [APK x86_64](issue-67/android/Fluora-issue67-5fd9be4-x86_64.apk), commit `5fd9be4431b92c42eceb2f638c70c89136642cbf`, SHA-256 `5bb8e975ac62a0e79d35d6a38d420ccf7f51526ebbf2dffd011b4322529f2c50`. Gradle assembleRelease thành công. AAPT xác nhận `com.fluora.mobile` 1.0.0, min SDK 24, target SDK 36 và ABI x86_64. Bản QA ký bằng khóa debug. APK và ảnh mới lưu cục bộ trong worktree.
+
+**Cách tái lập trên Windows** — Checkout commit vào worktree ngắn `D:\q`, chạy `npm ci`, đặt `FLUORA_QA_ALLOW_HTTP=true` và `EXPO_PUBLIC_API_URL=http://127.0.0.1:4000`, rồi chạy Expo prebuild cho Android. Trong `mobile/android/app/build.gradle` do prebuild sinh, đặt `android.externalNativeBuild.cmake.buildStagingDirectory` thành `file("D:/q/z")` và thêm `"-DCMAKE_OBJECT_PATH_MAX=245"` vào `defaultConfig.externalNativeBuild.cmake.arguments`. Chạy `gradlew.bat :app:assembleRelease -PreactNativeArchitectures=x86_64 --max-workers=1` với JDK 17 và `NODE_ENV=production`. Chỉ rút ngắn worktree vẫn gặp lỗi Ninja khi tạo đường dẫn object của gesture-handler.
+
+**Luồng đã chạy** — Cài đè APK bằng ADB trên BlueStacks API 28, 585×1266 px, 390×844 dp, font scale 1.0. Metro tắt, cổng 8081 trống. API kết nối bằng ADB reverse với PostgreSQL QA riêng đã chạy migration. Mở form đăng ký bằng Android intent trỏ tới MainActivity và tạo tài khoản QA mới.
+
+| Bước | Kết quả quan sát và đối chiếu |
+|---|---|
+| Đăng ký và frame 80 | Sau consent và tạo tài khoản, **Set up your profile** mở form có Display name, Username và Learning goal. **Save and continue** mở màn xác minh. Frame 80 có đủ ba trường và CTA, các thẻ nằm cao hơn ảnh Figma. Frame 262-4312 mô tả lời mời trước đăng ký, nên chỉ dùng làm ngữ cảnh cho màn chào sau đăng ký. [Màn chào](issue-67/android/5fd9be4-account-welcome.png) · [So sánh frame 80](issue-67/overlays/5fd9be4-262-4325.png) |
+| Xác minh và frame 82 | Nhập token từ mailbox QA, **Confirm** rồi **Continue setup** mở frame 82. **Find my level** mở thẳng phần giới thiệu placement. Demo dùng token theo contract đã duyệt. Frame 82 có dấu kiểm, tên và bảng kế hoạch học, Figma dùng mascot và hai thẻ. [Form xác minh](issue-67/overlays/5fd9be4-294-5460.png) · [Đã xác minh](issue-67/android/5fd9be4-verified.png) · [Frame 82](issue-67/overlays/5fd9be4-262-4349.png) · [Placement intro](issue-67/android/5fd9be4-placement-intro.png) |
+| Placement v2 | Câu 1/5 là “She ___ a student.” với am/is/are/be. Chọn is rồi tiếp tục qua đủ năm câu. Trả lời đúng cả năm cho kết quả **B2 · Upper Intermediate**. Figma dùng fixture A1. Ảnh câu hỏi chụp lúc đã chọn đáp án, nhóm câu hỏi nằm thấp hơn mẫu và màu CTA kết quả đậm hơn. [Câu đầu](issue-67/overlays/5fd9be4-262-2222.png) · [Feedback](issue-67/android/5fd9be4-placement-correct.png) · [Kết quả](issue-67/overlays/5fd9be4-262-2229.png) |
+| Daily rhythm | **Start my journey** mở mục tiêu 10 phút. Tiếp tục với mặc định, màn kế tiếp hiển thị **10 minutes / day**, **Evening · 20:00** đã chọn. Hai giá trị khớp cùng fixture Figma. Tiêu đề, giờ cụ thể trên các lựa chọn và footer khác mẫu. [Daily goal](issue-67/android/5fd9be4-daily-goal.png) · [So sánh daily rhythm](issue-67/overlays/5fd9be4-264-2114.png) |
+
+PostgreSQL xác nhận tài khoản QA có `profileSetupCompleted=true`, email đã xác minh, consent Terms v1, motivation `people`, placement version 2 với năm đáp án và level B2. Unit tests 73/73, typecheck hai workspace và backend build đã qua trên commit này. Các sai lệch hình ảnh trong bảng cần reviewer đánh giá trước khi merge.
