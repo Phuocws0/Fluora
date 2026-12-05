@@ -169,6 +169,7 @@ type EditableKey =
   | "saveTutorHistory"
   | "reminderEnabled"
   | "reminderTime"
+  | "notifyFriendActivity"
   | "notifyFriendRequests"
   | "notifyRewards"
   | "notifyReminders"
@@ -194,7 +195,7 @@ function Preferences({ section }: { section: string }) {
     "low-bandwidth": ["lowBandwidth"],
     wellbeing: ["wellbeingTimerMinutes"],
     privacy: ["progressVisibility", "discoverable", "saveTutorHistory"],
-    notifications: ["reminderEnabled", "reminderTime", "notifyFriendRequests", "notifyRewards", "notifyReminders"],
+    notifications: ["reminderEnabled", "reminderTime", "notifyFriendActivity", "notifyFriendRequests", "notifyRewards", "notifyReminders"],
     goals: ["dailyGoalMinutes", "dailyTimeBudgetMinutes", "learningPromise", "floCompanion"],
   };
 
@@ -298,7 +299,8 @@ function Preferences({ section }: { section: string }) {
       {section === "notifications" && <>
         <Toggle title="Daily study reminder" value={draft.reminderEnabled} onChange={v => set("reminderEnabled", v)} />
         {draft.reminderEnabled && <><Copy>Reminder time (HH:MM)</Copy><TextInput style={ui.input} accessibilityLabel="Reminder time" value={draft.reminderTime || ""} onChangeText={v => set("reminderTime", v || null)} placeholder="19:00" /></>}
-        <Toggle title="Friend activity" value={draft.notifyFriendRequests} onChange={v => set("notifyFriendRequests", v)} />
+        <Toggle title="Friend activity" value={draft.notifyFriendActivity} onChange={v => set("notifyFriendActivity", v)} />
+        <Toggle title="Friend requests" value={draft.notifyFriendRequests} onChange={v => set("notifyFriendRequests", v)} />
         <Toggle title="Rewards" value={draft.notifyRewards} onChange={v => set("notifyRewards", v)} />
         <Toggle title="Learning reminders" value={draft.notifyReminders} onChange={v => set("notifyReminders", v)} />
       </>}

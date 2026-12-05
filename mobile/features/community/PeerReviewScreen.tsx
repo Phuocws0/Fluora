@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { View } from "react-native";
 import { community, postFeed } from "./community.service";
 import {
@@ -27,6 +27,7 @@ export default function PeerReviewScreen() {
   );
   const a = useAction();
   const s = r.data?.submission;
+  useEffect(() => { setBody(""); setEditor(null); }, [s?.id]);
   const service = useMemo(() => postFeed("reviews", s?.id ?? ""), [s?.id]);
   // Keep the same submission after posting so a successful review doesn't unexpectedly navigate.
   const refreshCurrent = async () => {
@@ -42,7 +43,9 @@ export default function PeerReviewScreen() {
           <Heading translate={false}>{s.title}</Heading>
           <Copy translate={false}>{s.authorLabel}</Copy>
           <Card>
+            <Heading>Writing prompt</Heading>
             <Copy translate={false}>{s.prompt}</Copy>
+            <Heading>Learner response</Heading>
             <Copy translate={false}>{s.body}</Copy>
           </Card>
           <Copy>{r.data?.remaining} samples still need your feedback.</Copy>
@@ -61,6 +64,7 @@ export default function PeerReviewScreen() {
               }}
             />
           </View>
+          <Heading>Your feedback</Heading>
           <TextInput
             accessibilityLabel="Review feedback"
             placeholder="Give constructive feedback…"

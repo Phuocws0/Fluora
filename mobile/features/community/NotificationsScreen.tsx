@@ -1,4 +1,6 @@
 import { useLivePages } from "./useLiveResource";
+import { router } from "expo-router";
+import { noticeTarget } from "./community-display";
 import { useCallback } from "react";
 import { View } from "react-native";
 import { community } from "./community.service";
@@ -68,7 +70,9 @@ export default function NotificationsScreen() {
             />
           </View>
           {!items.length && <Empty text="You're all caught up." />}
-          {items.map((n) => (
+          {items.map((n) => {
+            const target = noticeTarget(n);
+            return (
             <Card key={n.id}>
               <Heading>
                 {n.read ? "" : "● "}
@@ -77,6 +81,14 @@ export default function NotificationsScreen() {
               <Copy>{n.body}</Copy>
               <Copy>{formatUiDate(n.createdAt, language, { dateStyle: "medium", timeStyle: "short" })}</Copy>
               <View style={ui.row}>
+                {target && <Button label="Open details" onPress={() => {
+                  switch (target.kind) {
+                    case "request": return router.push({ pathname: "/community/friends/find", params: { requestId: target.id } });
+                    case "profile": return router.push({ pathname: "/community/users/[userId]", params: { userId: target.id } });
+                    case "quest": return router.push({ pathname: "/(tabs)/league", params: { questId: target.id } });
+                    case "redemption": return router.push({ pathname: "/community/rewards", params: { redemptionId: target.id } });
+                  }
+                }} />}
                 <Button
                   label={n.read ? "Mark unread" : "Mark read"}
                   disabled={a.busy}
@@ -105,7 +117,7 @@ export default function NotificationsScreen() {
                 />
               </View>
             </Card>
-          ))}
+          );})}
           {cursor && (
             <Button
               label="Load older"
