@@ -1,6 +1,6 @@
 import type { ReactNode, RefObject } from "react";
 import { ActivityIndicator, ScrollView, StyleSheet, View, type ScrollViewInstance } from "react-native";
-import { router } from "expo-router";
+import { useRouter } from "expo-router";
 import { useAuth } from "../auth/AuthContext";
 import { font, garden, GardenButton, Page } from "../profile/garden-ui";
 import { LocalizedPressable as Pressable, LocalizedText as Text, LocalizedTextInput as TextInput } from "../i18n/i18n";
@@ -12,6 +12,7 @@ export function PracticePage({ title, children, tab = false, action, scrollRef, 
   return <Page title={title} translateTitle={translateTitle} back={!tab} footer={tab ? "navigator" : "local"} activeTab="Practice" eyebrow="PRACTICE & EXPLORE" action={action} scrollRef={scrollRef} onBack={onBack}>{children}</Page>;
 }
 export function PracticeGate({ children }: { children: ReactNode }) {
+  const router = useRouter();
   const { isLoading, isAuthenticated } = useAuth();
   if (isLoading) return <ActivityIndicator style={{ flex: 1 }} color={garden.forest} />;
   if (!isAuthenticated) return <PracticePage title="Your practice space"><Text style={s.body}>Sign in to manage your vocabulary, review and downloads.</Text><GardenButton label="Sign in" onPress={() => router.push("/(auth)/login")} /></PracticePage>;
