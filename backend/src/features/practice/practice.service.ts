@@ -2,6 +2,8 @@ import { REFERENCE_VOCABULARY } from "./reference-vocabulary.js";
 import { prisma } from "../../db/prisma.js";
 import { misconceptionRows, setMisconceptionDismissed } from "../activity/insights.service.js";
 
+import { TOOL_CONTENT, TOOL_CONTENT_VERSION, isToolId } from "./tool-content.js";
+
 type MistakeRow = Awaited<ReturnType<typeof misconceptionRows>>[number];
 
 function asMistakeReview(userId: string, row: MistakeRow, nextReviewAt = new Date()) {
@@ -74,7 +76,7 @@ export async function listStories() {
 }
 
 export async function getStory(id: string) {
-  const story = await prisma.story.findFirst({ where: { id, isPublished: true }, select: { id: true, slug: true, title: true, kind: true, content: true } });
+  const story = await prisma.story.findFirst({ where: { id, isPublished: true }, select: { id: true, slug: true, title: true, kind: true, content: true, contentVersion: true, updatedAt: true } });
   return story ? { story } : null;
 }
 
@@ -143,7 +145,7 @@ const dictionary = REFERENCE_VOCABULARY.map(({ word, definition, example }) => (
 export function listTools() { return { tools }; }
 export function getTool(toolId: string) {
   const tool = tools.find((entry) => entry.id === toolId);
-  return tool ? { tool } : null;
+  return tool && isToolId(toolId) ? { tool: { ...tool, contentVersion: TOOL_CONTENT_VERSION, content: TOOL_CONTENT[toolId], storage: { reference: "offline_snapshot", results: "account_server", recordings: "device_only" } } } : null;
 }
 export function lookupWord(query: string) {
   const entry = dictionary.find((item) => item.word === query.toLowerCase());

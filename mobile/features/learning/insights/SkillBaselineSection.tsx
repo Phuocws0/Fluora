@@ -41,7 +41,7 @@ export function SkillBaselineSection() {
     );
   }
 
-  if (error || !data) {
+  if (error || !data || data.source === "none") {
     return (
       <ContentState
         title="Baseline not yet established"

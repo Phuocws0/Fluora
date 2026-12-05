@@ -177,6 +177,14 @@ export async function weeklyAnalytics(userId: string) {
   return { days, summary: { xp: days.reduce((sum, item) => sum + item.xp, 0), answers: answers.length, completedLessons: completions.length } };
 }
 
+const SKILL_AXES = ["vocabulary", "grammar", "reading", "listening", "speaking", "writing"];
+function axesFor(skills: Array<{ skill: string; confidence: number; correct: number; total: number }>) {
+  return [...new Set([...SKILL_AXES, ...skills.map(row => row.skill)])].map(skill => {
+    const row = skills.find(row => row.skill === skill);
+    return row ? { ...row, available: true } : { skill, confidence: null, correct: 0, total: 0, available: false };
+  });
+}
+
 export async function skillBaseline(userId: string) {
   const answers = await prisma.userAnswer.findMany({
     where: { userId },
@@ -188,11 +196,12 @@ export async function skillBaseline(userId: string) {
   });
   if (answers.length === 0) {
     const placement = await latestPlacementBaseline(userId);
-    if (!placement) throw new ActivityError(404, "NOT_FOUND", "Complete an exercise or the placement test to see a skill baseline.");
+    if (!placement) return { level: null, skills: [], axes: axesFor([]), source: "none" as const };
     const settings = await prisma.userSettings.findUnique({ where: { userId }, select: { startingLevel: true } });
     return {
       level: settings?.startingLevel ?? placement.level,
-      skills: placement.skills.map((item) => ({ skill: item.skill, confidence: item.score, attempts: item.total })),
+      skills: placement.skills.map((item) => ({ skill: item.skill, confidence: item.score, attempts: item.total, correct: item.correct, total: item.total })),
+      axes: axesFor(placement.skills.map(item => ({ skill: item.skill, confidence: item.score, correct: item.correct, total: item.total }))),
       source: "placement" as const,
     };
   }
@@ -204,18 +213,21 @@ export async function skillBaseline(userId: string) {
     if (answer.isCorrect) row.correct++;
     grouped.set(skill, row);
   }
-  return { level: answers.at(-1)?.exercise.lesson.level ?? "A1", skills: [...grouped].map(([skill, row]) => ({ skill, confidence: Math.round(row.correct / row.total * 100), attempts: row.total })), source: "answers" as const };
+  const skills = [...grouped].map(([skill, row]) => ({ skill, confidence: Math.round(row.correct / row.total * 100), attempts: row.total, correct: row.correct, total: row.total }));
+  return { level: answers.at(-1)?.exercise.lesson.level ?? "A1", skills, axes: axesFor(skills), source: "answers" as const };
 }
 
 export async function home(userId: string) {
-  const [courses, totals, last, completed] = await Promise.all([
-    prisma.course.findMany({ where: { isPublished: true }, orderBy: { order: "asc" }, select: { id: true, title: true, language: true, level: true, units: { select: { lessons: { select: { id: true } } } } } }),
+  const [courses, totals, last, completed, enrollment] = await Promise.all([
+    prisma.course.findMany({ where: { isPublished: true }, orderBy: [{ order: "asc" }, { title: "asc" }], select: { id: true, title: true, language: true, level: true, units: { select: { lessons: { select: { id: true } } } } } }),
     progress(userId),
     prisma.lessonCompletion.findFirst({ where: { userId }, orderBy: { completedAt: "desc" }, select: { lessonId: true, completedAt: true } }),
     prisma.lessonCompletion.findMany({ where: { userId }, select: { lessonId: true } }),
+    prisma.enrollment.findFirst({ where: { userId, selected: true }, select: { id: true, courseId: true, pathId: true, path: { select: { isPublished: true } } } }),
   ]);
   const completedIds = new Set(completed.map(item => item.lessonId));
-  const selected = courses.find(course => course.units.some(unit => unit.lessons.some(lesson => !completedIds.has(lesson.id)))) ?? courses[0];
+  const chosen = enrollment && (!enrollment.path || enrollment.path.isPublished) ? courses.find(course => course.id === enrollment.courseId) : undefined;
+  const selected = chosen ?? courses.find(course => course.units.some(unit => unit.lessons.some(lesson => !completedIds.has(lesson.id)))) ?? courses[0];
   const course = selected ? { id: selected.id, title: selected.title, language: selected.language, level: selected.level } : null;
-  return { course, progress: { ...totals, lastCompletedLesson: last, completedLessonIds: completed.map((item) => item.lessonId) }, streak: totals.currentStreak, wallet: { gems: totals.gems } };
+  return { course, selection: enrollment ? { enrollmentId: enrollment.id, pathId: enrollment.pathId, available: !!chosen } : null, progress: { ...totals, lastCompletedLesson: last, completedLessonIds: completed.map((item) => item.lessonId) }, streak: totals.currentStreak, wallet: { gems: totals.gems } };
 }

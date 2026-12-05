@@ -29,7 +29,7 @@ The emulator corrective pass verified native CSV picking/import, recording contr
 
 ## Full-seed acceptance
 
-Run `npm run test:seed` with the local PostgreSQL server running and a role allowed to create databases. It builds the backend and creates a uniquely named disposable database, deploys all migrations, seeds twice, checks fixture counts and preservation of ordinary user settings/edited cards, then runs the HTTP assertions. It covers all 22 exercises/seven modes, idempotent XP, Home course advancement, all four sign-ins, CEFR persistence, English/Vietnamese settings persistence and rejection of unsupported language codes, private-group/owner access, community pagination/CRUD, open/closed polls and rooms, wallet/quests, support/export, and Tutor fixtures. The test uses the local Tutor and deletes only its own temporary database. It does not reset the configured project DB or run in the existing DB-free CI job.
+Run `npm run test:seed` with the local PostgreSQL server running and a role allowed to create databases. It builds the backend and creates a uniquely named disposable database, deploys all migrations, seeds twice, checks fixture counts and preservation of ordinary user settings/edited cards, then runs the HTTP assertions. It covers all 22 exercises/seven modes, idempotent XP, Home course advancement, all five sign-ins, CEFR persistence, English/Vietnamese settings persistence and rejection of unsupported language codes, private-group/owner access, community pagination/CRUD, open/closed polls and rooms, wallet/quests, support/export, and Tutor fixtures. The test uses the local Tutor and deletes only its own temporary database. It does not reset the configured project DB or run in the existing DB-free CI job.
 
 `npm run test:unit` includes regressions for exact CEFR labels/values, completed Home, course advancement, text-size factors, foreground-only break timing and seed mode/ID consistency. The learning-preference Android checks and remaining hardware limits are recorded in the [functional/UX report](qa/2026-11-04-functional-ux-audit.md). Demo accounts and reproducible walkthrough: [DEMO.md](DEMO.md).
 
@@ -129,6 +129,18 @@ With local PostgreSQL reachable and a role permitted to create/drop databases, s
 
 Coverage includes migration backfill against historical SQL, strict preferences/default/reset and atomic rejection, actual backend restart with existing settings/bearer, two-account visibility/session/chat/export ownership, avatar validation, verification resend/purpose/reuse/expiry, concurrent reset consumption, password changes, logout/revoke/expiry, sanitized DTO/errors/export and account cascades. Temporary local `[dev-mail]` tokens are parsed from a generated test log that is removed on exit; never publish that log. The focused URL regressions also run under `npm run test:unit` after a backend build. This suite is opt-in because the existing CI has no PostgreSQL service; it does not replace device/Figma acceptance in #67/#76/#77/#85.
 
+
+## Assigned backend acceptance (#79, #80, #83, #84)
+
+Build first, then run `npm run test:seed` with Node 24 and a local PostgreSQL role allowed to create/drop a temporary database. The suite checks path selection/ownership/concurrency and unavailable catalog fallback; syllabus/course links; UTC calendar and skill denominators; versioned tool/comprehension results; immutable writing reviews and stale versions; real HTTP attachment limits; export v4 domain/consent/Tutor provenance coverage and concurrent snapshot consistency; delete/transfer integrity; fixture mapping; and repeated seed preservation. It uses only its generated database and synthetic accounts.
+
+Run `FLUORA_TEST_UPGRADE=1 npm run test:seed` for historical baseline 7f37e27, or `FLUORA_TEST_UPGRADE=main npm run test:seed` for the pre-PR89 main e87c3f2. Historical SQL comes from the exact Git commit and must match the unchanged migration files before Prisma records it as applied. A pre-upgrade learner/settings/story is inserted; pending migrations and seeds must preserve the learner and advance the changed story version. Both upgrade modes use a disposable DB; neither migrates the configured presenter database.
+
+Set `FLUORA_TEST_POSTGRES_CONTAINER` only to a dedicated container whose name starts with `fluora-89-` to test actual PostgreSQL/backend restart. Publish an explicit fixed loopback host port: Docker may change automatically allocated ports on restart. Do not run other DB suites concurrently while that container restarts. The older Linux-only `FLUORA_TEST_PGDATA` mode remains restricted to its dedicated PostgreSQL 18 test cluster; never point either mode at a project database.
+
+The 333-row fixture mapping (117 primary, 209 supporting, 7 variants) is verified against the current Figma inventory and actual seeded fixture accounts. Mapping availability is BE provisioning evidence, not native/visual PASS. Device downloads, recordings, permission/corrupt/offline states must still be prepared through the owning frontend/device flow. #85 retains its same-candidate APK, physical-device, visual and independent-review gates.
+
+Set `FLUORA_TEST_CONSUMERS=1` to additionally run the existing Practice mobile-service and seeded Demo HTTP smoke suites against that same temporary runtime. They create/remove only their own accounts; no presenter API is used. This verifies existing consumers and does not claim the remaining #68–#74 screen integrations are complete.
 
 ## Community release acceptance (#81)
 

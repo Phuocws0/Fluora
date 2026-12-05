@@ -118,6 +118,7 @@ export type LessonCompletionResult = {
 };
 
 export type HomeSummary = {
+  selection: { enrollmentId: string; pathId: string | null; available: boolean } | null;
   course: {
     id: string;
     title: string;
@@ -142,9 +143,10 @@ export type HomeSummary = {
 };
 
 export type SkillBaselineResult = {
-  level: string;
-  skills: Array<{ skill: string; confidence: number; attempts: number }>;
-  source: "answers" | "placement";
+  level: string | null;
+  skills: Array<{ skill: string; confidence: number; attempts: number; correct: number; total: number }>;
+  axes: Array<{ skill: string; confidence: number | null; correct: number; total: number; available: boolean }>;
+  source: "answers" | "placement" | "none";
 };
 
 export type PlannerInput = {

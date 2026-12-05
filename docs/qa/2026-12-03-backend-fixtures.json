@@ -1,0 +1,2093 @@
+{
+  "version": 1,
+  "sourceManifest": {
+    "repository": "Phuocws0/Fluora",
+    "pullRequest": 86,
+    "commit": "4f70845da3fec47ba050728b59dfa47f8965c69c",
+    "path": "docs/qa/2026-12-01-figma-screen-manifest.json"
+  },
+  "policy": "Fixture setup mapping only. All 333 rows remain pending native/visual review. BE fixture provisioning is verified independently of FE acceptance; main integration includes identity, League and Tutor. Final #85 remains gated by all owning FE/native issues.",
+  "counts": {
+    "primary": 117,
+    "supporting": 209,
+    "variants": 7
+  },
+  "fixtureProfiles": {
+    "fresh": {
+      "layer": "device",
+      "account": null,
+      "setup": "Clean install/sign out; clear only disposable onboarding drafts."
+    },
+    "unverified": {
+      "layer": "api",
+      "account": "disposable",
+      "setup": "Register a unique test learner; use local dev-mail token for verify/reset; never seed authentication secrets."
+    },
+    "linh": {
+      "layer": "database",
+      "account": "demo.linh@fluora.local",
+      "setup": "Seeded beginner and public/member fixtures; private lab denied."
+    },
+    "minh": {
+      "layer": "database",
+      "account": "demo.minh@fluora.local",
+      "setup": "Seeded partial progress, group/room owner, claimable rewards, open/closed support."
+    },
+    "an": {
+      "layer": "database",
+      "account": "demo.an@fluora.local",
+      "setup": "Seeded complete catalog, earned progress, wallet/claims/redemptions."
+    },
+    "lesson": {
+      "layer": "database+device",
+      "account": "demo.linh@fluora.local",
+      "setup": "Choose seeded exercise by mode/prompt; device TTS/recording permissions must be set on device."
+    },
+    "reader": {
+      "layer": "database+device",
+      "account": "demo.linh@fluora.local",
+      "setup": "Choose article/dialogue/story; explicit assessment keys on server; use own progress/bookmarks."
+    },
+    "tools": {
+      "layer": "database+api+device",
+      "account": "demo.showcase@fluora.local",
+      "setup": "GET study-tools/:id content v1; writing draft/version/review and dictation session seeded. New server APIs await FE integration. Audio remains device TTS/local recording."
+    },
+    "tutor": {
+      "layer": "database+external-capability",
+      "account": "demo.linh@fluora.local",
+      "setup": "Seeded chat/roleplay/notes; live inference requires configured provider and enforced consent (#82)."
+    },
+    "import": {
+      "layer": "device+api",
+      "account": "demo.linh@fluora.local",
+      "setup": "Copy docs/demo/vocabulary-import.csv/json to device; preview invalid rows, select rows, import to a disposable owned deck."
+    },
+    "offline": {
+      "layer": "device",
+      "account": "demo.linh@fluora.local",
+      "setup": "Download actual lesson/story on device, interrupt transport; compare cached/empty/corrupt library, pending sync and account B. Never seed fake local files in DB."
+    },
+    "private": {
+      "layer": "database",
+      "account": "demo.private@fluora.local",
+      "setup": "Non-discoverable learner with private progress; use a disposable second account to verify denied profile/progress reads."
+    }
+  },
+  "crossCuttingStates": {
+    "accountB": "Register two disposable learners; owner/resource isolation is exercised by scripts/assigned-backend-checks.mjs.",
+    "privacy": "Private learner and Writing lab plus temporary preference changes on disposable accounts; restore presenter choices.",
+    "tokenExpiry": "Revoke a disposable session and retry the pending action.",
+    "deletedTarget": "Create/delete a resource on disposable account; retry its old ID.",
+    "notifications": "Exercise all consent combinations on disposable learners; #81/#82 backend consumers are integrated and regression-tested. Native controls remain under #75/#76/#77.",
+    "errors": "400/401/404/409 via API checks; 403/private group via seed checks; 5xx/timeout via controlled service/proxy interruption. Never persist fake error rows.",
+    "nativeStorage": "Download/record/import on device; account switch, restart, interrupted transfer, corrupt file, permission denial and no-data setup are device actions."
+  },
+  "rows": [
+    {
+      "id": "P09-01",
+      "figmaNode": "294:5331",
+      "fixture": "fresh",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "P09-02",
+      "figmaNode": "294:5352",
+      "fixture": "fresh",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "P09-03",
+      "figmaNode": "294:5373",
+      "fixture": "fresh",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "P09-04",
+      "figmaNode": "294:5394",
+      "fixture": "fresh",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "P09-05",
+      "figmaNode": "294:5412",
+      "fixture": "fresh",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "P09-06",
+      "figmaNode": "294:5438",
+      "fixture": "linh",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "P09-07",
+      "figmaNode": "294:5460",
+      "fixture": "unverified",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "P09-08",
+      "figmaNode": "294:5481",
+      "fixture": "linh",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "P09-09",
+      "figmaNode": "294:5497",
+      "fixture": "minh",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "P09-10",
+      "figmaNode": "294:5590",
+      "fixture": "linh",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "P09-11",
+      "figmaNode": "294:5663",
+      "fixture": "linh",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "P09-12",
+      "figmaNode": "294:5713",
+      "fixture": "linh",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "P09-13",
+      "figmaNode": "294:5766",
+      "fixture": "linh",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "P09-14",
+      "figmaNode": "294:5816",
+      "fixture": "lesson",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "P09-15",
+      "figmaNode": "294:5865",
+      "fixture": "lesson",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "P09-16",
+      "figmaNode": "294:5928",
+      "fixture": "lesson",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "P09-17",
+      "figmaNode": "294:5982",
+      "fixture": "lesson",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "P09-18",
+      "figmaNode": "294:6031",
+      "fixture": "lesson",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "P09-19",
+      "figmaNode": "294:6071",
+      "fixture": "lesson",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "P09-20",
+      "figmaNode": "294:6145",
+      "fixture": "linh",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "P09-21",
+      "figmaNode": "294:6198",
+      "fixture": "linh",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "P09-22",
+      "figmaNode": "294:6246",
+      "fixture": "linh",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "P09-23",
+      "figmaNode": "294:6285",
+      "fixture": "tools",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "P09-24",
+      "figmaNode": "294:6328",
+      "fixture": "linh",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "P09-25",
+      "figmaNode": "294:6460",
+      "fixture": "reader",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "P09-26",
+      "figmaNode": "294:6508",
+      "fixture": "reader",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "P09-27",
+      "figmaNode": "294:6547",
+      "fixture": "reader",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "P09-28",
+      "figmaNode": "294:6596",
+      "fixture": "offline",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "P09-29",
+      "figmaNode": "294:6645",
+      "fixture": "linh",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "P09-30",
+      "figmaNode": "294:6700",
+      "fixture": "linh",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "P09-31",
+      "figmaNode": "294:6750",
+      "fixture": "minh",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "P09-32",
+      "figmaNode": "294:6800",
+      "fixture": "an",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "P09-33",
+      "figmaNode": "294:6851",
+      "fixture": "linh",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "P09-34",
+      "figmaNode": "294:6899",
+      "fixture": "linh",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "P09-35",
+      "figmaNode": "294:6950",
+      "fixture": "linh",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "P09-36",
+      "figmaNode": "294:7023",
+      "fixture": "minh",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "P09-37",
+      "figmaNode": "294:7071",
+      "fixture": "minh",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "P09-38",
+      "figmaNode": "294:7121",
+      "fixture": "minh",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "P09-39",
+      "figmaNode": "294:7172",
+      "fixture": "minh",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "P09-40",
+      "figmaNode": "294:7222",
+      "fixture": "linh",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "P09-41",
+      "figmaNode": "294:7270",
+      "fixture": "linh",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "P09-42",
+      "figmaNode": "294:7312",
+      "fixture": "an",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "P09-43",
+      "figmaNode": "294:7382",
+      "fixture": "linh",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "P09-44",
+      "figmaNode": "294:7440",
+      "fixture": "linh",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "P09-45",
+      "figmaNode": "294:7505",
+      "fixture": "linh",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "P09-46",
+      "figmaNode": "294:7570",
+      "fixture": "linh",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "P09-47",
+      "figmaNode": "294:7634",
+      "fixture": "linh",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "P09-48",
+      "figmaNode": "294:7687",
+      "fixture": "linh",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "P09-49",
+      "figmaNode": "294:7729",
+      "fixture": "an",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "P09-50",
+      "figmaNode": "294:7777",
+      "fixture": "an",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "P09-51",
+      "figmaNode": "294:7825",
+      "fixture": "linh",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "P09-52",
+      "figmaNode": "294:7841",
+      "fixture": "linh",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "P09-53",
+      "figmaNode": "294:7873",
+      "fixture": "tutor",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "P09-54",
+      "figmaNode": "294:7926",
+      "fixture": "tutor",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "P09-55",
+      "figmaNode": "294:7978",
+      "fixture": "tutor",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "P09-56",
+      "figmaNode": "294:8026",
+      "fixture": "tutor",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "P09-57",
+      "figmaNode": "294:8076",
+      "fixture": "tutor",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "P09-58",
+      "figmaNode": "294:8126",
+      "fixture": "linh",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "P09-59",
+      "figmaNode": "294:8173",
+      "fixture": "linh",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "P09-60",
+      "figmaNode": "294:8230",
+      "fixture": "linh",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "P09-61",
+      "figmaNode": "294:8307",
+      "fixture": "tools",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "P09-62",
+      "figmaNode": "294:8355",
+      "fixture": "tools",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "P09-63",
+      "figmaNode": "294:8404",
+      "fixture": "tools",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "P09-64",
+      "figmaNode": "294:8461",
+      "fixture": "tools",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "P09-65",
+      "figmaNode": "294:8515",
+      "fixture": "tools",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "P09-66",
+      "figmaNode": "294:8559",
+      "fixture": "tools",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "P09-67",
+      "figmaNode": "294:8609",
+      "fixture": "tools",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "P09-68",
+      "figmaNode": "294:8654",
+      "fixture": "tools",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "P09-69",
+      "figmaNode": "294:8697",
+      "fixture": "tools",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "P09-70",
+      "figmaNode": "294:8739",
+      "fixture": "tools",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "P09-71",
+      "figmaNode": "294:8798",
+      "fixture": "linh",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "P09-72",
+      "figmaNode": "294:8840",
+      "fixture": "reader",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "P09-73",
+      "figmaNode": "294:8890",
+      "fixture": "linh",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "P09-74",
+      "figmaNode": "294:8939",
+      "fixture": "tools",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "P09-75",
+      "figmaNode": "294:8984",
+      "fixture": "linh",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "P09-76",
+      "figmaNode": "294:9069",
+      "fixture": "tools",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "P09-77",
+      "figmaNode": "294:9116",
+      "fixture": "tools",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "P09-78",
+      "figmaNode": "294:9161",
+      "fixture": "tools",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "P09-79",
+      "figmaNode": "294:9212",
+      "fixture": "tools",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "P09-80",
+      "figmaNode": "294:9261",
+      "fixture": "tools",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "P09-81",
+      "figmaNode": "294:9307",
+      "fixture": "tools",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "P09-82",
+      "figmaNode": "294:9353",
+      "fixture": "minh",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "P09-83",
+      "figmaNode": "294:9402",
+      "fixture": "linh",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "P09-84",
+      "figmaNode": "294:9453",
+      "fixture": "linh",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "P09-85",
+      "figmaNode": "294:9493",
+      "fixture": "minh",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "P09-86",
+      "figmaNode": "294:9540",
+      "fixture": "minh",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "P09-87",
+      "figmaNode": "294:9584",
+      "fixture": "tutor",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "P09-88",
+      "figmaNode": "294:9630",
+      "fixture": "linh",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "P09-89",
+      "figmaNode": "294:9677",
+      "fixture": "linh",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "P09-90",
+      "figmaNode": "294:9729",
+      "fixture": "linh",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "P09-91",
+      "figmaNode": "294:9771",
+      "fixture": "linh",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "P09-92",
+      "figmaNode": "294:9825",
+      "fixture": "linh",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "P09-93",
+      "figmaNode": "294:9877",
+      "fixture": "linh",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "P09-94",
+      "figmaNode": "294:9932",
+      "fixture": "an",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "P09-95",
+      "figmaNode": "294:9992",
+      "fixture": "tools",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "P09-96",
+      "figmaNode": "294:10057",
+      "fixture": "tools",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "P09-97",
+      "figmaNode": "294:10114",
+      "fixture": "linh",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "P09-98",
+      "figmaNode": "294:10166",
+      "fixture": "tools",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "P09-99",
+      "figmaNode": "294:10210",
+      "fixture": "linh",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "P09-100",
+      "figmaNode": "294:10262",
+      "fixture": "import",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "P10-103",
+      "figmaNode": "264:2114",
+      "fixture": "fresh",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "P10-105",
+      "figmaNode": "264:2213",
+      "fixture": "fresh",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "P10-106",
+      "figmaNode": "264:2275",
+      "fixture": "lesson",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "P10-108",
+      "figmaNode": "264:2359",
+      "fixture": "lesson",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "P10-111",
+      "figmaNode": "264:2506",
+      "fixture": "lesson",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "P10-115",
+      "figmaNode": "264:2656",
+      "fixture": "lesson",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "P10-117",
+      "figmaNode": "264:2755",
+      "fixture": "lesson",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "P10-121",
+      "figmaNode": "264:2932",
+      "fixture": "reader",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "P10-124",
+      "figmaNode": "264:3029",
+      "fixture": "reader",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "P10-133",
+      "figmaNode": "264:3448",
+      "fixture": "reader",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "P10-135",
+      "figmaNode": "264:3515",
+      "fixture": "an",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "P10-143",
+      "figmaNode": "264:3854",
+      "fixture": "linh",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "P10-144",
+      "figmaNode": "264:3888",
+      "fixture": "tutor",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "P10-145",
+      "figmaNode": "264:3918",
+      "fixture": "tutor",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "P10-146",
+      "figmaNode": "264:3983",
+      "fixture": "linh",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "P10-147",
+      "figmaNode": "264:4010",
+      "fixture": "linh",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "P10-148",
+      "figmaNode": "264:4039",
+      "fixture": "lesson",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-262-4187",
+      "figmaNode": "262:4187",
+      "fixture": "offline",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-294-10340",
+      "figmaNode": "294:10340",
+      "fixture": "linh",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-294-10346",
+      "figmaNode": "294:10346",
+      "fixture": "linh",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-294-10448",
+      "figmaNode": "294:10448",
+      "fixture": "fresh",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-294-10457",
+      "figmaNode": "294:10457",
+      "fixture": "fresh",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-294-11099",
+      "figmaNode": "294:11099",
+      "fixture": "fresh",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-294-11120",
+      "figmaNode": "294:11120",
+      "fixture": "fresh",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-294-11161",
+      "figmaNode": "294:11161",
+      "fixture": "fresh",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-294-11179",
+      "figmaNode": "294:11179",
+      "fixture": "fresh",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-262-2033",
+      "figmaNode": "262:2033",
+      "fixture": "linh",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-262-2052",
+      "figmaNode": "262:2052",
+      "fixture": "linh",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-262-2070",
+      "figmaNode": "262:2070",
+      "fixture": "linh",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-262-2085",
+      "figmaNode": "262:2085",
+      "fixture": "fresh",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-262-2099",
+      "figmaNode": "262:2099",
+      "fixture": "fresh",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-262-2113",
+      "figmaNode": "262:2113",
+      "fixture": "fresh",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-262-2127",
+      "figmaNode": "262:2127",
+      "fixture": "fresh",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-262-2142",
+      "figmaNode": "262:2142",
+      "fixture": "fresh",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-262-2158",
+      "figmaNode": "262:2158",
+      "fixture": "linh",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-262-2172",
+      "figmaNode": "262:2172",
+      "fixture": "unverified",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-262-2186",
+      "figmaNode": "262:2186",
+      "fixture": "linh",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-262-2197",
+      "figmaNode": "262:2197",
+      "fixture": "fresh",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-262-2210",
+      "figmaNode": "262:2210",
+      "fixture": "linh",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-262-2222",
+      "figmaNode": "262:2222",
+      "fixture": "linh",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-262-2229",
+      "figmaNode": "262:2229",
+      "fixture": "linh",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-262-4277",
+      "figmaNode": "262:4277",
+      "fixture": "linh",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-262-4288",
+      "figmaNode": "262:4288",
+      "fixture": "linh",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-262-4300",
+      "figmaNode": "262:4300",
+      "fixture": "linh",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-262-4312",
+      "figmaNode": "262:4312",
+      "fixture": "fresh",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-262-4325",
+      "figmaNode": "262:4325",
+      "fixture": "fresh",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-262-4337",
+      "figmaNode": "262:4337",
+      "fixture": "fresh",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-262-4349",
+      "figmaNode": "262:4349",
+      "fixture": "fresh",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-262-4361",
+      "figmaNode": "262:4361",
+      "fixture": "fresh",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-262-4372",
+      "figmaNode": "262:4372",
+      "fixture": "fresh",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-262-4383",
+      "figmaNode": "262:4383",
+      "fixture": "fresh",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-262-4839",
+      "figmaNode": "262:4839",
+      "fixture": "linh",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-262-4844",
+      "figmaNode": "262:4844",
+      "fixture": "linh",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-262-4930",
+      "figmaNode": "262:4930",
+      "fixture": "fresh",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-262-4935",
+      "figmaNode": "262:4935",
+      "fixture": "fresh",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-294-10319",
+      "figmaNode": "294:10319",
+      "fixture": "linh",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-294-10326",
+      "figmaNode": "294:10326",
+      "fixture": "linh",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-294-10333",
+      "figmaNode": "294:10333",
+      "fixture": "linh",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-262-2242",
+      "figmaNode": "262:2242",
+      "fixture": "minh",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-262-2306",
+      "figmaNode": "262:2306",
+      "fixture": "linh",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-262-2357",
+      "figmaNode": "262:2357",
+      "fixture": "linh",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-262-2389",
+      "figmaNode": "262:2389",
+      "fixture": "linh",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-262-2420",
+      "figmaNode": "262:2420",
+      "fixture": "linh",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-262-4821",
+      "figmaNode": "262:4821",
+      "fixture": "linh",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-262-4827",
+      "figmaNode": "262:4827",
+      "fixture": "linh",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-262-4833",
+      "figmaNode": "262:4833",
+      "fixture": "linh",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-279-2569",
+      "figmaNode": "279:2569",
+      "fixture": "linh",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-279-2627",
+      "figmaNode": "279:2627",
+      "fixture": "linh",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-279-2681",
+      "figmaNode": "279:2681",
+      "fixture": "linh",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-294-10353",
+      "figmaNode": "294:10353",
+      "fixture": "lesson",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-294-10359",
+      "figmaNode": "294:10359",
+      "fixture": "lesson",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-294-10366",
+      "figmaNode": "294:10366",
+      "fixture": "lesson",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-294-10372",
+      "figmaNode": "294:10372",
+      "fixture": "lesson",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-294-10405",
+      "figmaNode": "294:10405",
+      "fixture": "lesson",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-294-10411",
+      "figmaNode": "294:10411",
+      "fixture": "lesson",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-294-10434",
+      "figmaNode": "294:10434",
+      "fixture": "lesson",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-294-10441",
+      "figmaNode": "294:10441",
+      "fixture": "lesson",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-294-10466",
+      "figmaNode": "294:10466",
+      "fixture": "lesson",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-294-10473",
+      "figmaNode": "294:10473",
+      "fixture": "lesson",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-294-10611",
+      "figmaNode": "294:10611",
+      "fixture": "lesson",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-294-10650",
+      "figmaNode": "294:10650",
+      "fixture": "lesson",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-294-10689",
+      "figmaNode": "294:10689",
+      "fixture": "lesson",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-262-2452",
+      "figmaNode": "262:2452",
+      "fixture": "lesson",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-262-2482",
+      "figmaNode": "262:2482",
+      "fixture": "lesson",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-262-2506",
+      "figmaNode": "262:2506",
+      "fixture": "lesson",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-262-2539",
+      "figmaNode": "262:2539",
+      "fixture": "lesson",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-262-2572",
+      "figmaNode": "262:2572",
+      "fixture": "lesson",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-262-2596",
+      "figmaNode": "262:2596",
+      "fixture": "lesson",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-262-2620",
+      "figmaNode": "262:2620",
+      "fixture": "lesson",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-262-2644",
+      "figmaNode": "262:2644",
+      "fixture": "lesson",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-262-2678",
+      "figmaNode": "262:2678",
+      "fixture": "lesson",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-262-2702",
+      "figmaNode": "262:2702",
+      "fixture": "lesson",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-262-3187",
+      "figmaNode": "262:3187",
+      "fixture": "reader",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-262-4850",
+      "figmaNode": "262:4850",
+      "fixture": "lesson",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-262-4855",
+      "figmaNode": "262:4855",
+      "fixture": "lesson",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-262-4861",
+      "figmaNode": "262:4861",
+      "fixture": "lesson",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-262-4866",
+      "figmaNode": "262:4866",
+      "fixture": "lesson",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-262-4894",
+      "figmaNode": "262:4894",
+      "fixture": "lesson",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-262-4899",
+      "figmaNode": "262:4899",
+      "fixture": "lesson",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-262-4918",
+      "figmaNode": "262:4918",
+      "fixture": "lesson",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-262-4924",
+      "figmaNode": "262:4924",
+      "fixture": "lesson",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-262-4940",
+      "figmaNode": "262:4940",
+      "fixture": "lesson",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-262-4946",
+      "figmaNode": "262:4946",
+      "fixture": "lesson",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-262-2976",
+      "figmaNode": "262:2976",
+      "fixture": "linh",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-262-3010",
+      "figmaNode": "262:3010",
+      "fixture": "linh",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-262-3882",
+      "figmaNode": "262:3882",
+      "fixture": "an",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-264-2034",
+      "figmaNode": "264:2034",
+      "fixture": "linh",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-264-2069",
+      "figmaNode": "264:2069",
+      "fixture": "linh",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-264-2148",
+      "figmaNode": "264:2148",
+      "fixture": "linh",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-279-2741",
+      "figmaNode": "279:2741",
+      "fixture": "an",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-279-2935",
+      "figmaNode": "279:2935",
+      "fixture": "linh",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-294-10379",
+      "figmaNode": "294:10379",
+      "fixture": "linh",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-294-10385",
+      "figmaNode": "294:10385",
+      "fixture": "linh",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-294-10392",
+      "figmaNode": "294:10392",
+      "fixture": "linh",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-294-10398",
+      "figmaNode": "294:10398",
+      "fixture": "linh",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-294-10480",
+      "figmaNode": "294:10480",
+      "fixture": "tools",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-294-10543",
+      "figmaNode": "294:10543",
+      "fixture": "tools",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-294-10756",
+      "figmaNode": "294:10756",
+      "fixture": "linh",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-262-2733",
+      "figmaNode": "262:2733",
+      "fixture": "linh",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-262-2768",
+      "figmaNode": "262:2768",
+      "fixture": "linh",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-262-2798",
+      "figmaNode": "262:2798",
+      "fixture": "linh",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-262-2831",
+      "figmaNode": "262:2831",
+      "fixture": "linh",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-262-2864",
+      "figmaNode": "262:2864",
+      "fixture": "linh",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-262-2888",
+      "figmaNode": "262:2888",
+      "fixture": "linh",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-262-2945",
+      "figmaNode": "262:2945",
+      "fixture": "linh",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-262-4872",
+      "figmaNode": "262:4872",
+      "fixture": "linh",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-262-4877",
+      "figmaNode": "262:4877",
+      "fixture": "linh",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-262-4883",
+      "figmaNode": "262:4883",
+      "fixture": "linh",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-262-4888",
+      "figmaNode": "262:4888",
+      "fixture": "linh",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-263-2085",
+      "figmaNode": "263:2085",
+      "fixture": "tools",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-264-3065",
+      "figmaNode": "264:3065",
+      "fixture": "linh",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-264-3166",
+      "figmaNode": "264:3166",
+      "fixture": "linh",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-279-3032",
+      "figmaNode": "279:3032",
+      "fixture": "linh",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-279-3089",
+      "figmaNode": "279:3089",
+      "fixture": "import",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-281-2442",
+      "figmaNode": "281:2442",
+      "fixture": "tools",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-294-10598",
+      "figmaNode": "294:10598",
+      "fixture": "tools",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-262-2912",
+      "figmaNode": "262:2912",
+      "fixture": "tools",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-264-2323",
+      "figmaNode": "264:2323",
+      "fixture": "tools",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-264-2393",
+      "figmaNode": "264:2393",
+      "fixture": "tools",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-264-2430",
+      "figmaNode": "264:2430",
+      "fixture": "tools",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-264-2544",
+      "figmaNode": "264:2544",
+      "fixture": "tools",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-264-2586",
+      "figmaNode": "264:2586",
+      "fixture": "tools",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-264-2618",
+      "figmaNode": "264:2618",
+      "fixture": "tools",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-279-2989",
+      "figmaNode": "279:2989",
+      "fixture": "tools",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-285-2259",
+      "figmaNode": "285:2259",
+      "fixture": "tools",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-264-2722",
+      "figmaNode": "264:2722",
+      "fixture": "tools",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-264-2793",
+      "figmaNode": "264:2793",
+      "fixture": "tools",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-264-2824",
+      "figmaNode": "264:2824",
+      "fixture": "tools",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-264-2854",
+      "figmaNode": "264:2854",
+      "fixture": "tools",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-264-2961",
+      "figmaNode": "264:2961",
+      "fixture": "linh",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-264-3133",
+      "figmaNode": "264:3133",
+      "fixture": "tools",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-264-3239",
+      "figmaNode": "264:3239",
+      "fixture": "tools",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-264-3274",
+      "figmaNode": "264:3274",
+      "fixture": "tools",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-264-3307",
+      "figmaNode": "264:3307",
+      "fixture": "tools",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-264-3377",
+      "figmaNode": "264:3377",
+      "fixture": "tools",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-264-3414",
+      "figmaNode": "264:3414",
+      "fixture": "tools",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-264-3481",
+      "figmaNode": "264:3481",
+      "fixture": "tools",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-279-2804",
+      "figmaNode": "279:2804",
+      "fixture": "tools",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-279-2879",
+      "figmaNode": "279:2879",
+      "fixture": "tools",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-294-10795",
+      "figmaNode": "294:10795",
+      "fixture": "offline",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-262-3124",
+      "figmaNode": "262:3124",
+      "fixture": "reader",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-262-3154",
+      "figmaNode": "262:3154",
+      "fixture": "reader",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-262-3211",
+      "figmaNode": "262:3211",
+      "fixture": "offline",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-262-3242",
+      "figmaNode": "262:3242",
+      "fixture": "offline",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-264-2991",
+      "figmaNode": "264:2991",
+      "fixture": "reader",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-294-10858",
+      "figmaNode": "294:10858",
+      "fixture": "minh",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-294-10920",
+      "figmaNode": "294:10920",
+      "fixture": "linh",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-294-10975",
+      "figmaNode": "294:10975",
+      "fixture": "minh",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-262-3273",
+      "figmaNode": "262:3273",
+      "fixture": "linh",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-262-3322",
+      "figmaNode": "262:3322",
+      "fixture": "linh",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-262-3354",
+      "figmaNode": "262:3354",
+      "fixture": "minh",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-262-3386",
+      "figmaNode": "262:3386",
+      "fixture": "minh",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-262-3416",
+      "figmaNode": "262:3416",
+      "fixture": "an",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-262-3461",
+      "figmaNode": "262:3461",
+      "fixture": "linh",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-262-3492",
+      "figmaNode": "262:3492",
+      "fixture": "linh",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-262-3522",
+      "figmaNode": "262:3522",
+      "fixture": "linh",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-262-3553",
+      "figmaNode": "262:3553",
+      "fixture": "linh",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-262-3594",
+      "figmaNode": "262:3594",
+      "fixture": "minh",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-262-3624",
+      "figmaNode": "262:3624",
+      "fixture": "minh",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-262-3654",
+      "figmaNode": "262:3654",
+      "fixture": "minh",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-262-3686",
+      "figmaNode": "262:3686",
+      "fixture": "minh",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-262-3717",
+      "figmaNode": "262:3717",
+      "fixture": "minh",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-262-3749",
+      "figmaNode": "262:3749",
+      "fixture": "linh",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-262-4217",
+      "figmaNode": "262:4217",
+      "fixture": "an",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-262-4247",
+      "figmaNode": "262:4247",
+      "fixture": "an",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-264-3583",
+      "figmaNode": "264:3583",
+      "fixture": "minh",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-264-3620",
+      "figmaNode": "264:3620",
+      "fixture": "linh",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-264-3659",
+      "figmaNode": "264:3659",
+      "fixture": "linh",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-264-3687",
+      "figmaNode": "264:3687",
+      "fixture": "minh",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-264-3722",
+      "figmaNode": "264:3722",
+      "fixture": "minh",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-294-10418",
+      "figmaNode": "294:10418",
+      "fixture": "tutor",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-262-4500",
+      "figmaNode": "262:4500",
+      "fixture": "tutor",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-262-4535",
+      "figmaNode": "262:4535",
+      "fixture": "tutor",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-262-4567",
+      "figmaNode": "262:4567",
+      "fixture": "tutor",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-262-4598",
+      "figmaNode": "262:4598",
+      "fixture": "tutor",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-262-4629",
+      "figmaNode": "262:4629",
+      "fixture": "tutor",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-262-4659",
+      "figmaNode": "262:4659",
+      "fixture": "tutor",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-262-4690",
+      "figmaNode": "262:4690",
+      "fixture": "tutor",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-262-4722",
+      "figmaNode": "262:4722",
+      "fixture": "tutor",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-262-4754",
+      "figmaNode": "262:4754",
+      "fixture": "tutor",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-262-4791",
+      "figmaNode": "262:4791",
+      "fixture": "tutor",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-262-4905",
+      "figmaNode": "262:4905",
+      "fixture": "tutor",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-264-3785",
+      "figmaNode": "264:3785",
+      "fixture": "tutor",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-264-3819",
+      "figmaNode": "264:3819",
+      "fixture": "linh",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-294-10427",
+      "figmaNode": "294:10427",
+      "fixture": "linh",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-294-11037",
+      "figmaNode": "294:11037",
+      "fixture": "linh",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-294-11220",
+      "figmaNode": "294:11220",
+      "fixture": "linh",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-262-3779",
+      "figmaNode": "262:3779",
+      "fixture": "linh",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-262-3821",
+      "figmaNode": "262:3821",
+      "fixture": "linh",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-262-3851",
+      "figmaNode": "262:3851",
+      "fixture": "linh",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-262-3934",
+      "figmaNode": "262:3934",
+      "fixture": "linh",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-262-3965",
+      "figmaNode": "262:3965",
+      "fixture": "linh",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-262-3997",
+      "figmaNode": "262:3997",
+      "fixture": "linh",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-262-4028",
+      "figmaNode": "262:4028",
+      "fixture": "linh",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-262-4059",
+      "figmaNode": "262:4059",
+      "fixture": "linh",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-262-4096",
+      "figmaNode": "262:4096",
+      "fixture": "linh",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-262-4127",
+      "figmaNode": "262:4127",
+      "fixture": "linh",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-262-4157",
+      "figmaNode": "262:4157",
+      "fixture": "linh",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-262-4395",
+      "figmaNode": "262:4395",
+      "fixture": "linh",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-262-4408",
+      "figmaNode": "262:4408",
+      "fixture": "linh",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-262-4420",
+      "figmaNode": "262:4420",
+      "fixture": "linh",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-262-4428",
+      "figmaNode": "262:4428",
+      "fixture": "linh",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-262-4469",
+      "figmaNode": "262:4469",
+      "fixture": "linh",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-262-4912",
+      "figmaNode": "262:4912",
+      "fixture": "linh",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-264-4080",
+      "figmaNode": "264:4080",
+      "fixture": "linh",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "REF-264-4120",
+      "figmaNode": "264:4120",
+      "fixture": "linh",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "VAR-147-1775",
+      "figmaNode": "147:1775",
+      "fixture": "linh",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "VAR-147-1807",
+      "figmaNode": "147:1807",
+      "fixture": "linh",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "VAR-147-1840",
+      "figmaNode": "147:1840",
+      "fixture": "linh",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "VAR-147-1871",
+      "figmaNode": "147:1871",
+      "fixture": "linh",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "VAR-147-2127",
+      "figmaNode": "147:2127",
+      "fixture": "linh",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "VAR-147-2160",
+      "figmaNode": "147:2160",
+      "fixture": "linh",
+      "verdict": "PENDING_NATIVE"
+    },
+    {
+      "id": "VAR-147-2192",
+      "figmaNode": "147:2192",
+      "fixture": "linh",
+      "verdict": "PENDING_NATIVE"
+    }
+  ],
+  "evidenceDefaults": {
+    "candidateCommit": null,
+    "buildId": null,
+    "reviewer": null,
+    "evidence": null
+  },
+  "integrationBaseline": "e87c3f238a840f76041af8af7ba3187c39fc3882"
+}

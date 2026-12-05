@@ -79,6 +79,23 @@ Deleted fixture rows may be recreated on re-seed; existing edits/statuses/passwo
 `npm run test:seed` creates a uniquely named disposable database on the configured **local** PostgreSQL server, applies migrations, seeds twice, checks preservation/counts, and exercises all seven exercise modes plus ownership, community, rewards and Tutor APIs. It requires a local DB role with permission to create databases, builds the backend, uses the local Tutor, and removes only its own test DB. It never resets the configured project database. Other checks: [TESTING](TESTING.md).
 
 
+## December backend fixtures and native states (#79–#85)
+
+Showcase uses the same deliberately public local password as the other fixture accounts. It is a dedicated synthetic learner, not a copy of an ordinary account. Its selection, saved writing sample/version-bound review and dictation result use stable fixture keys and preserve edits on re-seed. Linh/Minh/An/New retain their existing roles. New remains the empty/onboarding account; use a newly registered account for destructive tests. A fresh ordinary account has no enrollments or tool/writing results.
+
+The 117 primary / 209 reference / 7 variant fixture mapping is in [fixture mapping](qa/2026-12-03-backend-fixtures.json), derived from the pinned #66 manifest. `fixture available` is not a visual/functional PASS. Every mapping remains pending native capture/review. The mapping records DB, API-error and device-only states separately.
+
+Native fixture setup (on a test device, repeated for account B):
+
+1. Install a bundled demo APK and configure a reachable backend. For the USB build use `adb reverse tcp:4000 tcp:4000`; Metro/8081 is unnecessary. A LAN/hotspot build must embed that backend address before building.
+2. Sign in, download a lesson/story with available media and wait for ready. Capture ready/cancel/retry/remove/interrupted-transfer states, then cold-start in airplane mode. Also test an empty library; do not create fake PostgreSQL download/recording rows.
+3. Pick the checked-in CSV/JSON, exclude invalid/unselected rows, then verify imported rows in the owned deck. Test microphone allow/deny/permanently-denied, record/play locally, and delete the recording.
+4. Save reading progress offline; reconnect and explicitly sync/reset. Sign out/switch accounts and verify downloads/drafts/recordings do not cross account boundaries.
+5. Revoke the current token from another session for expiry recovery. Invalid input/404/409 use the API smoke suite; 5xx/timeouts need a controlled local proxy/service interruption. They are request/device states, not seeded persistent errors.
+6. Exercise notification consent combinations and private-group/other-account/deleted-target cases using disposable learners, restoring fixture preferences afterward. Provider-dependent speech/writing/Tutor claims remain blocked until that capability is implemented and tested.
+
+Automatic speaking/writing evaluation and final FE integrations (#68–#74) remain open; no fixture or self-assessment label approves those deviations.
+
 ## Community/League demo expansion (#81)
 
 A fresh seed now has six presenter accounts plus29 **period-scoped synthetic learners**, giving Showcase a30-member cohort. League names are demo labels, XP derives from their completed lessons with source answer records, and Showcase sits near the Top10 cutoff on a fresh fixture. Previous-season results are generated through the actual settlement path. Cohort membership/rank are not frontend samples. Existing presenter preferences/passwords/edits stay intact; each new UTC week gets period-namespaced peers so replaying seed twice in one week does not duplicate users or move already-promoted learners into the wrong tier. Old cohorts/results remain historical. On an already-used database, fixture joins share the League lock and fill only the available places; existing memberships stay in place and no cohort exceeds30. A fixture's dedicated activity dates refresh; this does not fabricate activity for ordinary accounts.

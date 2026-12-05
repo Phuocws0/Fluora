@@ -2,7 +2,19 @@ import { Router } from "express";
 import * as controller from "./practice.controller.js";
 import { requireUser } from "../../http/auth.js";
 
+import * as sessions from "./sessions.controller.js";
+
 const practiceRouter = Router();
+practiceRouter.get("/practice/sessions", requireUser, sessions.sessions);
+practiceRouter.post("/practice/sessions", requireUser, sessions.createSession);
+practiceRouter.get("/practice/sessions/:sessionId", requireUser, sessions.session);
+practiceRouter.delete("/practice/sessions/:sessionId", requireUser, sessions.deleteSession);
+practiceRouter.get("/writing-drafts", requireUser, sessions.drafts);
+practiceRouter.post("/writing-drafts", requireUser, sessions.createDraft);
+practiceRouter.get("/writing-drafts/:draftId", requireUser, sessions.draft);
+practiceRouter.post("/writing-drafts/:draftId/versions", requireUser, sessions.reviseDraft);
+practiceRouter.post("/writing-drafts/:draftId/reviews", requireUser, sessions.reviewDraft);
+practiceRouter.delete("/writing-drafts/:draftId", requireUser, sessions.deleteDraft);
 practiceRouter.get("/practice", requireUser, controller.practice);
 practiceRouter.get("/practice/review-items", requireUser, controller.reviewItems);
 practiceRouter.post("/practice/review-items", requireUser, controller.createReviewItem);
@@ -27,6 +39,7 @@ practiceRouter.post("/vocabulary/import/preview", requireUser, controller.previe
 practiceRouter.post("/vocabulary/import", requireUser, controller.importCards);
 practiceRouter.get("/stories", controller.stories);
 practiceRouter.get("/stories/:storyId", controller.getStory);
+practiceRouter.post("/stories/:storyId/comprehension", requireUser, sessions.comprehension);
 practiceRouter.get("/stories/:storyId/progress", requireUser, controller.getProgress);
 practiceRouter.put("/stories/:storyId/progress", requireUser, controller.saveProgress);
 practiceRouter.delete("/stories/:storyId/progress", requireUser, controller.resetProgress);

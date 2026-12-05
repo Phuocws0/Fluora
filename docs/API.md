@@ -40,12 +40,14 @@ Common statuses: `400` invalid input, `401` missing/invalid session, `403` actio
 | `POST /api/users/me/data-exports` | Implemented | Create a ready local export job → `{exportId,status:"ready"}` | `401`, `500` |
 | `GET /api/users/me/data-exports` | Implemented | List the learner's export jobs → `{exports:[...]}` | `401` |
 | `GET /api/users/me/data-exports/:exportId` | Implemented | Read export status/details → `{export}` | `400`, `401`, `404` |
-| `GET /api/users/me/data-exports/:exportId/download` | Implemented | Download JSON attachment → `{version:3,generatedAt,user}`; includes account, learning, practice, community, group, room, achievement, quest, reward, wallet, and tutor records owned by the learner | `400`, `401`, `404`, `409` if not ready |
+| `GET /api/users/me/data-exports/:exportId/download` | Implemented | Download JSON attachment → `{version:4,generatedAt,semantics,user}`; includes account, learning, practice, community, group, room, achievement, quest, reward, wallet, and tutor records owned by the learner | `400`, `401`, `404`, `409` if not ready |
 | `DELETE /api/users/me/data-exports/:exportId` | Implemented | Cancel/delete an export job → `{deleted:true}` | `400`, `401`, `404` |
 
 Account deletion requires explicit confirmation and removes the user's personal records across every domain (sessions, settings, placement, support, exports, practice, activity, community, wallet, and tutor rows). It does not delete curated content or other learners' records. Before deleting, the backend promotes the earliest-joined other member of each group the learner owns (or deletes the group when nobody else is left) and gives the learner's hosted rooms to that group's owner.
 
 Data exports exclude password hashes, Google subject IDs, sessions, and authentication-token hashes. Friend-request, notification, group, room, peer-review, achievement, quest, redemption, wallet, tutor chat/message, and tutor note records are included for the requesting learner; shared content includes only the context needed to understand the learner's own record.
+
+Export v4 also includes username/profile-setup state, nullable Terms/Privacy versions and acceptance times, enrollments, writing versions/reviews, practice results, League state/membership and weekly-summary delivery status. Tutor chat/message versions, reply provenance and note source versions are retained; operational send-intent hashes/tombstones and gateway credentials are excluded. Each download uses one PostgreSQL repeatable-read snapshot at download time. Jobs are ready immediately in this local implementation, remain until cancelled/account deletion, and cancellation deletes the job (`404` on repeated cancel/download). Retry creates a new job; no background worker, retention timer or hidden stored archive is implied.
 
 ### Implemented session and account behavior
 
@@ -61,7 +63,7 @@ Data exports exclude password hashes, Google subject IDs, sessions, and authenti
 - **API-wide errors:** malformed JSON returns `400 VALIDATION_ERROR`, an oversized body returns `413 PAYLOAD_TOO_LARGE`, and an unknown `/api` path returns `404 NOT_FOUND`, all in the standard error shape.
 - There is no rate limiting for this local demo.
 
-Exports are marked ready immediately and assembled from current records when downloaded; no background job or external storage is used. A non-ready job returns `409 CONFLICT`.
+Exports are marked ready immediately and assembled in a PostgreSQL repeatable-read transaction at download time; they are consistent current-data snapshots, not snapshots at request time. Version 4 adds enrollments, writing drafts/versions/reviews, practice/comprehension sessions, export job metadata, and all identity consent fields. Jobs persist until cancellation/account deletion; there is no automatic expiry or background storage. Retry means creating a new job. DELETE removes the job immediately; repeated cancel or later download returns `404`. Device files/recordings are excluded and require FE cleanup. No background job or external storage is used. A non-ready job returns `409 CONFLICT`.
 
 ### Learner settings
 
@@ -121,26 +123,26 @@ Course, unit, lesson, story, study-tool, help, and reward definitions are curate
 
 | Method / path | Status | Purpose; request → response | Errors |
 | --- | --- | --- | --- |
-| `GET /api/home` | Partial | Home cards and continue-learning summary → `{course,progress,streak,wallet}` | `401` |
+| `GET /api/home` | Implemented | Home cards and continue-learning summary → `{course,progress,streak,wallet}` | `401` |
 | `GET /api/courses` | Implemented | Published course catalog → `{courses:[{id,slug,title,description,language,level,estimatedMinutes,unitCount,lessonCount,learningPaths}]}` | `500` |
 | `GET /api/courses/:courseId` | Implemented | Course overview and ordered syllabus units/lessons → `{course:{...,units:[...],learningPaths:[...]}}` | `400`, `404`, `500` |
 | `GET /api/courses/:courseId/units` | Implemented | Ordered unit catalog with lesson counts → `{units:[{id,slug,title,description,order,lessonCount}]}` | `400`, `404`, `500` |
 | `GET /api/units/:unitId` | Implemented | Unit overview, course summary, and ordered lessons → `{unit:{...,course,lessons:[...]}}` | `400`, `404`, `500` |
 | `GET /api/lessons/:lessonId` | Implemented | Lesson, ordered exercises, public exercise content/options, and course/unit summaries → `{lesson:{...,exercises:[...]}}` | `400`, `404`, `500` |
 | `GET /api/lessons/search?query=&level=&skill=&minutes=` | Implemented | Accent-insensitive title/description search and filters by level, skill, or maximum duration in minutes → `{lessons:[...]}` | `400`, `500` |
-| `GET /api/learning-paths` | Implemented | Published path metadata, outcomes, and linked course → `{paths:[...]}` | `500` |
+| `GET /api/learning-paths` | Implemented | Published path metadata, outcomes, versioned-in-Git `syllabus:[{week,title,deliverable,lessonSlugs}]`, and linked course → `{paths:[...]}` | `500` |
 | `GET /api/learning-paths/compare?ids=<id1>,<id2>` | Implemented | Compare at least two distinct path IDs, returned in request order → `{paths:[...]}` | `400`, `404`, `500` |
-| `GET /api/enrollments` | Planned | Read current learner's selected courses → `{enrollments:[...]}` | `401` |
-| `POST /api/enrollments` | Planned | Select/enroll in a course; `{courseId}` → `{enrollment}` | `401`, `404`, `409` |
-| `PATCH /api/enrollments/:enrollmentId` | Planned | Update learner-owned enrollment selection/state; changed fields → `{enrollment}` | `400`, `401`, `404` |
-| `DELETE /api/enrollments/:enrollmentId` | Planned | Unenroll from a course → `{deleted:true}` | `401`, `404` |
+| `GET /api/enrollments` | Implemented | Read owned enrollments, each with course/path, `selected` and `available` → `{enrollments:[...]}` | `401` |
+| `POST /api/enrollments` | Implemented | Enroll and select a published course, optional matching path; `{courseId,pathId?}` → `201 {enrollment}`; deselects previous selection atomically | `400`, `401`, `404`, `409 ALREADY_ENROLLED` |
+| `PATCH /api/enrollments/:enrollmentId` | Implemented | Update `{selected?:boolean,pathId?:UUID|null}`; `false` clears selection and `null` clears the path while retaining enrollment → `{enrollment}` | `400`, `401`, `404` |
+| `DELETE /api/enrollments/:enrollmentId` | Implemented | Unenroll from a course → `{deleted:true}` | `401`, `404` |
 | `GET /api/placement/questions?version=1\|2` | Implemented | Public question bank → `{version,submissionId,questions:[{id,skill,prompt,options:[{id,label}]}]}`. Omitted version remains v1 for existing clients; new Figma placement requests v2 explicitly. A fresh UUID identifies each test. A resumed test keeps its saved UUID and question-set version. | `400` unsupported version |
 | `POST /api/placement/check` | Implemented | Check one `{questionId,optionId}` from either supported set → `{correct:false}` or `{correct:true,explanation}`. The explanation is English learning material. This public check writes no attempt. The app retains the first checked answer for each question when a learner retries. | `400` |
 | `GET /api/placement/attempts` | Implemented | Read the learner's placement history, newest first → `{attempts:[{id,level,skillBaseline,questionSetVersion,createdAt}]}` | `401` |
 | `POST /api/placement/attempts` | Implemented | Submit `{answers:[{questionId,optionId}],submissionId?,questionSetVersion?}` (v1: 1–10; v2: 1–5; no repeats). Omitted version means v1. → `{attemptId,level,skillBaseline:[{skill,score,correct,total}]}`. Guest scoring returns `200` and `attemptId:null`. Signed-in submissions return `201`. Replaying the same UUID, version, and answers for one account returns its stored result. Omitting the UUID creates a new attempt. The level is a suggestion. | `400`, `409 PLACEMENT_CONFLICT` when answers/version differ on replay |
 | `GET /api/progress` | Implemented | Read completion, XP, streak, and gems → `{completedLessons,currentStreak,xp,gems}` | `401` |
 | `POST /api/lessons/:lessonId/complete` | Implemented | Record lesson completion → `{lessonId,completedAt,xpEarned}` | `401`, `404`, `409` |
-| `GET /api/learning/skill-baseline` | Implemented | Read level and confidence by skill → `{level,skills:[{skill,confidence,attempts}],source:"answers"|"placement"}`. Derived from recorded answers; a learner with no answers gets the latest placement attempt (level from `settings.startingLevel` when set). | `401`, `404` (no answers and no placement) |
+| `GET /api/learning/skill-baseline` | Implemented | Read level and confidence by skill → `{level,skills:[{skill,confidence,attempts}],source:"answers"|"placement"|"none"}`. Derived from recorded answers; a learner with no answers gets the latest placement attempt (level from `settings.startingLevel` when set). | `401` |
 | `GET /api/analytics/weekly` | Implemented | Weekly XP/activity chart → `{days:[...],summary}` | `401` |
 | `GET /api/learning/evidence` | Implemented | Read can-do goals and attached samples → `{goals:[{id,slug,title,skill,description,evidence:[...]}]}`. Goals have no `code` or `level` field. | `401` |
 | `POST /api/learning/evidence` | Implemented | Attach a completed learning sample; `{goalId,kind,summary,reference?}` → `{evidence}` | `400`, `401`, `404` |
@@ -152,9 +154,15 @@ Course, unit, lesson, story, study-tool, help, and reward definitions are curate
 | `GET /api/learning/misconceptions` | Implemented | Read recurring error patterns derived from answers → `{items:[...]}` | `401` |
 | `PATCH /api/learning/misconceptions/:itemId` | Implemented | Dismiss/restore a learner's misconception card; `{dismissed}` → `{item}` | `400`, `401`, `404` |
 
-Issue #27 implements core learning activity persistence. Private routes use the verified bearer session from issue #3 and return `401` without one. `GET /api/home` selects the first published course with an unfinished lesson (ordered by course order/title); if all are complete it returns the first course for review. Explicit enrollment selection is still planned. It returns XP/streak from completions, and the real gem balance from the wallet ledger. The mobile completed-course state offers Practice/review rather than claiming another new lesson exists. Its `progress` includes `lastCompletedLesson` and `completedLessonIds:string[]`, so mobile can select the first unfinished lesson even when lessons were completed out of order. `GET /api/progress` returns the same derived gem balance.
+Issue #27 implements core learning activity persistence. Private routes use the verified bearer session from issue #3 and return `401` without one. `GET /api/home` selects the first published course with an unfinished lesson (ordered by course order/title); if all are complete it returns the first course for review. A selected available enrollment takes precedence, including when its course is complete. Home adds `selection:{enrollmentId,pathId,available}|null`. If its course/path is unpublished, it retains the enrollment for management, returns `available:false`, and uses the ordered catalog fallback. Deleting a course cascades its enrollments; deleting a path clears `pathId`. No progress is removed when unenrolling. Selection writes are serialized per account and a partial unique index prevents two selected rows. It returns XP/streak from completions, and the real gem balance from the wallet ledger. The mobile completed-course state offers Practice/review rather than claiming another new lesson exists. Its `progress` includes `lastCompletedLesson` and `completedLessonIds:string[]`, so mobile can select the first unfinished lesson even when lessons were completed out of order. `GET /api/progress` returns the same derived gem balance.
 
 The implemented course, unit, lesson, and learning-path reads are public curated content and do not require authentication. The course detail response is the course syllabus. Lesson responses omit exercise answer keys, correctness flags, and feedback explanations; those remain server-side until an answer is submitted.
+
+### Calendar and baseline source fields (#79)
+
+`GET /api/learning/calendar?end=YYYY-MM-DD&days=91` returns `{timezone:"UTC",startsAt,endsAt,days:[{date,completedLessons,xp,answers,reviews,storiesCompleted,studyMinutes:null}],source:"persisted_activity",durationSource:null}`. Backend database connections pin UTC, including timestamp defaults. Range defaults to 91 days ending today; 1–366 days, inclusive UTC dates, exclusive `endsAt`. Invalid dates/ranges or repeated query values return `400`. Empty days are zero-filled. XP/completion dates match streak/quests/weekly analytics UTC definitions. Story counts use completed reading rows last updated that day (a mutable current record, as with story quests); they are not immutable read events. Planned durations and lesson estimates are never reported as measured study minutes.
+
+Skill baseline adds `correct`/`total` denominators to existing skill rows and `axes:[{skill,confidence:number|null,correct,total,available}]` for vocabulary, grammar, reading, listening, speaking and writing. Unobserved axes have null confidence; no answers/placement returns `200 {level:null,skills:[],axes,source:"none"}`. Placement uses the latest attempt; answer confidence uses all submitted answer attempts, including repetitions and explicitly self-assessed speaking results. Neither is a standardized proficiency certificate. Existing mobile empty-state handling supports `none`.
 
 ## Planner and practice
 
@@ -176,7 +184,7 @@ The implemented course, unit, lesson, and learning-path reads are public curated
 | `DELETE /api/practice/review-items/:itemId` | Implemented | Delete a custom item or dismiss a derived mistake without changing answer history → `{deleted:true}` | `401`, `404` |
 | `POST /api/practice/review-items/:itemId/answers` | Implemented | Append a review outcome; `{correct:boolean}` → `{result,nextReviewAt}` | `400`, `401`, `404` |
 | `GET /api/study-tools` | Implemented | List the local demo's curated tool metadata → `{tools:[{id,title,kind}]}` | `401` |
-| `GET /api/study-tools/:toolId` | Implemented | Read one supported tool's curated metadata → `{tool:{id,title,kind}}` | `401`, `404` |
+| `GET /api/study-tools/:toolId` | Implemented | Read one tool → `{tool:{id,title,kind,contentVersion,content,storage}}`; version 1 content includes mode-specific prompts, device-TTS audio metadata, transcripts, grammar/word relations, situations and guided writing sample | `401`, `404` |
 | `GET /api/dictionary?query=` | Implemented | Look up one word in the local demo dictionary → `{entry:{word,definition,example}}` | `400`, `401`, `404` |
 
 Answer payloads use `{answer:{kind,...}}`: `choice` needs `optionId`; `sentence_tiles` needs `tokens`; `transcript_gap`/`dictation` need `text`; `matching` needs `pairs`; `speaking` needs a client-produced `transcript` and integer `score` from 0 to 100. Unknown fields, including raw audio, are rejected. Lesson completion requires at least one answer for every exercise. Its first response includes earned XP and `alreadyCompleted:false`; repeats return `xpEarned:0` and `alreadyCompleted:true`. Planner dates use `YYYY-MM-DD`, times use `HH:mm`, and durations are 1–480 minutes. Misconception cards appear after two incorrect answers for an exercise; dismiss/restore changes only the view state.
@@ -213,7 +221,43 @@ Practice, review, vocabulary, bookmark, and reading mutations are scoped to the 
 
 The offline queue, audio recordings, transfer progress, storage limit, and downloaded files are device-local. The mobile app manages create/read/update/remove states locally; no server-side CRUD for device media/downloads is proposed. Account-scoped snapshots include existing course/unit/lesson/story responses and optionally their available media; text-only snapshots omit remote media references. Offline exercise answers are ungraded and are not queued or awarded XP. Reading progress saved offline has an explicit sync action using the existing reading-progress PUT/DELETE endpoints; it does not add an offline API. See [PRACTICE_HANDOFF.md](PRACTICE_HANDOFF.md).
 
-Study-tool endpoints return metadata, not grading or generated feedback. Mobile tools use curated Figma examples with local checks and explicitly labeled self-assessment. The dictionary supports 30 curated terms from `backend/src/features/practice/reference-vocabulary.ts`, also used for demo decks; an unknown word returns `404`. Automatic pronunciation/writing assessment is not implemented.
+Study-tool detail returns versioned curated content and storage/capability metadata; results use the session contracts below. Existing mobile tools still use local samples; FE #71–#74 must consume the new contracts before tool UI acceptance. The dictionary supports 30 curated terms from `backend/src/features/practice/reference-vocabulary.ts`, also used for demo decks; an unknown word returns `404`. Automatic pronunciation/writing assessment is not implemented.
+
+### Tool sessions, writing versions and reading evidence (#80)
+
+All routes below require a bearer session and enforce owner scope (`401`/`404`); invalid input returns `400`, unsupported current content/version returns `409`. Lists return the newest 100 records; exports include all owned records. They never award lesson XP or accept raw audio.
+
+| Method / path | Request → response |
+| --- | --- |
+| `POST /api/practice/sessions` | `{toolId,contentVersion:1,input:{mode,...}}` → `201 {session}`; validates mode/fields and computes result before writing |
+| `GET /api/practice/sessions` | `{sessions:[...]}` with persisted input, result, source, content version and timestamp |
+| `GET /api/practice/sessions/:sessionId` | `{session}` |
+| `DELETE /api/practice/sessions/:sessionId` | `{deleted:true}` |
+| `POST /api/writing-drafts` | `{title (1–120),text (0–5000)}` → `201 {draft}` including immutable text version 1 |
+| `GET /api/writing-drafts` | `{drafts:[...]}` metadata, current version |
+| `GET /api/writing-drafts/:draftId` | `{draft}` including ordered text versions and their reviews |
+| `POST /api/writing-drafts/:draftId/versions` | `{expectedVersion,text,title?}` → `201 {version}`; atomically increments current version, `409 VERSION_CONFLICT` on stale/concurrent save |
+| `POST /api/writing-drafts/:draftId/reviews` | `{version,source:"guided_sample"}` or `{version,source:"self_assessment",rubric:{meaning,grammar,vocabulary,flow}}` → `{review}`; rubric integers 0–4 |
+| `DELETE /api/writing-drafts/:draftId` | `{deleted:true}` cascades versions/reviews |
+| `POST /api/stories/:storyId/comprehension` | `{contentVersion,questionIndex,optionIndex,paragraphIndex}` → `201 {session}` with separate answer/evidence correctness and curated explanation; indexes start at 0 |
+
+`dictation` compares the **whole** sentence, ignoring case, surrounding/repeated whitespace and terminal punctuation; `gap` compares only the missing word. `pairs` takes `word` and `answer` from the published pair. Grammar `verbs` takes `tense`, `subject`, `answer`; word-map `sort` takes all four `groups`, `collocation` takes `answer`; café `order` takes distinct menu `items`; transit `journey` takes ordered `start`/`end`; city `directions` takes a known `destination`. Reference/playback modes have no score. Pronunciation takes `text` and `score:0–100`, always marked `source:"self_assessment"`. Arbitrary input fields/results and stale content versions are rejected without partial writes.
+
+Writing reviews are immutable and bound to exact text/version. Guided annotations apply only to the exact published sample; other text returns `409 SAMPLE_MISMATCH`. Free writing can be stored/revised and explicitly self-assessed. An automatic free-text writing evaluator and automatic pronunciation assessment remain capability blockers for designs claiming those features; guided samples do not waive that requirement. Existing device drafts are not silently uploaded or migrated. Server drafts require explicit FE integration (#73).
+
+Capability/storage matrix for the current contracts (FE integration and visual acceptance remain pending):
+
+| Tool / modes | Content and audio source | Result and storage | Capability still blocking automatic claims |
+| --- | --- | --- | --- |
+| Listening pairs / dictation / gap / conversation | Version 1 transcript, phoneme pair and speaker text; installed device TTS, replay/rate/captions on device | Server curated comparison or ungraded playback; account sessions | Real recorded soundscape/forced alignment is not supplied |
+| Pronunciation sounds / rhythm / studio | Curated mouth guidance, phrase and stress pattern; device TTS and local microphone | Explicit self-assessment; text/score may be stored, raw voice remains device-only | Automatic phoneme/transcription/pronunciation measurement |
+| Writing canvas / annotated / comparison / rubric | Version 1 prompt, exact sample offsets/rewrite and rubric | Server-owned drafts, immutable text versions/review, guided or self-assessed source; legacy device drafts remain local | Automatic free-text writing evaluator |
+| Grammar reference / verbs | Curated tense matrix and subject/verb forms | Reference reads or validated answer session | No external grading provider required for these finite checks |
+| Word map / sorting / collocation / family | Curated relations, categories and combinations | Reference or finite comparison session | Broader dictionary/word graph content beyond the published set |
+| City / café / transit | Curated diagram, menu/currency and one outbound timetable | Derived directions/order total/journey stored in account sessions | Live map/location/transit data is outside these curated exercises |
+| Reader tree / article / dialogue | Seeded paragraphs/questions plus private assessment keys and published content version | Validated answer/evidence session; explicit reading PUT/DELETE sync | FE must submit actual selection/evidence; paragraph-link selection alone is not a correctness check |
+
+Public story snapshots include `contentVersion`/`updatedAt` and comprehension questions, excluding private assessment keys. Curated assessments validate the selected evidence paragraph as well as answer choice. `409 CONTENT_UNAVAILABLE` means the content owner has not published an assessment. Offline content remains readable, but session grading requires online requests and practice sessions do not award XP; pending reading position still uses explicit existing PUT/DELETE sync (last successfully applied write wins). The checked-in seed increments `contentVersion` when title, kind, content or assessment changes, and retains the version on an identical re-seed. Other content-editing workflows must preserve that same versioning rule. Grading an old snapshot returns `409 CONTENT_VERSION_MISMATCH`.
 
 ## League, rewards, community, and notifications
 
@@ -348,7 +392,7 @@ Notifications are system-created; clients can read, update read state, and delet
 
 | Method / path | Status | Purpose; request → response | Errors |
 | --- | --- | --- | --- |
-| `GET /api/help/articles?category=` | Implemented | Read FAQ/help topics → `{articles:[...]}` | `400`, `500` |
+| `GET /api/help/articles?category=&query=` | Implemented | Read FAQ/help topics → `{articles:[...]}` | `400`, `500` |
 | `GET /api/support/requests` | Implemented | Read the learner's own support requests → `{requests:[...]}` | `401` |
 | `POST /api/support/requests` | Implemented | Create a request; `{message,screenshot?,deviceDetails}` → `{request}` | `400`, `401`, `413` |
 | `PATCH /api/support/requests/:requestId` | Implemented | Edit an open request → `{request}` | `400`, `401`, `403`, `404`, `409` |

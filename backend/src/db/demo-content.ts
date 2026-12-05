@@ -1,5 +1,6 @@
 import type { Prisma } from "../generated/prisma/client.js";
 import { prisma } from "./prisma.js";
+import { seedStory } from "./seed-story.js";
 
 type Activity = { type: string; prompt: string; instruction?: string; content: Prisma.InputJsonObject; answerKey: Prisma.InputJsonObject; explanation: string; options?: string[] };
 type DemoLesson = { slug: string; title: string; skill: string; exercises: Activity[] };
@@ -71,7 +72,7 @@ export async function seedAdditionalContent() {
         }
       }
     }
-    const path = { courseId: course.id, slug: `${data.slug}-path`, title: data.title, summary: data.description, careerGoal: courseIndex ? "Work and study communication" : "Everyday communication", targetLanguage: "English", level: data.level, estimatedMinutes: 40, estimatedWeeks: 2, outcomes: data.units.map(u => u.title), order: courseIndex + 3, isPublished: true };
+    const path = { courseId: course.id, slug: `${data.slug}-path`, title: data.title, summary: data.description, careerGoal: courseIndex ? "Work and study communication" : "Everyday communication", targetLanguage: "English", level: data.level, estimatedMinutes: 40, estimatedWeeks: 2, outcomes: data.units.map(u => u.title), syllabus: data.units.map((unit, index) => ({ week: index + 1, title: unit.title, deliverable: `Demonstrate: ${unit.lessons.map(lesson => lesson.title.toLowerCase()).join("; ")}`, lessonSlugs: unit.lessons.map(lesson => lesson.slug) })), order: courseIndex + 3, isPublished: true };
     await prisma.learningPath.upsert({ where: { slug: path.slug }, create: path, update: path });
     const first = await prisma.lesson.findFirstOrThrow({ where: { unit: { courseId: course.id } }, orderBy: [{ unit: { order: "asc" } }, { order: "asc" }], select: { id: true, exercises: { orderBy: { order: "asc" }, take: 1, select: { id: true, prompt: true, options: { orderBy: { order: "asc" }, select: { id: true, label: true } } } } } });
     const mission = { slug: `${data.slug}-mission`, title: courseIndex ? "Share your opinion" : "Make a plan", description: "Complete the first lesson of this course to earn a passport stamp.", requiredLessonId: first.id };
@@ -83,6 +84,6 @@ export async function seedAdditionalContent() {
       comprehension: [{ question: courseIndex ? "How did the team find a solution?" : "Where will the learners meet?", options: courseIndex ? ["By discussing their ideas", "By refusing to listen"] : ["At the library", "At the station"] }],
       challenge: { lessonId: first.id, exerciseId: first.exercises[0].id, prompt: first.exercises[0].prompt, options: first.exercises[0].options },
     } };
-    await prisma.story.upsert({ where: { slug: story.slug }, create: story, update: story });
+    await seedStory({ ...story, assessment: [{ optionIndex: 0, evidenceParagraphs: courseIndex ? [2] : [0], explanation: courseIndex ? "The team shared opinions politely and decided together." : "Mai suggests meeting at the library." }] });
   }
 }

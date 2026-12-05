@@ -12,6 +12,6 @@ if (!databaseUrl) {
   throw new Error("DATABASE_URL is required to start the backend.");
 }
 
-const adapter = new PrismaPg({ connectionString: databaseUrl });
+const adapter = new PrismaPg({ connectionString: databaseUrl, options: "-c timezone=UTC" });
 
 export const prisma = new PrismaClient({ adapter });
