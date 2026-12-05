@@ -1,5 +1,7 @@
 # QA #67 — auth, onboarding và placement
 
+**Nghiệm thu cuối 2026-12-05:** xem mục **Corrective acceptance and scoped sign-off** cuối báo cáo. Các bản ghi candidate bên dưới được giữ theo đúng commit lịch sử; kết luận cũ coi ba lỗi native là non-blocking đã được sửa.
+
 **Nhánh:** `feat/issue-67-auth-onboarding`
 
 **Base đã tích hợp:** PR #86 merge tại `0af4a4f`
@@ -168,7 +170,7 @@ Fresh-account run on BlueStacks at 540×1266 px = 360 dp, density 240, font scal
 | Frame 80 profile (VI) | [360-frame80-vi](issue-67/postmerge/360-frame80-vi.png) | Vietnamese title wraps; all fields and CTA remain visible, no horizontal clipping. |
 | Frame 80 keyboard | [360-frame80-keyboard](issue-67/postmerge/360-frame80-keyboard.png) | CTA stays above the on-screen keyboard while editing the name. |
 | Frame 82 account ready (EN) | [360-frame82](issue-67/postmerge/360-frame82.png) | Mascot, both summary cards and the CTA fit. |
-| Frame 82 account ready (VI) | [360-frame82-vi](issue-67/postmerge/360-frame82-vi.png) | Title wraps to two lines; cards and CTA visible. **Find my level** stays English in the Vietnamese UI — minor localization gap, not a layout break. |
+| Frame 82 account ready (VI) | [360-frame82-vi](issue-67/postmerge/360-frame82-vi.png) | Title wraps to two lines; cards and CTA visible. **FAIL on 9df3129:** primary CTA stays English in the Vietnamese UI; fixed and rechecked in the corrective acceptance below. |
 | Verified confirmation | [360-verified](issue-67/postmerge/360-verified.png) | Confirmation copy and **Continue setup** fit. |
 | Placement intro | [360-placement-intro](issue-67/postmerge/360-placement-intro.png) | Copy and **Start placement test** fit. |
 | Placement question | [360-placement-question](issue-67/postmerge/360-placement-question.png) | Four options and the results CTA fit; disabled sage CTA and selected state render correctly. |
@@ -177,11 +179,11 @@ Fresh-account run on BlueStacks at 540×1266 px = 360 dp, density 240, font scal
 | Daily rhythm (EN) | [360-daily-rhythm](issue-67/postmerge/360-daily-rhythm.png) | Budget ring, three time cards and fixed **Choose a time** CTA fit. |
 | Daily rhythm (VI) | [360-daily-rhythm-vi](issue-67/postmerge/360-daily-rhythm-vi.png) · [after scroll](issue-67/postmerge/360-daily-rhythm-vi-scrolled.png) | Title wraps; the selected card's subtitle sits partly behind the fixed CTA on first paint. Scrolling reveals it, so the content is reachable and the CTA stays fixed. Recorded as scroll behaviour, not a blocker. |
 | Study reminder / step 6 | [360-study-reminder](issue-67/postmerge/360-study-reminder.png) | Reminder times and CTA fit; the **Active Practice Days** chips sit under the fixed CTA until scrolled. App-only step, not node 264-2213. |
-| Learning promise / step 7 (EN) | [360-learning-promise](issue-67/postmerge/360-learning-promise.png) · [companion](issue-67/postmerge/360-learning-promise-companion.png) | Promise input, counter and suggestions fit; the Flo companion picker is below the fixed CTA and reachable by scrolling. |
+| Learning promise / step 7 (EN) | [360-learning-promise](issue-67/postmerge/360-learning-promise.png) · [companion](issue-67/postmerge/360-learning-promise-companion.png) | Promise input, counter and suggestions fit. **FAIL on 9df3129:** companion name/role overflow horizontally at this size; corrected in the follow-up below. Scrolling itself is expected for this long form. |
 | Learning promise / step 7 (VI) | [360-learning-promise-vi](issue-67/postmerge/360-learning-promise-vi.png) | Title wraps; suggestion cards extend under the fixed CTA and scroll reaches the companion section. No horizontal clipping. |
-| Learning promise keyboard | [360-learning-promise-keyboard](issue-67/postmerge/360-learning-promise-keyboard.png) | Keyboard covers the **Continue** CTA until dismissed; the promise field stays editable. |
+| Learning promise keyboard | [360-learning-promise-keyboard](issue-67/postmerge/360-learning-promise-keyboard.png) | **FAIL on 9df3129:** keyboard covers **Continue**. Dismissing the IME is a workaround, not a pass of the issue CTA criterion. Corrective acceptance is below. |
 
-Observed but not blockers at this size: fixed CTA footer overlaying the tail of scrollable content on daily rhythm (VI), step 6 and step 7, all reachable by scroll; frame 82 `Find my level` remains untranslated in Vietnamese. No unreachable controls or horizontal overflow were found on the changed screens.
+Review correction: the original run found three blockers: the step-7 IME-hidden CTA, horizontal companion role overflow, and untranslated frame-82 primary CTA. The earlier blanket no-overflow/non-blocking conclusion was incorrect. Ordinary vertical scrolling through long forms remains expected; it does not excuse hidden actions or horizontal clipping.
 
 ### Remaining differences and decision
 
@@ -200,3 +202,41 @@ Observed but not blockers at this size: fixed CTA footer overlaying the tail of 
 - [Keyboard capture](issue-67/postmerge/360-keyboard.png) shows the sign-in CTA reachable at 360 dp / 130% text.
 
 Workspace typecheck passed. Backend build and the 84 unit tests were re-run on the final tree; Identity checks use the isolated QA database. The PR for `fix/67-postmerge-acceptance` remains open for reviewer sign-off of the recorded remaining differences.
+
+## Corrective acceptance and scoped sign-off — 2026-12-05
+
+### Candidate và phạm vi thay đổi
+
+- Code cuối: `79f3afebe7681f1d22f0b9602823e4949053dc13`, gồm `03149d7` (Android keyboard avoidance, companion wrapping, CTA frame 82) và `79f3afe` (các nhãn/counter/kết quả placement v2 tiếng Việt phát hiện thêm khi chạy native).
+- APK standalone `com.fluora.mobile` 1.0.0, ABI x86_64, min SDK 24, target SDK 36, compile SDK 37, **35,899,349 bytes**, SHA-256 **`0dfae3ba6e8e032c8c0ced3ff6947e7845ab91b7ce1982521cbc14645f480559`**. APK QA ký debug, lưu cục bộ; không phải APK ARM64 để cài lên điện thoại.
+- [Provenance](issue-67/corrective/provenance.json): cả 192 file đầu vào build khớp commit; bundle Hermes trong APK khớp output build, và source map khớp chính xác hai file code đã sửa. SHA-256 bundle: `405bd70ceface05d775de15f0e7167a6a22be3ebf55902ffa5b29cb0cce5bc88`.
+- Thiết bị QA mới: Android Emulator / Android 15 API 35, density 240; **390×844 dp / font 1.0** (585×1266 px) và **360×844 dp / font 1.3** (540×1266 px). Metro tắt, cổng 8081 không có listener. API thật dùng PostgreSQL 17 riêng cho QA; không reset hay migrate DB/checkout trình diễn ở `D:\Documents\UI_UX\Fluora`.
+- Auth/register/profile/verification được chạy trên APK `03149d7`; cài đè APK cuối giữ nguyên tài khoản/bản nháp rồi chạy tiếp placement/onboarding. `79f3afe` chỉ bổ sung catalog tiếng Việt; source auth/API/DB không đổi. Video fresh và ảnh loading/reset/error của candidate trước tiếp tục là bằng chứng cho những phần source không đổi, không được ghi lại thành một lượt fresh duy nhất của APK mới.
+
+### Kết quả native mới
+
+| Ca | Bằng chứng | Kết quả |
+|---|---|---|
+| Frame 82 VI, 360dp/130% | [ảnh](issue-67/corrective/frame82-vi.png) | **PASS** — “Xác định trình độ của tôi” hiển thị đầy đủ; bấm mở placement. |
+| Placement v2 VI | [câu hỏi](issue-67/corrective/placement-question-vi.png), [feedback](issue-67/corrective/placement-feedback-vi.png), [kết quả](issue-67/corrective/placement-result-vi.png) | **PASS** — chạy đủ năm câu, B2; heading/counter/nhãn lựa chọn/CTA/kết quả được dịch. Câu hỏi và lời giải tiếng Anh là nội dung học, được giữ nguyên. |
+| Daily budget VI | [ảnh](issue-67/corrective/daily-budget-vi.png) | **PASS** — mặc định 10 phút / Evening 20:00; nội dung dài cuộn được, CTA dùng được. |
+| Step 7 đang nhập, EN và VI, 360dp/130% | [EN](issue-67/corrective/promise-keyboard-en.png), [VI](issue-67/corrective/promise-keyboard-vi.png), [sau khi bấm](issue-67/corrective/summary-after-ime.png) | **PASS** — xác nhận IME thực sự mở (`mInputShown=true`, `mIsInputViewShown=true`), nhập được nội dung; CTA EN ở y=658–742 px, VI y=625–709 px, trên bàn phím. Bấm thẳng Continue sang summary, không Back/dismiss IME trước. |
+| Companion EN/VI, 360dp/130% | [EN](issue-67/corrective/companions-en-360.png), [VI](issue-67/corrective/companions-vi.png) | **PASS** — cả ba tên/vai trò/mô tả nằm trong card; role xuống dòng khi cần. Chuyển Classic → Mentor thành công; radio và mô tả còn dùng được. |
+| Companion EN, 390dp/100% | [ảnh](issue-67/corrective/companions-en-390.png) | **PASS** — bố cục thường vẫn gọn, không overflow; Mentor được giữ qua lần mở lại. |
+| Lưu onboarding → Home | [summary](issue-67/corrective/summary-390.png), [Home](issue-67/corrective/home.png), [DB](issue-67/corrective/database.json) | **PASS** — B2, goal/budget 10 phút, reminder 20:00, Mentor và nguyên văn cam kết được lưu; profile/email/Terms/Privacy hoàn tất. Chỉ có **một** placement attempt v2 với năm đáp án. |
+| Returning account và cold restart | [video APK mới, 78.3 s](issue-67/corrective/returning-79f3afe.mp4), [đăng nhập với IME](issue-67/corrective/login-keyboard.png), [Home sau đăng nhập](issue-67/corrective/returning-home.png), [Home sau kill/restart](issue-67/corrective/restart-home.png) | **PASS** — đã xóa dữ liệu cục bộ của riêng app QA trước khi đăng nhập lại; vào Home bằng dữ liệu server. Form dài cuộn được ở 360dp/130%; CTA vẫn trên IME. Đối chiếu lại DB giữ nguyên các giá trị ở hàng trước. |
+
+Trong lượt chạy, ánh xạ cổng ADB tạm bị mất. Sau khi áp lại `adb reverse` và retry, API trả 200, app vào Home, bản nháp và dữ liệu đã nhập được giữ nguyên. Thay font hệ thống làm Android tạo lại activity đang mang deep link QA; mở entry root khôi phục đúng step 7, ngôn ngữ và lựa chọn trước đó. Hai tình huống thiết lập môi trường này không được tính là một lượt chạy liên tục không gián đoạn.
+
+### Quyết định review trong phạm vi #67
+
+Theo yêu cầu người dùng tự xử lý để merge/đóng issue, reviewer chấp nhận các điều chỉnh có ý nghĩa sử dụng đã đối chiếu trong bảng Figma ở trên: frame 82 không dẫn ngược về verification đã hoàn tất và không có chevron trên thẻ read-only; modal placement dùng back tròn và CTA riêng; daily rhythm giữ footer chỉ có CTA theo quyết định trước đó. Learning promise là form chỉnh sửa/preset/companion theo CRUD baseline đã duyệt, thay cho thẻ tĩnh của draft Page 10. Các nhãn, thứ bậc, asset, CTA và luồng tương ứng đã được đối chiếu; các khác biệt này là quyết định nghiệm thu cụ thể, không phải tuyên bố pixel parity cho mọi frame.
+
+Ba blocker trong review `9df3129` đã được sửa và chạy lại trên Android. Cuộn dọc qua form dài là hành vi bình thường; không được dùng lý do đó để bỏ qua CTA bị IME che hoặc overflow ngang. Việc xác nhận này chỉ cho scope auth/onboarding/placement của **#67**; ma trận toàn app 117 concepts / 209 references / 7 variants và nghiệm thu thiết bị vật lý vẫn theo **#85**.
+
+### Kiểm tra và tái lập
+
+- Mobile/backend typecheck, backend build, 84/84 unit checks và Android export đã đạt; CI của code cuối [47526246831](https://github.com/Phuocws0/Fluora/actions/runs/47526246831) đạt. Mobile typecheck và 84 unit checks được chạy lại sau bổ sung catalog. Kiểm tra trực tiếp catalog xác nhận VI có bản dịch cho CTA/counter/CEFR, EN và câu hỏi học tiếng Anh không bị thay đổi.
+- Identity acceptance **151 HTTP checks** đạt với database tạm tự tạo/xóa, gồm migration lịch sử, ownership, settings, token/reset và restart. Native dùng DB QA riêng đã migrate/seed; [readout PostgreSQL](issue-67/corrective/database.json) được đối chiếu lại sau khi đăng nhập lại. Không có thay đổi contract/schema trong PR này.
+- Build Windows dùng snapshot code ở thư mục ngắn `D:\f95`, Node 24, JDK 21, `EXPO_PUBLIC_API_URL=http://127.0.0.1:4000`, `NODE_ENV=production`. Sau Expo prebuild, trong `android/app/build.gradle` sinh tự động đặt `android.externalNativeBuild.cmake.buildStagingDirectory = file("D:/f95/z")` và `defaultConfig.externalNativeBuild.cmake.arguments "-DCMAKE_OBJECT_PATH_MAX=245"`. Chạy `gradlew.bat :app:assembleRelease '-PreactNativeArchitectures=x86_64' --max-workers=1`. Build cuối thành công: 530 tasks, 25 executed / 505 up-to-date. Snapshot/Gradle/SDK/APK là tài liệu build cục bộ, không thêm vào source hay dependency của app.
+- Không ghi nhận `AndroidRuntime`/`ReactNativeJS` error của process app sau cold restart cuối. QA dùng learner giả trong DB dùng riêng. Chỉ ảnh, video learner giả và readout đã lọc được commit; không commit credential, token, raw log hay APK.

@@ -1,5 +1,13 @@
 # Current Status
 
+## Issue #67 — scoped native acceptance passed
+
+2026-12-05: PR #95 corrective code `03149d7` / `79f3afe` keeps the onboarding CTA above Android IME, wraps Flo companion name/role inside the card, and finishes Vietnamese frame-82 and placement-v2 navigation/result copy. Existing components/catalog are reused; API/schema/dependencies are unchanged. This entry supersedes the earlier historical #67 “awaits scoped review” notes below.
+
+The minified standalone x86_64 APK passed Android 15/API 35 checks at 390×844 dp and 360dp/130% text, EN/VI keyboard interaction, all three companion cards/selection, five v2 questions → B2, completion → Home, returning sign-in after app-local data clear, and cold restart. PostgreSQL confirms legal consent, verified profile, one v2 attempt/five answers and persisted B2/10-minute goal/10-minute budget/20:00/Mentor/custom promise. All 192 tracked build inputs and changed-file source maps match `79f3afe`; the APK/Hermes hashes, screenshots, controlled reuse of unchanged auth evidence, environmental interruptions, and scoped visual decisions are recorded in the [QA report](qa/issue-67-auth-onboarding.md). Typecheck/build/Android export, 84 unit checks and 151 isolated-DB Identity HTTP checks passed; code CI is green. The presenter checkout/database was untouched.
+
+The three review blockers are resolved in code and native evidence. This is acceptance for #67's auth/onboarding/placement scope, with the recorded approved flow/CRUD adaptations; the whole-app and physical-device release matrix remains under #85.
+
 ## PR #89 — integrated Learning/Practice, export and fixture contracts
 
 2026-12-05: Integrated main e87c3f2, retaining #67 identity/legal fields, #81 League/delivery models and #82 Tutor versions/provenance/tombstones. Export v4 now includes the new enrollment/writing/practice models plus current profile/consent, League and Tutor fields in a repeatable-read snapshot; operational retry hashes, credentials and device recordings remain excluded. The six-presenter/30-member-cohort seed is retained, including private/empty scenarios. Shared story seeding increments contentVersion when content/assessment changes and preserves versions on identical re-seed; old snapshot submissions receive 409.
