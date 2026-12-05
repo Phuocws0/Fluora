@@ -1,16 +1,17 @@
-import { useState } from "react";
-import { ActivityIndicator, StyleSheet, View } from "react-native";
+import { AuthLoading } from "../../features/auth/AuthLoading";
+import { useRef, useState } from "react";
+import { StyleSheet, View } from "react-native";
 import { Link, useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
-import { ApiError } from "../../services/api";
+import { authErrorMessage } from "../../features/auth/auth-error";
 import { useAuth } from "../../features/auth/AuthContext";
-import { getLearnerSettings } from "../../features/onboarding/onboarding.service";
 import { ScreenContainer } from "../../components/ScreenContainer";
 import { font, garden } from "../../features/profile/garden-ui";
 import { LocalizedPressable as Pressable, LocalizedText as Text, LocalizedTextInput as TextInput } from "../../features/i18n/i18n";
 
 export default function LoginScreen() {
   const router = useRouter();
+  const pending = useRef(false);
   const { login } = useAuth();
 
   const [email, setEmail] = useState("");
@@ -41,34 +42,24 @@ export default function LoginScreen() {
       return;
     }
 
+    if (pending.current) return;
+    pending.current = true;
     setIsSubmitting(true);
     try {
       await login(email.trim(), password);
-      try {
-        const settings = await getLearnerSettings();
-        if (settings.onboardingCompleted) {
-          router.replace("/(tabs)/learn");
-        } else {
-          router.replace("/(auth)/onboarding");
-        }
-      } catch {
-        router.replace("/(tabs)/learn");
-      }
+      router.replace("/");
     } catch (cause) {
-      setError(
-        cause instanceof ApiError
-          ? cause.message
-          : cause instanceof Error
-          ? cause.message
-          : "Sign in could not be completed.",
-      );
+      setError(authErrorMessage(cause, "sign-in"));
     } finally {
+      pending.current = false;
       setIsSubmitting(false);
     }
   }
 
   const isBusy = isSubmitting;
   const initial = email.trim().charAt(0).toUpperCase() || "M";
+
+  if (isSubmitting) return <AuthLoading title="Signing you in..." />;
 
   return (
     <ScreenContainer contentTopPadding={28} fixedFooterBottom={20} fixedFooter={
@@ -80,7 +71,7 @@ export default function LoginScreen() {
           onPress={handleEmailSignIn}
           style={({ pressed }) => [styles.primaryButton, pressed && !isBusy ? styles.primaryButtonPressed : null, isBusy && styles.disabled]}
         >
-          {isSubmitting ? <ActivityIndicator color={garden.ink} /> : <Text style={styles.primaryButtonText}>Sign in</Text>}
+          <Text style={styles.primaryButtonText}>Sign in</Text>
         </Pressable>
         <Text style={styles.footer}>FLUORA · GROW AT YOUR OWN PACE</Text>
       </View>
@@ -152,10 +143,10 @@ export default function LoginScreen() {
           </View>
         </View>
       </View>
-      <Link href="/(auth)/forgot-password" style={styles.forgotLink}>Forgot password?</Link>
+      <Link href="/(auth)/forgot-password" style={styles.forgotLink}><Text>Forgot password?</Text></Link>
       <View style={styles.accountPrompt}>
         <Text style={styles.accountPromptText}>New to Fluora?</Text>
-        <Link href="/(auth)/register" style={styles.accountLink}>Create account</Link>
+        <Link href={{ pathname: "/(auth)/welcome", params: { intro: "account" } }} style={styles.accountLink}><Text>Create account</Text></Link>
       </View>
     </ScreenContainer>
   );

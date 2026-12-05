@@ -10,7 +10,7 @@ Scrypt password hashes, bearer sessions, settings, placement attempts, and singl
 
 ## Account and preferences
 
-- **users:** Account identity and learner profile: display name, bio, avatar URL, verification time, an optional scrypt `passwordHash` (absent for Google-only accounts), and an optional unique `googleSubject`.
+- **users:** Account identity and learner profile: display name, required unique lowercase username, profile-setup completion, bio, avatar URL, verification time, nullable Terms/Privacy accepted version and timestamps, an optional scrypt `passwordHash` (absent for Google-only accounts), and an optional unique `googleSubject`.
 - **user_settings:** One row per user, keyed by `userId`. It holds app/course language, onboarding goals/level, daily target/time budget, learning promise, reminders, Flo companion, accessibility/text size, focus mode, privacy, low-bandwidth, wellbeing, tutor-history preferences, and onboarding completion time.
 - **sessions:** Active device sign-ins with a SHA-256 token hash, device name, user agent, last use, and expiry. Learners can review and revoke them.
 - **auth_tokens:** Single-use email-verification and password-reset tokens (`purpose`), stored only as SHA-256 hashes with expiry and use time.

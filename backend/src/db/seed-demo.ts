@@ -58,7 +58,7 @@ async function seedAccounts() {
     const existing = await prisma.user.findUnique({ where: { email: definition.email } });
     const passwordHash = existing?.passwordHash ?? await hashPassword(DEMO_PASSWORD);
     const user = await prisma.user.upsert({ where: { email: definition.email },
-      create: { email: definition.email, displayName: definition.name, passwordHash, emailVerifiedAt: now(), bio: "A local Fluora demo account. Sample data can be edited through the app." },
+      create: { email: definition.email, displayName: definition.name, username: `demo_${definition.key}`, passwordHash, emailVerifiedAt: now(), bio: "A local Fluora demo account. Sample data can be edited through the app." },
       update: existing?.passwordHash ? {} : { passwordHash, emailVerifiedAt: now() },
     });
     const settings = await prisma.userSettings.findUnique({ where: { userId: user.id } });

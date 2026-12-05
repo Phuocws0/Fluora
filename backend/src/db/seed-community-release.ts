@@ -36,7 +36,7 @@ export async function seedCommunityRelease(users: DemoPerson[], idFor: (key: str
   // Showcase +29 period-scoped synthetic learners =30, even after tier rollover.
   for (let i=0; i<29; i++) {
     const email = `demo.league.${week.key}.${String(i+1).padStart(2,"0")}@fluora.local`;
-    const peer = await prisma.user.upsert({ where: { email }, create: { email, displayName: `Garden learner ${String(i+1).padStart(2,"0")} (demo)`, passwordHash: hash, emailVerifiedAt: now, settings: { create: { progressVisibility: "public", onboardingCompletedAt: now } } }, update: {} });
+    const peer = await prisma.user.upsert({ where: { email }, create: { email, displayName: `Garden learner ${String(i+1).padStart(2,"0")} (demo)`, username: `league_${week.key.replace(/[^a-z0-9]/g, "_")}_${String(i+1).padStart(2,"0")}`, passwordHash: hash, emailVerifiedAt: now, settings: { create: { progressVisibility: "public", onboardingCompletedAt: now } } }, update: {} });
     await prisma.leagueState.upsert({ where: { userId: peer.id }, create: { userId: peer.id, tierKey: ctx.cohort.tierKey }, update: {} });
     await prisma.$transaction(async tx => {
       // Respect an existing cohort's ordinary members and concurrent first visits.

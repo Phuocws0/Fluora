@@ -1,5 +1,7 @@
 import type { Request, Response } from "express";
+import { TERMS_VERSION, PRIVACY_VERSION } from "./legal.js";
 import { currentSessionId, currentUserId } from "../../http/auth.js";
+import { HttpError } from "../../http/errors.js";
 import { readBody, readEmail, readOptionalText, readPassword, readText, type JsonBody } from "../../http/validation.js";
 import * as authService from "./auth.service.js";
 import { verifyGoogleIdToken } from "./google.js";
@@ -14,11 +16,16 @@ function readSessionClient(request: Request, body: JsonBody): SessionClient {
 }
 
 export async function register(request: Request, response: Response): Promise<void> {
-  const body = readBody(request.body, ["email", "password", "displayName", "deviceName"]);
+  const body = readBody(request.body, ["email", "password", "displayName", "deviceName", "termsVersion", "privacyVersion"]);
+  if (body.termsVersion !== TERMS_VERSION || body.privacyVersion !== PRIVACY_VERSION) {
+    throw new HttpError(400, "LEGAL_ACCEPTANCE_REQUIRED", "Review and accept the current Terms and Privacy notice to create an account.");
+  }
   const input = {
     email: readEmail(body, "email"),
     password: readPassword(body, "password", MIN_PASSWORD_LENGTH),
     displayName: readText(body, "displayName", { max: 50 }),
+    termsVersion: TERMS_VERSION,
+    privacyVersion: PRIVACY_VERSION,
   };
 
   response.status(201).json(await authService.register(input, readSessionClient(request, body)));
@@ -58,10 +65,15 @@ export async function resetPassword(request: Request, response: Response): Promi
 }
 
 export async function google(request: Request, response: Response): Promise<void> {
-  const body = readBody(request.body, ["idToken", "deviceName"]);
+  const body = readBody(request.body, ["idToken", "deviceName", "termsVersion", "privacyVersion"]);
+  if ((body.termsVersion !== undefined || body.privacyVersion !== undefined) &&
+      (body.termsVersion !== TERMS_VERSION || body.privacyVersion !== PRIVACY_VERSION)) {
+    throw new HttpError(400, "LEGAL_ACCEPTANCE_REQUIRED", "Review and accept the current Terms and Privacy notice.");
+  }
   const idToken = readText(body, "idToken", { max: 4096 });
   const client = readSessionClient(request, body);
   const identity = await verifyGoogleIdToken(idToken);
-  const { created, ...result } = await authService.googleSignIn(identity, client);
+  const acceptedLegal = body.termsVersion === TERMS_VERSION && body.privacyVersion === PRIVACY_VERSION;
+  const { created, ...result } = await authService.googleSignIn(identity, client, acceptedLegal ? { termsVersion: TERMS_VERSION, privacyVersion: PRIVACY_VERSION } : undefined);
   response.status(created ? 201 : 200).json(result);
 }

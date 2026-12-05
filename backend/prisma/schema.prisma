@@ -12,11 +12,17 @@ model User {
   id          String   @id @default(uuid()) @db.Uuid
   email       String   @unique
   displayName String?
+  username String @unique
   bio             String?   @db.Text
   avatarUrl       String?
   passwordHash    String?
   googleSubject   String?   @unique
   emailVerifiedAt DateTime?
+  termsAcceptedVersion String?
+  termsAcceptedAt DateTime?
+  privacyAcceptedVersion String?
+  privacyAcceptedAt DateTime?
+  profileSetupCompleted Boolean @default(true)
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
   settings          UserSettings?

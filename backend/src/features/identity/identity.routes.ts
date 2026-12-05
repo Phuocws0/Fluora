@@ -27,6 +27,7 @@ identityRouter.patch("/users/me/settings", requireUser, settings.updateSettings)
 identityRouter.delete("/users/me/settings", requireUser, settings.resetSettings);
 
 identityRouter.get("/placement/questions", placement.getQuestions);
+identityRouter.post("/placement/check", placement.checkAnswer);
 identityRouter.post("/placement/attempts", placement.submitAttempt);
 identityRouter.get("/placement/attempts", requireUser, placement.listAttempts);
 

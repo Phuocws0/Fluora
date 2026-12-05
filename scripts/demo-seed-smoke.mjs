@@ -60,7 +60,7 @@ try {
   assert.deepEqual((await db.query("SELECT DISTINCT type FROM exercises ORDER BY type")).rows.map(r => r.type), ["dictation", "listening_choice", "matching", "multiple_choice", "sentence_tiles", "speaking", "transcript_gap"]);
 
   const sentinel = randomUUID();
-  await db.query('INSERT INTO "User" (id,email,"displayName","updatedAt") VALUES($1,$2,$3,NOW())', [sentinel, "seed.sentinel@fluora.local", "Preserve this ordinary user"]);
+  await db.query('INSERT INTO "User" (id,email,"displayName",username,"updatedAt") VALUES($1,$2,$3,$4,NOW())', [sentinel, "seed.sentinel@fluora.local", "Preserve this ordinary user", `sentinel_${sentinel.replaceAll("-", "")}`]);
   await db.query('INSERT INTO user_settings("userId","dailyGoalMinutes","updatedAt") VALUES($1,37,NOW())', [sentinel]);
   const card = (await db.query("SELECT id FROM vocabulary_cards LIMIT 1")).rows[0];
   await db.query("UPDATE vocabulary_cards SET front=$1 WHERE id=$2", ["Preserve this edited card", card.id]);

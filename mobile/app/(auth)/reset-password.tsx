@@ -1,14 +1,17 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, StyleSheet, View } from "react-native";
 import { Link, useLocalSearchParams, useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
-import { ApiError } from "../../services/api";
+import { authErrorMessage } from "../../features/auth/auth-error";
+import { useAuth } from "../../features/auth/AuthContext";
 import { resetPassword } from "../../services/auth";
 import { ScreenContainer } from "../../components/ScreenContainer";
 import { LocalizedPressable as Pressable, LocalizedText as Text, LocalizedTextInput as TextInput } from "../../features/i18n/i18n";
 
 export default function ResetPasswordScreen() {
   const router = useRouter();
+  const pending = useRef(false);
+  const { refreshSession, isAuthenticated } = useAuth();
   const params = useLocalSearchParams<{ token?: string | string[] }>();
   const routeToken = Array.isArray(params.token) ? params.token[0] ?? "" : params.token ?? "";
 
@@ -20,6 +23,12 @@ export default function ResetPasswordScreen() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isSuccess, setIsSuccess] = useState(false);
+
+  useEffect(() => {
+    setToken(routeToken);
+    setError(null);
+    setIsSuccess(false);
+  }, [routeToken]);
 
   const validate = (): string | null => {
     const trimmedToken = token.trim();
@@ -49,19 +58,20 @@ export default function ResetPasswordScreen() {
       return;
     }
 
+    if (pending.current) return;
+    pending.current = true;
     setIsSubmitting(true);
     try {
       await resetPassword(token.trim(), newPassword);
+      setToken("");
+      setNewPassword("");
+      setConfirmPassword("");
       setIsSuccess(true);
+      if (isAuthenticated) await refreshSession();
     } catch (cause) {
-      setError(
-        cause instanceof ApiError
-          ? cause.message
-          : cause instanceof Error
-          ? cause.message
-          : "Failed to reset password. The token may be invalid or expired.",
-      );
+      setError(authErrorMessage(cause, "reset"));
     } finally {
+      pending.current = false;
       setIsSubmitting(false);
     }
   }
@@ -75,7 +85,7 @@ export default function ResetPasswordScreen() {
           </View>
           <Text style={styles.successTitle}>Password Reset Successful</Text>
           <Text style={styles.successDescription}>
-            Your password has been securely updated. For your security, all active sessions on other devices have been signed out.
+            Your password has been securely updated. For your security, all sessions for this account have been signed out.
           </Text>
 
           <Pressable
@@ -100,7 +110,7 @@ export default function ResetPasswordScreen() {
       <Pressable
         accessibilityRole="button"
         accessibilityLabel="Back"
-        onPress={() => router.back()}
+        onPress={() => router.canGoBack() ? router.back() : router.replace("/(auth)/login")}
         style={styles.backButton}
       >
         <Ionicons name="arrow-back" size={22} color="#20352b" />
@@ -117,7 +127,10 @@ export default function ResetPasswordScreen() {
       {error ? (
         <View style={styles.errorContainer} accessibilityRole="alert">
           <Ionicons name="alert-circle-outline" size={18} color="#b42318" />
-          <Text style={styles.errorText}>{error}</Text>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.errorText}>{error}</Text>
+            <Link href="/(auth)/forgot-password" style={styles.link}><Text>Request reset token</Text></Link>
+          </View>
         </View>
       ) : null}
 
@@ -127,6 +140,7 @@ export default function ResetPasswordScreen() {
             <Text style={styles.label}>Reset token</Text>
             <TextInput
               accessibilityLabel="Reset token"
+              secureTextEntry
               autoCapitalize="none"
               autoCorrect={false}
               editable={!isSubmitting}
@@ -233,9 +247,7 @@ export default function ResetPasswordScreen() {
       </View>
 
       <View style={styles.footerRow}>
-        <Link href="/(auth)/login" style={styles.link}>
-          Back to Sign In
-        </Link>
+        <Link href="/(auth)/login" style={styles.link}><Text>Back to Sign In</Text></Link>
       </View>
     </ScreenContainer>
   );

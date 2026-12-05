@@ -35,9 +35,13 @@ export function setUnauthorizedHandler(
   };
 }
 
-async function requestJson<T>(path: string, init?: RequestInit, timeoutMs = 15000): Promise<T> {
+async function requestJson<T>(path: string, init?: RequestInit, timeoutMs = 15000, expectedSessionToken?: string | null): Promise<T> {
   let response: Response;
+  let payload: unknown;
   const accessToken = await getAccessToken();
+  if (expectedSessionToken !== undefined && accessToken !== expectedSessionToken) {
+    throw new ApiError("Your session changed. Please try again.", 401, "SESSION_CHANGED");
+  }
   const headers = new Headers(init?.headers);
   if (init?.body !== undefined && !headers.has("Content-Type"))
     headers.set("Content-Type", "application/json");
@@ -46,6 +50,7 @@ async function requestJson<T>(path: string, init?: RequestInit, timeoutMs = 1500
   const timeout = setTimeout(() => controller.abort(), timeoutMs);
   try {
     response = await fetch(`${apiBaseUrl}/api${path}`, { ...init, headers, signal: controller.signal });
+    payload = response.ok ? await response.json() : await response.json().catch(() => ({}));
   } catch {
     throw new ApiError(
       "Could not reach Fluora. Check your connection and that the backend is running, then try again.",
@@ -53,7 +58,7 @@ async function requestJson<T>(path: string, init?: RequestInit, timeoutMs = 1500
   } finally { clearTimeout(timeout); }
 
   if (!response.ok) {
-    const body = (await response.json().catch(() => ({}))) as ErrorResponse;
+    const body = (payload ?? {}) as ErrorResponse;
     const error = new ApiError(
       body.error?.message ?? "The request could not be completed.",
       response.status,
@@ -74,19 +79,19 @@ async function requestJson<T>(path: string, init?: RequestInit, timeoutMs = 1500
     throw error;
   }
 
-  return (await response.json()) as T;
+  return payload as T;
 }
 
 export function getJson<T>(path: string): Promise<T> {
   return requestJson<T>(path);
 }
 
-export function postJson<T>(path: string, body: unknown, timeoutMs?: number): Promise<T> {
-  return requestJson<T>(path, { method: "POST", body: JSON.stringify(body) }, timeoutMs);
+export function postJson<T>(path: string, body: unknown, timeoutMs?: number, expectedSessionToken?: string | null): Promise<T> {
+  return requestJson<T>(path, { method: "POST", body: JSON.stringify(body) }, timeoutMs, expectedSessionToken);
 }
 
-export function patchJson<T>(path: string, body: unknown, timeoutMs?: number): Promise<T> {
-  return requestJson<T>(path, { method: "PATCH", body: JSON.stringify(body) }, timeoutMs);
+export function patchJson<T>(path: string, body: unknown, timeoutMs?: number, expectedSessionToken?: string | null): Promise<T> {
+  return requestJson<T>(path, { method: "PATCH", body: JSON.stringify(body) }, timeoutMs, expectedSessionToken);
 }
 
 export function putJson<T>(path: string, body: unknown): Promise<T> {

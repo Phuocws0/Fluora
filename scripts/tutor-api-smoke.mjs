@@ -1,5 +1,6 @@
 // Real HTTP/PostgreSQL acceptance. Only a uniquely named disposable local database is changed.
 import assert from "node:assert/strict";
+import { TERMS_VERSION, PRIVACY_VERSION } from "../backend/src/features/identity/legal.ts";
 import { randomUUID } from "node:crypto";
 import { createRequire } from "node:module";
 import { createServer } from "node:http";
@@ -78,7 +79,7 @@ async function call(token, method, path, body, expected = 200) {
 }
 async function register(name) {
   const email = `${name}-${randomUUID()}@example.invalid`;
-  const login = await call(null, "POST", "/auth/register", { email, password: "SyntheticTutorOnly42!", displayName: name }, 201);
+  const login = await call(null, "POST", "/auth/register", { email, password: "SyntheticTutorOnly42!", displayName: name, termsVersion: TERMS_VERSION, privacyVersion: PRIVACY_VERSION }, 201);
   const me = await call(login.token, "GET", "/users/me");
   return { id: me.user.id, email, token: login.token };
 }
