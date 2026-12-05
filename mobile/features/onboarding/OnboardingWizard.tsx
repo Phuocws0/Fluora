@@ -327,7 +327,7 @@ function WizardForLearner({ owner }: { owner: string | null }) {
 
   return (
     <SafeAreaView style={styles.safeArea}>
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : "height"}>
       {/* Top Header */}
       <View style={[styles.header, { height: 32 + headerTopPadding, paddingTop: headerTopPadding }]}>
         <Pressable
@@ -1856,11 +1856,14 @@ const styles = StyleSheet.create({
   },
   companionTitleRow: {
     flexDirection: "row",
+    flexWrap: "wrap",
     alignItems: "center",
-    justifyContent: "space-between",
+    columnGap: 8,
+    rowGap: 2,
     marginBottom: 2,
   },
   companionRoleBadge: {
+    flexShrink: 1,
     fontFamily: "Nunito_700Bold",
     fontSize: 11,
     fontWeight: "700",

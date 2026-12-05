@@ -4,6 +4,7 @@ let selectedLanguage: AppLanguage = "en";
 
 /** UI copy only. Course, exercise, story, and learner-authored content stays as stored. */
 const VI: Record<string, string> = {
+  "Find my level": "Xác định trình độ của tôi",
   "Personalization uses earlier messages from this conversation only. Personal details means your name, starting level and learning language.": "Cá nhân hóa chỉ dùng tin nhắn trước trong cuộc trò chuyện này. Thông tin cá nhân gồm tên, trình độ ban đầu và ngôn ngữ bạn học.",
   "Temporary conversation": "Cuộc trò chuyện tạm thời",
   "No conversations yet. Start a chat with Flo.": "Chưa có cuộc trò chuyện nào. Hãy bắt đầu cùng Flo.",
