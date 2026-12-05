@@ -27,7 +27,7 @@ export default function AccountCreatedScreen() {
         <Text style={styles.eyebrow}>YOUR PERSONAL SPACE</Text>
         <Image accessible={false} source={require("../../assets/fluora-flo-sprout.png")} style={styles.mascot} resizeMode="contain" />
         <Text accessibilityRole="header" style={styles.title}>Welcome to Fluora!</Text>
-        <Text style={styles.subtitle}>Your account is ready. Let’s find your learning level.</Text>
+        <Text style={styles.subtitle}>Your account is ready. Letâ€™s find your learning level.</Text>
         <View style={styles.summary}>
           <Text translate={false} style={styles.cardTitle}>{name}</Text>
           <Text translate={false} style={styles.cardDetail}>@{user?.username}</Text>

@@ -52,9 +52,9 @@ Bảng dưới ghép từng node Figma với capture runtime gần nhất theo �
 | 262-4288 | English selected | [Figma](issue-67/figma/262-4288.png) · [overlay](issue-67/overlays/262-4288.png) | [English selected](issue-67/android/language-en-selected.png) |
 | 262-4300 | Vietnamese selected | [Figma](issue-67/figma/262-4300.png) · [overlay](issue-67/overlays/262-4300.png) | [Vietnamese selected](issue-67/android/language-vi-selected.png), [saved](issue-67/android/language-vi-saved.png) |
 | 262-4312 | Account welcome | [Figma](issue-67/figma/262-4312.png) | [Lời mời trước đăng ký, welcome?intro=account](issue-67/postmerge/79-before-signup.png) |
-| 262-4325 | Sign-up preferences (frame 80) | [Figma](issue-67/figma/262-4325.png) | [APK](issue-67/android/apk-frame80-390dp.png) · [so sánh Figma/APK](issue-67/overlays/262-4325-apk-comparison.png). Route gồm Display name, Username duy nhất và Learning goal; thông tin được lưu qua profile API. |
+| 262-4325 | Sign-up preferences (frame 80) | [Figma](issue-67/figma/262-4325.png) | [Candidate APK 390dp](issue-67/postmerge/candidate-frame80.png) · [so sánh Figma/candidate](issue-67/postmerge/candidate-compare-262-4325.png). Route gồm Display name, Username duy nhất và Learning goal; thông tin được lưu qua profile API. Thẻ đã hạ xuống đúng vị trí Figma; Learning goal dùng dropdown có chevron. |
 | 262-4337 | Signup validation | [Figma](issue-67/figma/262-4337.png) · [overlay](issue-67/overlays/262-4337.png) | [validation](issue-67/android/register-validation-360-large-vi.png) |
-| 262-4349 | Account created | [Figma](issue-67/figma/262-4349.png) | [current post-registration state](issue-67/android/account-welcome-360-large-vi.png); CTA/UI còn khác Figma. |
+| 262-4349 | Account created | [Figma](issue-67/figma/262-4349.png) | [Candidate APK 390dp](issue-67/postmerge/candidate-frame82.png) · [so sánh Figma/candidate](issue-67/postmerge/candidate-compare-262-4349.png). Mascot, hai thẻ và CTA đã bám Figma. Header không có nút back vì màn này thay thế bước xác minh; thẻ là summary tĩnh nên không có chevron. Level B2 thay cho A1 là khác biệt dữ liệu đáp án, không phải lỗi giao diện. |
 | 262-4361 | Sign-in error | [Figma](issue-67/figma/262-4361.png) | [Đăng nhập bằng mật khẩu cũ sau reset](issue-67/postmerge/signin-error.png) |
 | 262-4372 | Reset password | [Figma](issue-67/figma/262-4372.png) | [form](issue-67/android/reset.png), reset thành công đã kiểm bằng HTTP smoke. |
 | 262-4383 | Password reset success | [Figma](issue-67/figma/262-4383.png) | [Reset thành công qua UI](issue-67/postmerge/reset-success.png) |
@@ -135,17 +135,40 @@ Các quyết định sản phẩm nêu trên đã được người dùng duyệ
 
 PostgreSQL xác nhận tài khoản QA có `profileSetupCompleted=true`, email đã xác minh, consent Terms v1, motivation `people`, placement version 2 với năm đáp án và level B2. Unit tests 73/73, typecheck hai workspace và backend build đã qua trên commit này. Các sai lệch hình ảnh trong bảng cần reviewer đánh giá trước khi merge.
 
-## Post-merge acceptance follow-up, 2026-12-05
+## Candidate APK acceptance follow-up, 2026-12-05
 
-Base b3cf2d5, UI commit 77c45f7. Frame 80 spacing, frame 82 mascot/cards, placement header/result CTA and daily rhythm labels/footer were updated. The user approved keeping only Choose a time in the daily rhythm footer during incomplete onboarding.
+**Candidate source:** base `b3cf2d5`, UI commit `77c45f7`, plus a one-character encoding fix in `mobile/app/(auth)/account-created.tsx` (`0x92` apostrophe → UTF-8 `’`). The fix removes the visible `Let�s` regression from the frame 82 subtitle.
 
-Additional evidence uses the installed 5fd9be4 APK, verified by SHA-256 5bb8e975ac62a0e79d35d6a38d420ccf7f51526ebbf2dffd011b4322529f2c50. Register, login, reset-password, welcome and AuthLoading source files are unchanged through b3cf2d5 and this candidate. API runs from the merged base against isolated PostgreSQL QA on port 56367, with migrations and seed applied.
+**Candidate APK:** `app-release.apk`, package `com.fluora.mobile` 1.0.0, min SDK 24, target SDK 36, ABI x86_64, 35,896,641 bytes, built 2026-12-05 15:12. SHA-256 `1527d1786f7ab07608680ded389da1762ebbe66bacc1257c3062c949c944a5b3`. QA build uses the debug keystore; the APK itself is not committed.
 
-- Signup/signin loading images linked above capture real HTTP requests held briefly by a transaction lock on sessions, then allowed to complete.
-- Sign-in error uses the old password after a successful UI password reset. Reset success is captured from the app.
-- Frame 79 is welcome?intro=account before signup. The after-registration capture is a separate register state.
-- Fresh account completed profile, verification, five placement questions and onboarding to [Home](issue-67/postmerge/fresh-home.png), with [summary](issue-67/postmerge/fresh-summary.png). Candidate fresh-flow video is pending.
-- [Returning video](issue-67/postmerge/returning.mp4), [Home](issue-67/postmerge/returning-home.png) and [preferences after kill/restart](issue-67/postmerge/returning-restart-preferences.png) show 10-minute goal and budget retained at 360dp and font scale 1.3.
-- [Keyboard capture](issue-67/postmerge/360-keyboard.png) shows reachable sign-in CTA at 360dp/130%.
+**Device/API:** BlueStacks API 28 (`SM-G998B`), viewport 585×1266 px = 390×844 dp, density 240, font scale 1.0. Metro off. API is the merged source on port 4067 against disposable PostgreSQL QA on 56367, reached from the emulator with `adb reverse tcp:4000 tcp:4067`. Signup, sign-in, reset-password, welcome and AuthLoading source are unchanged through `b3cf2d5` and this candidate, so earlier UI evidence for those states is reused.
 
-Workspace typecheck, backend build, 84 unit tests and 151 Identity HTTP checks passed. Candidate visual comparison, fresh-flow video and PR merge remain before issue closure.
+### Scoped visual comparison — same viewport and language
+
+| Frame | Figma | Candidate | Result |
+|---|---|---|---|
+| 80 profile | [262-4325](issue-67/figma/262-4325.png) | [capture](issue-67/postmerge/candidate-frame80.png) · [side-by-side](issue-67/postmerge/candidate-compare-262-4325.png) | Card block moved down to the Figma position; three fields and CTA match. Learning goal is a real dropdown (chevron), username is generated from the account. |
+| 82 account ready | [262-4349](issue-67/figma/262-4349.png) | [capture](issue-67/postmerge/candidate-frame82.png) · [side-by-side](issue-67/postmerge/candidate-compare-262-4349.png) | Mascot, two summary cards and green CTA now follow the frame. Header has no back arrow because this route replaces the completed verification step; cards are static summary, so no chevrons. B2 vs fixture A1 is the recorded answer set, not a layout defect. |
+| Placement intro | [262-2210](issue-67/figma/262-2210.png) | [capture](issue-67/postmerge/candidate-placement-intro.png) · [side-by-side](issue-67/postmerge/candidate-compare-262-2210.png) | Copy and CTA position match. |
+| Placement question | [262-2222](issue-67/figma/262-2222.png) | [capture](issue-67/postmerge/candidate-placement-question.png) · [side-by-side](issue-67/postmerge/candidate-compare-262-2222.png) | Question heading now starts at the Figma position (no extra top margin). Disabled CTA uses the sage state; enabled CTA is dark green only after an option is selected. Circular close button and CTA arrow remain app styling. |
+| Placement result | [262-2229](issue-67/figma/262-2229.png) | [capture](issue-67/postmerge/candidate-placement-result.png) · [side-by-side](issue-67/postmerge/candidate-compare-262-2229.png) | Result CTA now uses the bright green Figma CTA. Header uses the circular back control; the brand footer is not rendered inside the placement modal. |
+| Daily rhythm | [264-2114](issue-67/figma/264-2114.png) | [capture](issue-67/postmerge/candidate-daily-rhythm.png) · [side-by-side](issue-67/postmerge/candidate-compare-264-2114.png) | Title **Daily time budget**, section label, **Tap to choose** / **Selected for you** labels and **Choose a time** CTA now match. CTA-only footer during incomplete onboarding is the user-approved exception; the Figma tab bar is intentionally absent. Extra check icon and ring spacing remain minor app styling. |
+| Reminder time sheet | [264-2213](issue-67/figma/264-2213.png) | [capture](issue-67/postmerge/candidate-daily-rhythm-time.png) · [side-by-side](issue-67/postmerge/candidate-compare-264-2213.png) | Reminder-time labels and layout match; 20:00 default is retained. |
+
+50% overlays for the same pairs are in `issue-67/postmerge/candidate-overlay-<node>.png`.
+
+### Remaining differences and decision
+
+- Frame 82 back arrow and card chevrons are intentionally omitted: the route replaces verification (no valid back destination) and the cards are read-only summary. Recorded here for reviewer sign-off.
+- Placement result has no brand footer and uses the app's circular back control. The reviewer-filed items were question position and result CTA colour; both are resolved.
+- Daily rhythm tab bar is absent during incomplete onboarding; the user approved the CTA-only footer. Ring spacing and the selected check icon are minor styling differences.
+- Frame 80 Learning goal is an interactive dropdown rather than a static Figma row.
+
+### Fresh and returning journeys
+
+- [Fresh-flow video](issue-67/postmerge/fresh-full.mp4) (90.9 s): register → welcome → frame 80 → verify email → frame 82 → five placement v2 questions (correct answers, B2) → daily goal → daily rhythm → promise → summary → [Home](issue-67/postmerge/candidate-fresh-home.png). Supporting captures: [register](issue-67/postmerge/candidate-register-filled.png), [welcome](issue-67/postmerge/candidate-account-welcome.png), [frame 80](issue-67/postmerge/candidate-frame80.png), [verified](issue-67/postmerge/candidate-verified.png), [frame 82](issue-67/postmerge/candidate-frame82.png), [placement question](issue-67/postmerge/candidate-placement-question.png), [feedback](issue-67/postmerge/candidate-placement-correct.png), [result](issue-67/postmerge/candidate-placement-result.png), [summary](issue-67/postmerge/candidate-summary.png).
+- Returning journey remains covered by [video](issue-67/postmerge/returning.mp4), [Home](issue-67/postmerge/returning-home.png) and [preferences after kill/restart](issue-67/postmerge/returning-restart-preferences.png) at 360 dp / font scale 1.3; the 10-minute goal and budget survive restart.
+- [Signup loading](issue-67/postmerge/signup-loading.png) and [sign-in loading](issue-67/postmerge/signin-loading.png) capture real HTTP requests held briefly by a session transaction lock. [Sign-in error](issue-67/postmerge/signin-error.png) uses the old password after a UI password reset; [reset success](issue-67/postmerge/reset-success.png) is captured from the app. [Frame 79](issue-67/postmerge/79-before-signup.png) is the welcome invite before signup; [after-registration](issue-67/postmerge/after-registration.png) is a separate register state.
+- [Keyboard capture](issue-67/postmerge/360-keyboard.png) shows the sign-in CTA reachable at 360 dp / 130% text.
+
+Workspace typecheck passed. Backend build and the 84 unit tests were re-run on the final tree; Identity checks use the isolated QA database. The PR for `fix/67-postmerge-acceptance` remains open for reviewer sign-off of the recorded remaining differences.
