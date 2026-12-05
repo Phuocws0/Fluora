@@ -216,31 +216,40 @@ export function PlacementTestModal({
             <Ionicons name={checkpoint?.version === 2 && checkpoint.phase === "result" ? "chevron-back" : "close"} size={22} color="#20352b" />
           </Pressable>
 
-          <View style={[styles.headerTitleContainer, checkpoint?.version === 2 && checkpoint.phase === "result" && styles.resultsHeaderTitleContainer]}>
-            {checkpoint?.version === 2 && checkpoint.phase === "result"
-              ? <Text style={[styles.headerTitle, styles.resultsHeaderTitle]}>YOUR PERSONAL SETUP</Text>
-              : checkpoint?.version !== 2 && <Text style={styles.headerTitle}>Placement Test</Text>}
-            {checkpoint?.version !== 2 && checkpoint?.phase === "questions" && questions.length > 0 && (
-              <Text style={styles.headerSubtitle}>
-                Question {currentIndex + 1} / {questions.length}
-              </Text>
-            )}
-          </View>
+          {checkpoint?.version === 2 && checkpoint.phase === "questions" ? (
+            <View style={[styles.progressRow, styles.progressBarFlex]}>
+              <View style={[styles.progressBarTrack, styles.progressBarFlex]}>
+                <View style={[styles.progressBarFill, { width: `${progressPercent}%` }]} />
+              </View>
+              <View style={styles.hearts} accessibilityLabel={`${questions.length} questions`}>
+                <Ionicons name="heart" size={16} color="#e84b4b" />
+                <Text style={styles.heartCount}>{questions.length}</Text>
+              </View>
+            </View>
+          ) : (
+            <>
+              <View style={[styles.headerTitleContainer, checkpoint?.version === 2 && checkpoint.phase === "result" && styles.resultsHeaderTitleContainer]}>
+                {checkpoint?.version === 2 && checkpoint.phase === "result"
+                  ? <Text style={[styles.headerTitle, styles.resultsHeaderTitle]}>YOUR PERSONAL SETUP</Text>
+                  : checkpoint?.version !== 2 && <Text style={styles.headerTitle}>Placement Test</Text>}
+                {checkpoint?.version !== 2 && checkpoint?.phase === "questions" && questions.length > 0 && (
+                  <Text style={styles.headerSubtitle}>
+                    Question {currentIndex + 1} / {questions.length}
+                  </Text>
+                )}
+              </View>
 
-          <View style={styles.headerRightPlaceholder} />
+              <View style={styles.headerRightPlaceholder} />
+            </>
+          )}
         </View>
 
         {/* Top Progress Bar (during quiz) */}
-        {checkpoint?.phase === "questions" && questions.length > 0 && !isLoading && (
+        {checkpoint?.version !== 2 && checkpoint?.phase === "questions" && questions.length > 0 && !isLoading && (
           <View style={styles.progressRow}>
-            <View style={[styles.progressBarTrack, checkpoint.version === 2 && styles.progressBarFlex]}>
-            <View
-              style={[styles.progressBarFill, { width: `${progressPercent}%` }]}
-            />
-          </View>
-          {checkpoint.version === 2 && <View style={styles.hearts} accessibilityLabel={`${questions.length} questions`}>
-            <Ionicons name="heart" size={16} color="#e84b4b" /><Text style={styles.heartCount}>{questions.length}</Text>
-          </View>}
+            <View style={styles.progressBarTrack}>
+              <View style={[styles.progressBarFill, { width: `${progressPercent}%` }]} />
+            </View>
           </View>
         )}
 
@@ -367,10 +376,11 @@ export function PlacementTestModal({
                 onPress={handleAccept}
                 style={({ pressed }) => [
                   styles.primaryButton,
+                  checkpoint?.version === 2 && styles.resultButton,
                   pressed && styles.primaryButtonPressed,
                 ]}
               >
-                <Text style={styles.primaryButtonText}>
+                <Text style={[styles.primaryButtonText, checkpoint?.version === 2 && styles.resultButtonLabel]}>
                   {checkpoint?.version === 2 ? "Start my journey" : `Accept Suggested Level (${result.level})`}
                 </Text>
               </Pressable>
@@ -686,7 +696,7 @@ const styles = StyleSheet.create({
   },
   questionInstruction: { marginTop: 24, color: "#65766c", fontFamily: "Nunito_700Bold", fontSize: 14, lineHeight: 21, textAlign: "center" },
   questionInstructionFigma: { marginTop: 18, textAlign: "left", fontFamily: "Nunito_400Regular" },
-  questionHeading: { marginTop: 24, color: "#20352b", fontFamily: "Nunito_800ExtraBold", fontSize: 24, lineHeight: 31, textAlign: "left" },
+  questionHeading: { marginTop: 0, color: "#20352b", fontFamily: "Nunito_800ExtraBold", fontSize: 24, lineHeight: 31, textAlign: "left" },
   figmaPrompt: { marginTop: 2, marginBottom: 16, color: "#65766c", fontFamily: "Nunito_400Regular", fontSize: 15, lineHeight: 23, textAlign: "left" },
   questionProgressTrack: { height: 10, borderRadius: 5, backgroundColor: "#dfe8da", overflow: "hidden", marginBottom: 16 },
   pathReady: { marginTop: 20, color: "#236c19", fontFamily: "Nunito_700Bold", fontSize: 15, lineHeight: 22, textAlign: "center" },
@@ -1019,6 +1029,8 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: "#65766c",
   },
+  resultButton: { backgroundColor: "#58cc02", borderRadius: 16, minHeight: 56 },
+  resultButtonLabel: { color: "#20352b" },
   resultsActions: {
     width: "100%",
     gap: 12,
