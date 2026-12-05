@@ -3,12 +3,19 @@ import * as Speech from "expo-speech";
 
 export function useSpeechPrompt() {
   const [isSpeaking, setIsSpeaking] = useState(false);
+  const [speechError, setSpeechError] = useState("");
   const generation = useRef(0);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const clearTimer = () => { if (timer.current) { clearTimeout(timer.current); timer.current = null; } };
   const speak = useCallback((text: string, options?: { language?: string; rate?: number; pauseMs?: number }) => {
     const run = ++generation.current;
     clearTimer();
+    setSpeechError("");
+    const unavailable = () => {
+      if (run !== generation.current) return;
+      setIsSpeaking(false);
+      setSpeechError("Read aloud is unavailable. Check your device voice settings and try again.");
+    };
     const segments = options?.pauseMs ? text.split(/(?<=[.!?])\s+/).filter(Boolean) : [text];
     setIsSpeaking(true);
     const play = (index: number) => {
@@ -22,14 +29,14 @@ export function useSpeechPrompt() {
           else setIsSpeaking(false);
         },
         onStopped: () => { if (run === generation.current) setIsSpeaking(false); },
-        onError: () => { if (run === generation.current) setIsSpeaking(false); },
+        onError: unavailable,
       });
     };
-    void Speech.stop().then(() => play(0)).catch(() => { if (run === generation.current) setIsSpeaking(false); });
+    void Speech.stop().then(() => play(0)).catch(unavailable);
   }, []);
   const stop = useCallback(() => {
     generation.current++; clearTimer(); void Speech.stop(); setIsSpeaking(false);
   }, []);
   useEffect(() => () => { generation.current++; clearTimer(); void Speech.stop(); }, []);
-  return { speak, stop, isSpeaking };
+  return { speak, stop, isSpeaking, speechError };
 }

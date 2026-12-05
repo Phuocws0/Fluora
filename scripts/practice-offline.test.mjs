@@ -213,3 +213,30 @@ test("offline session snapshots only restore for the matching token and logout r
   assert.equal(await api.getAccessToken(), null);
   assert.equal(await api.loadSessionSnapshot("token-a"), null);
 });
+
+test("opening a damaged completed story enables retry and never opens a substitute", async () => {
+  const { api, files } = await offlineRuntime();
+  await api.addDownload("alice", "story", "one", "Story", false);
+  await until(api, "alice", entries => entries[0]?.status === "completed");
+  const path = "/documents/fluora-offline/alice/story-one/content.json";
+  const original = JSON.parse(files.get(path));
+  for (const bad of [{ ...original, story: { ...original.story, id: "other" } },
+    { ...original, version: 2 }, { ...original, owner: "bob" }, null]) {
+    if (bad) files.set(path, JSON.stringify(bad)); else files.delete(path);
+    await assert.rejects(api.offlineStory("alice", "one"));
+    assert.equal(api.downloadSnapshot("alice")[0].status, "failed");
+    await api.retryDownload("alice", "story-one");
+    await until(api, "alice", entries => entries[0]?.status === "completed");
+    assert.equal((await api.offlineStory("alice", "one")).id, "one");
+  }
+});
+
+test("ready media must exist inside its own package", async () => {
+  const { api, files } = await offlineRuntime();
+  await api.addDownload("alice", "lesson", "one", "Lesson", true);
+  await until(api, "alice", entries => entries[0]?.status === "completed");
+  const entry = api.downloadSnapshot("alice")[0];
+  files.delete("/documents/fluora-offline/alice/lesson-one/media-0.mp3");
+  await assert.rejects(api.openDownload("alice", entry), /media is missing/);
+  assert.equal(api.downloadSnapshot("alice")[0].status, "failed");
+});
