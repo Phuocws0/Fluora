@@ -1,6 +1,6 @@
 import { useLiveResource } from "./useLiveResource";
 import { useCallback, useState } from "react";
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import { View } from "react-native";
 import { community } from "./community.service";
 import type { Person, Relationship } from "./community.types";
@@ -19,6 +19,7 @@ import {
 } from "../shared/feature-ui";
 import { LocalizedTextInput as TextInput } from "../i18n/i18n";
 export default function FriendsScreen() {
+  const { requestId } = useLocalSearchParams<{ requestId?: string }>();
   const [query, setQuery] = useState("");
   const [users, setUsers] = useState<
     (Person & { relationship: Relationship })[] | null
@@ -38,10 +39,12 @@ export default function FriendsScreen() {
     if (users !== null && query.trim().length >= 2)
       setUsers((await community.searchUsers(query.trim())).users);
   };
+  const requests = r.data?.requests.filter(item => !requestId || item.id === requestId) ?? [];
   const profile = (userId: string) =>
     router.push({ pathname: "/community/users/[userId]", params: { userId } });
   return (
     <Page activeTab="League" title="Friends" back>
+      {!requestId && <>
       <Copy>Find someone to grow with.</Copy>
       <TextInput
         accessibilityLabel="Find friends"
@@ -72,6 +75,7 @@ export default function FriendsScreen() {
           onPress={() => void a.run(refresh, "")}
         />
       </View>
+      </>}
       <ActionState action={a} />
       <ResourceState resource={r} />
       {users && (
@@ -105,10 +109,10 @@ export default function FriendsScreen() {
       {r.data && (
         <>
           <Heading>Friend requests</Heading>
-          {!r.data.requests.length && (
-            <Empty text="No pending friend requests." />
+          {!requests.length && (
+            <Empty text={requestId ? "This request is no longer available." : "No pending friend requests."} />
           )}
-          {r.data.requests.map((item) => (
+          {requests.map((item) => (
             <Card key={item.id}>
               <Copy translate={false}>
                 {item.user.displayName ?? "Learner"} · {item.direction} ·{" "}

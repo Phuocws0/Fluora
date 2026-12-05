@@ -5,10 +5,15 @@ import { createOpenAIProvider } from "./openai.provider.js";
 
 export const VERDICTS = ["correct", "almost", "try_again"] as const;
 
-export type TutorFeedback = { verdict: (typeof VERDICTS)[number]; correction: string | null; explanation: string };
+export type TutorFeedback = {
+  verdict: (typeof VERDICTS)[number]; correction: string | null; explanation: string;
+  source?: "curated_roleplay" | "submitted_answer";
+  criterion?: string; rubricVersion?: string; referenceId?: string; turnKey?: string;
+};
 
 /** Learning data the tutor may use. Only IDs are stored on messages; this is resolved per request. */
 export type ResolvedContext =
+  | { kind: "grammar" }
   | { kind: "exercise"; prompt: string; instruction: string | null; firstHint: string }
   | { kind: "mistake"; prompt: string; learnerAnswer: string; expectedAnswer: string | null; isCorrect: boolean; explanation: string | null }
   | { kind: "explain"; feedback: TutorFeedback | null; detail: string | null };
@@ -22,10 +27,11 @@ export type TutorTurnInput = {
   history: Array<{ role: "learner" | "tutor"; body: string }>;
   context: ResolvedContext | null;
   rolePlay: RolePlayInput | null;
+  personalDetails?: { displayName: string | null; startingLevel: string | null; courseLanguage: string | null } | null;
 };
 
 /** `choiceKey` is a suggestion; the service accepts it only if it belongs to the current turn. */
-export type TutorReply = { body: string; feedback: TutorFeedback | null; choiceKey: string | null };
+export type TutorReply = { body: string; feedback: TutorFeedback | null; choiceKey: string | null; source?: "llm" | "local_rules" | "curated_exercise_hint" };
 
 export type ProviderName = "local" | "openai" | "off";
 
@@ -70,7 +76,8 @@ export function tutorStatus(): { available: boolean; provider: ProviderName } {
 export async function askTutor(input: TutorTurnInput): Promise<TutorReply> {
   if (!provider.available) throw tutorUnavailable();
   try {
-    return await provider.reply(input);
+    const reply = await provider.reply(input);
+    return { ...reply, source: input.context?.kind === "exercise" ? "curated_exercise_hint" : provider.name === "openai" ? "llm" : "local_rules" };
   } catch (error) {
     if (error instanceof HttpError) throw error;
     console.error(`Tutor provider "${provider.name}" failed:`, error instanceof Error ? error.name : "unknown error");

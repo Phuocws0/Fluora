@@ -173,6 +173,8 @@ export type BoardNote = Permissions & {
   author: Person;
 };
 export type Notice = {
+  type: string;
+  data: unknown;
   id: string;
   title: string;
   body: string;

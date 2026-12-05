@@ -36,3 +36,14 @@ test("expired authentication after a lost response retains the intent; failed st
  const broken={get:()=>null,set:()=>{throw new Error("storage full");},delete(){}};
  let called=false;await assert.rejects((await load(broken)).redeemWithRetry("A","reward",async()=>{called=true;}));assert.equal(called,false);
 });
+
+test("two screens cannot submit the same pending redemption twice", async () => {
+  const client = await load(new Map());
+  let finish;
+  const pending = new Promise(resolve => { finish = resolve; });
+  const first = client.redeemWithRetry("A", "reward", () => pending);
+  await assert.rejects(client.redeemWithRetry("A", "reward", () => assert.fail("duplicate charge")), /in progress/);
+  assert.equal(await client.redeemWithRetry("B", "reward", async () => "other account"), "other account");
+  finish("first charge");
+  assert.equal(await first, "first charge");
+});

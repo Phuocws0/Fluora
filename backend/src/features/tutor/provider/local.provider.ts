@@ -49,7 +49,7 @@ function rolePlayReply(message: string, rolePlay: RolePlayInput): TutorReply {
   };
 }
 
-function contextReply(context: ResolvedContext): TutorReply {
+function contextReply(context: Exclude<ResolvedContext, { kind: "grammar" }>): TutorReply {
   if (context.kind === "exercise") {
     const instruction = context.instruction ? `${context.instruction} ` : "";
     return { body: `Let's work through it. The task is: “${context.prompt}” ${instruction}Hint: ${context.firstHint}`, feedback: null, choiceKey: null };
@@ -90,6 +90,7 @@ export const localProvider: TutorProvider = {
   name: "local",
   available: true,
   reply: async (input) => {
+    if (input.context?.kind === "grammar") return topicReply(input.message);
     if (input.context) return contextReply(input.context);
     if (input.mode === "role_play" && input.rolePlay) return rolePlayReply(input.message, input.rolePlay);
     return topicReply(input.message);

@@ -88,3 +88,10 @@ Showcase gets14 previous days of actual review outcomes keyed by UTC date (past 
 Optional Mailpit inbox (local SMTP preview, not Internet mail): set `MAILPIT_HOST=mailpit` in the ignored environment, then `docker compose --profile demo-mail up --build -d --wait` followed by the normal seed command. View the inbox at `http://127.0.0.1:8025` (or configured MAILPIT_UI_PORT). The SMTP port is internal to Compose; its inbox data uses a local volume. With SMTP unconfigured/unreachable the delivery API reports off/failed/unknown rather than sent. Capture the actual summary in the local inbox; turning weekly email off prevents new submissions. Existing auth/reset dev-mail behavior is unchanged.
 
 For collaboration video, sign in as Showcase on one client and Minh on the other, open the same public room/board, send a message/vote/move a task and observe the foreground update. Repeat after leaving a group and on private content. Database seed cannot populate native Downloads or microphone files: prepare those through the real device UI. LLM inference/privacy belongs to #82 and is not proven by seeded chat history. Full cross-domain/native/Figma acceptance remains #75/#77/#84/#85.
+
+
+### Tutor privacy and source labels (#82)
+
+New/ reset accounts do not send earlier chat messages or add profile details to LLM requests. Enable Use chats for personalization to include at most10 previous messages from the current chat; Include personal details independently permits only name/CEFR/course language. Save history controls saved vs temporary storage, not either permission or upstream retention. Explicitly saved notes remain after clearing chat history; source links clear when the source is deleted.
+
+New Tutor fixture replies carry seed_example provenance, not live-inference evidence. Existing fixture edits/settings/passwords and legacy source metadata are preserved. Regenerate a real reply and save a note to demonstrate version/source-change behavior; source examples are never substituted for a failed live request. Numeric score/transcription capabilities have not been added.

@@ -254,9 +254,9 @@ async function seedTutorHistory(user: DemoUser) {
   await prisma.tutorConversation.upsert({ where: { id: chatId }, create: { id: chatId, userId: user.id, kind: "chat", title: "Seeded example · asking for help", saved: true }, update: {} });
   const learnerId = demoId(`${user.key}:chat:question`), tutorId = demoId(`${user.key}:chat:reply`);
   await prisma.tutorMessage.upsert({ where: { id: learnerId }, create: { id: learnerId, conversationId: chatId, role: "learner", body: "How do I ask for help politely?" }, update: {} });
-  await prisma.tutorMessage.upsert({ where: { id: tutorId }, create: { id: tutorId, conversationId: chatId, replyToId: learnerId, role: "tutor", body: "Seeded example: You can say, “Could you help me, please?” Use could you plus the base verb for a polite request." }, update: {} });
+  const tutorReply = await prisma.tutorMessage.upsert({ where: { id: tutorId }, create: { id: tutorId, conversationId: chatId, replyToId: learnerId, role: "tutor", provenance: { source: "seed_example", contextKind: "question", rubricVersion: null }, body: "Seeded example: You can say, “Could you help me, please?” Use could you plus the base verb for a polite request." }, update: {} });
   const noteId = demoId(`${user.key}:tutor-note`);
-  await prisma.tutorNote.upsert({ where: { id: noteId }, create: { id: noteId, userId: user.id, conversationId: chatId, messageId: tutorId, phrase: "Could you help me, please?", pattern: "Could you + base verb ...?", personalExample: "Could you explain this sentence, please?" }, update: {} });
+  await prisma.tutorNote.upsert({ where: { id: noteId }, create: { id: noteId, userId: user.id, conversationId: chatId, messageId: tutorId, sourceMessageVersion: tutorReply.body.startsWith("Seeded example:") && tutorReply.version === 1 ? 1 : null, phrase: "Could you help me, please?", pattern: "Could you + base verb ...?", personalExample: "Could you explain this sentence, please?" }, update: {} });
   const scenario = await prisma.tutorScenario.findFirstOrThrow({ orderBy: { order: "asc" } });
   const turns = parseTurns(scenario.turns);
   for (const completed of [false, true]) {
@@ -269,7 +269,7 @@ async function seedTutorHistory(user: DemoUser) {
         const turn = findTurn(turns, key), choice = turn.choices[0];
         const learnerId = demoId(`${id}:learner:${step}`), replyId = demoId(`${id}:reply:${step}`);
         await prisma.tutorMessage.upsert({ where: { id: learnerId }, create: { id: learnerId, conversationId: id, role: "learner", body: choice.label, turnKey: key, createdAt: new Date(Date.now() - 120000 + step * 2000) }, update: {} });
-        await prisma.tutorMessage.upsert({ where: { id: replyId }, create: { id: replyId, conversationId: id, replyToId: learnerId, role: "tutor", turnKey: key, body: choice.next ? findTurn(turns, choice.next).tutorLine : scenario.closingLine, feedback: { verdict: "correct", correction: null, explanation: choice.explanation }, createdAt: new Date(Date.now() - 119000 + step * 2000) }, update: {} });
+        await prisma.tutorMessage.upsert({ where: { id: replyId }, create: { id: replyId, conversationId: id, replyToId: learnerId, role: "tutor", turnKey: key, body: choice.next ? findTurn(turns, choice.next).tutorLine : scenario.closingLine, provenance: { source: "seed_example", contextKind: "role_play", rubricVersion: "roleplay-v1" }, feedback: { verdict: "correct", correction: null, explanation: choice.explanation, source: "curated_roleplay", criterion: "exact_choice", rubricVersion: "roleplay-v1", referenceId: scenario.id, turnKey: key }, createdAt: new Date(Date.now() - 119000 + step * 2000) }, update: {} });
         key = choice.next; step++;
         if (step > turns.length) throw new Error("Demo role-play path must terminate.");
       }

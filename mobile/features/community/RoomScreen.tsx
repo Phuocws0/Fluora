@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import { router } from "expo-router";
 import { View } from "react-native";
 import { community } from "./community.service";
+import { progressPercent } from "./community-display";
 import { PostFeed } from "./PostFeed";
 import type { Poll } from "./community.types";
 import {
@@ -94,12 +95,13 @@ export default function RoomScreen({ roomId }: { roomId: string }) {
           {room.startsAt && (
             <Copy>Starts: {formatUiDate(room.startsAt, language, { dateStyle: "medium", timeStyle: "short" })}</Copy>
           )}
-          <Copy>
-            Participants:{" "}
-            {room.participants
-              .map((p) => p.displayName ?? "Learner")
-              .join(", ") || "None"}
-          </Copy>
+          <Heading>Participants</Heading>
+          <View style={ui.row}>
+            {room.participants.length === 0 && <Copy>None</Copy>}
+            {room.participants.map(person => <View key={person.id} style={{ padding: 8, borderRadius: 12, backgroundColor: "#eff5eb" }}>
+              <Copy translate={!person.displayName}>{person.displayName ?? "Learner"}</Copy>
+            </View>)}
+          </View>
           <View style={ui.row}>
             <Button
               label="Refresh room"
@@ -225,10 +227,12 @@ export default function RoomScreen({ roomId }: { roomId: string }) {
               <Copy>
                 {p.closed ? "Closed" : "Open"} · {p.totalVotes} votes
               </Copy>
-              {p.choices.map((choice) => (
+              {p.choices.map((choice) => {
+                const percent = progressPercent(choice.voteCount, p.totalVotes);
+                return <View key={choice.id} style={{ gap: 4, marginBottom: 10 }}>
                 <Button
-                  key={choice.id}
-                  label={`${choice.id === p.myChoiceId ? "✓ " : ""}${choice.label} · ${choice.voteCount}`}
+                  translateLabel={false}
+                  label={`${choice.id === p.myChoiceId ? "✓ " : ""}${choice.label} · ${choice.voteCount} (${percent}%)`}
                   disabled={
                     a.busy ||
                     p.closed ||
@@ -245,7 +249,11 @@ export default function RoomScreen({ roomId }: { roomId: string }) {
                     )
                   }
                 />
-              ))}
+                <View style={{ height: 6, borderRadius: 3, backgroundColor: "#e1e8da" }}>
+                  <View style={{ height: 6, borderRadius: 3, backgroundColor: "#357526", width: `${percent}%` }} />
+                </View>
+                </View>;
+              })}
               <View style={ui.row}>
                 {p.myChoiceId && !p.closed && !room.closedAt && (
                   <Button
