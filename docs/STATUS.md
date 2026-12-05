@@ -1,5 +1,13 @@
 # Current Status
 
+## Issue #85 — merged-main QA checkpoint
+
+2026-12-06: On `main` at `438ec87`, workspace typecheck, Prisma validation, backend build, 84 unit tests, and Expo Android/iOS bundle exports passed. Fresh and two upgrade database runs plus the Demo, Practice, Identity, Community and Tutor suites recorded 1,512 successful HTTP checks. The [QA report](qa/2026-12-06-issue-85-main-verification.md) records the tested commit, evidence, and remaining release gates.
+
+The standalone Android build exposed a navigation crash after display changes (#96) and completed downloads showing 0 KB (#97). The corrective APK uses Expo Router context for Downloads and counts bytes after writing. The emulator retest passed the display-change sequence, showed 6.8 KB for both the existing and fresh download, and opened cached practice from Profile after an airplane-mode cold start.
+
+#85 and its parent #65 are waiting on #68–#77, review and merge of the corrective changes, physical Samsung acceptance, and review of the complete 333-case matrix on one release candidate.
+
 ## Issue #67 — scoped native acceptance passed
 
 2026-12-05: PR #95 corrective code `03149d7` / `79f3afe` keeps the onboarding CTA above Android IME, wraps Flo companion name/role inside the card, and finishes Vietnamese frame-82 and placement-v2 navigation/result copy. Existing components/catalog are reused; API/schema/dependencies are unchanged. This entry supersedes the earlier historical #67 “awaits scoped review” notes below.
@@ -131,7 +139,7 @@ Issue #78 merged in PR #87 at d7d6ca1 and passed post-merge CI plus123 HTTP/Post
 
 ## Blocked
 
-- None.
+- Release #65/#85 is waiting for #68–#77, the Android fixes tracked in #96 and #97, physical Samsung testing and full visual sign-off on one release candidate.
 
 ## Next Recommended Tasks
 
