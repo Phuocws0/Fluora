@@ -31,8 +31,8 @@ export default function GroupsScreen() {
     <Page activeTab="League" title="Study groups" back>
       <Copy>Share a goal. Make progress together.</Copy>
       <TextInput
-        accessibilityLabel="Search groups"
-        placeholder="Search groups"
+        accessibilityLabel="Search by group name"
+        placeholder="Search by group name"
         style={ui.input}
         value={query}
         onChangeText={setQuery}
