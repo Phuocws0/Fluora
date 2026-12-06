@@ -15,11 +15,14 @@ The mobile app uses Expo Router. The routes below are implemented logical destin
 ├── league
 └── profile
 
+courses
 course/[courseId]
+course/[courseId]/units
 unit/[unitId]
 lesson/[lessonId]
 lessons/search
 learning-paths
+learning-paths/[pathId]
 planner
 missions/passport
 learning/insights
@@ -47,6 +50,8 @@ stories/[storyId]
 Learn, course, unit, interactive lesson player (with 7 exercise modes, hint ladder, answer history, completion modal, expo-audio speaking, and audio-only mode), weekly study planner, mission passport, learning insights hub (skill baseline, misconceptions, evidence, weekly analytics), lesson search, and path comparison screens call the existing learning API. Auth and onboarding use the identity APIs. Profile and settings call the account, progress, support, and export APIs. Practice connects vocabulary, review, study tools, reading/bookmarks and device downloads; see [PRACTICE_HANDOFF.md](PRACTICE_HANDOFF.md). League/community and Tutor have local UI implementations; see [TIEN_HANDOFF.md](TIEN_HANDOFF.md). Android acceptance remains across these flows.
 
 `practice/[section]` supports `vocabulary`, `import`, `review`, `bookmarks`, `dictionary`, `tools`, `stories`, and `downloads`. Tool IDs select one shared screen; its exercise modes, flashcards, import preview, editing, reader comprehension tree, and dialogue bubbles are states/components/modals. They do not add routes. The player and reader accept `?offline=1` when opened from a downloaded package.
+
+The catalog is `/courses`, comparison is `/learning-paths`, and the career syllabus is `/learning-paths/[pathId]`. Page 10 screens 16–20 and DRAFT screens 151–153 use the matching Page 09 routes. Language previews open a dismissible overlay within the catalog.
 
 ## Planned logical model
 

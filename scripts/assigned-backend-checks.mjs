@@ -32,6 +32,22 @@ export async function checkAssignedBackend({ call, accounts, db, restart }) {
     const lessons = (await db.query('SELECT l.slug FROM lessons l JOIN units u ON u.id=l."unitId" WHERE u."courseId"=$1', [path.course.id])).rows.map(row => row.slug);
     assert(path.syllabus.every(week => week.deliverable && week.lessonSlugs.length && week.lessonSlugs.every(slug => lessons.includes(slug))));
   }
+  const career = paths.find(path => path.slug === "work-ready");
+  assert.equal(career?.estimatedWeeks, 3);
+  assert.deepEqual(career.syllabus.map(week => week.week), [1, 2, 3]);
+  const { courses } = await req(null, "GET", "/courses");
+  assert(courses.length >= 3);
+  for (const course of courses) {
+    const { course: detail } = await req(null, "GET", `/courses/${course.id}`);
+    assert.equal(detail.id, course.id);
+    assert.equal(detail.units.length, course.unitCount);
+    assert.equal(detail.units.reduce((sum, unit) => sum + unit.lessons.length, 0), course.lessonCount);
+    assert.deepEqual(detail.learningPaths.map(path => path.id), course.learningPaths.map(path => path.id));
+  }
+  const { lessons: advanced } = await req(null, "GET", "/lessons/search?level=B1");
+  assert(advanced.length > 0 && advanced.every(lesson => lesson.level === "B1"));
+  const { lessons: short } = await req(null, "GET", "/lessons/search?minutes=8");
+  assert(short.some(lesson => lesson.durationMinutes === 8) && short.every(lesson => lesson.durationMinutes <= 8));
   const first = paths[0], other = paths.find(path => path.course.id !== first.course.id);
   await req(null, "GET", "/enrollments", undefined, 401);
   assert.equal((await req(a, "GET", "/learning/skill-baseline")).source, "none");
@@ -53,9 +69,16 @@ export async function checkAssignedBackend({ call, accounts, db, restart }) {
   assert.equal((await req(a, "GET", "/enrollments")).enrollments.filter(row => row.selected).length, 1);
   await req(a, "PATCH", `/enrollments/${enrollment.id}`, { selected: true });
   await db.query('UPDATE learning_paths SET "isPublished"=false WHERE id=$1', [other.id]);
-  assert.equal((await req(a, "GET", "/home")).selection.available, false);
+  const pathFallback = await req(a, "GET", "/home");
+  assert.equal(pathFallback.selection.available, false);
+  assert.equal(pathFallback.course.id, first.course.id);
   await req(a, "PATCH", `/enrollments/${enrollment.id}`, { selected: true }, 404);
   await db.query('UPDATE learning_paths SET "isPublished"=true WHERE id=$1', [other.id]);
+  await db.query('UPDATE courses SET "isPublished"=false WHERE id=$1', [other.course.id]);
+  const courseFallback = await req(a, "GET", "/home");
+  assert.equal(courseFallback.selection.available, false);
+  assert.equal(courseFallback.course.id, first.course.id);
+
   await db.query('UPDATE courses SET "isPublished"=false');
   const emptyCatalog = await req(a, "GET", "/home");
   assert.equal(emptyCatalog.course, null);assert.equal(emptyCatalog.selection.available, false);
@@ -217,11 +240,49 @@ export async function checkAssignedBackend({ call, accounts, db, restart }) {
   assert.notEqual(retriedExport.exportId, job.exportId);
   assert.equal((await req(a, "GET", `/users/me/data-exports/${retriedExport.exportId}`)).export.status, "ready");
 
+  await req(b, "POST", "/enrollments", { courseId: first.course.id, pathId: first.id }, 201);
+  assert.equal((await req(a, "GET", "/home")).selection.pathId, other.id);
+  assert.equal((await req(b, "GET", "/home")).selection.pathId, first.id);
+
   db = await restart();
+  for (const [account, path] of [[a, other], [b, first]]) {
+    const login = await req(null, "POST", "/auth/login", { email: account.email, password: "AcceptanceOnly42!" });
+    const { enrollments } = await req(login, "GET", "/enrollments");
+    assert.equal(enrollments.find(row => row.selected && row.available)?.pathId, path.id);
+    const home = await req(login, "GET", "/home");
+    assert.equal(home.course.id, path.course.id);
+    assert.equal(home.selection.pathId, path.id);
+  }
   assert.equal((await req(a, "GET", "/home")).course.id, other.course.id);
   assert.equal((await req(a, "GET", `/writing-drafts/${draft.id}`)).draft.version, 3);
   assert.equal((await req(a, "GET", `/practice/sessions/${wrong.id}`)).session.result.correct, false);
   assert.equal((await req(b, "GET", `/users/me/data-exports/${foreignJob.exportId}/download`)).user.id, b.user.id);
+  const temporaryPathId = randomUUID();
+  const temporaryCourseId = randomUUID();
+  try {
+    await db.query(`INSERT INTO learning_paths
+      (id, "courseId", slug, title, summary, "careerGoal", "targetLanguage", level, "estimatedMinutes", "updatedAt")
+      VALUES ($1, $2, $3, 'Temporary path', 'Test only', 'Test only', 'English', 'A1', 1, NOW())`,
+    [temporaryPathId, first.course.id, temporaryPathId]);
+    await req(a, "PATCH", `/enrollments/${second.id}`, { selected: true, pathId: temporaryPathId });
+    await db.query("DELETE FROM learning_paths WHERE id=$1", [temporaryPathId]);
+    const afterPathDelete = await req(a, "GET", "/home");
+    assert.equal(afterPathDelete.course.id, first.course.id);
+    assert.deepEqual(afterPathDelete.selection, { enrollmentId: second.id, pathId: null, available: true });
+
+    await db.query(`INSERT INTO courses
+      (id, slug, title, description, language, level, "estimatedMinutes", "updatedAt")
+      VALUES ($1, $2, 'Temporary course', 'Test only', 'English', 'A1', 1, NOW())`, [temporaryCourseId, temporaryCourseId]);
+    const temporary = (await req(a, "POST", "/enrollments", { courseId: temporaryCourseId }, 201)).enrollment;
+    await db.query("DELETE FROM courses WHERE id=$1", [temporaryCourseId]);
+    assert(!(await req(a, "GET", "/enrollments")).enrollments.some(row => row.id === temporary.id));
+    const afterCourseDelete = await req(a, "GET", "/home");
+    assert.equal(afterCourseDelete.selection, null);
+    assert(courses.some(course => course.id === afterCourseDelete.course?.id));
+  } finally {
+    await db.query("DELETE FROM learning_paths WHERE id=$1", [temporaryPathId]);
+    await db.query("DELETE FROM courses WHERE id=$1", [temporaryCourseId]);
+  }
   await req(b, "DELETE", `/enrollments/${enrollment.id}`, undefined, 404);
   await req(a, "DELETE", `/enrollments/${enrollment.id}`);
   await req(a, "DELETE", `/enrollments/${second.id}`);

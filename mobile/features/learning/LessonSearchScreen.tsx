@@ -1,18 +1,17 @@
 import { LearningText as Text } from "../../components/LearningText";
 import { LearningTextInput as TextInput } from "../../components/LearningText";
 import { useRouter } from "expo-router";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, ScrollView, StyleSheet, View } from "react-native";
 import { ContentState } from "../../components/ContentState";
 import { LearningCard } from "../../components/LearningCard";
-import { ScreenContainer } from "../../components/ScreenContainer";
+import { GardenButton, GardenSubtitle, Page } from "../profile/garden-ui";
+import { buildSearchFacets } from "./learning-catalog";
 import { searchLessons } from "./learning.service";
 import type { LessonSummary } from "../../types/learning";
 import { LocalizedPressable as Pressable } from "../i18n/i18n";
 
-const levels = ["", "A1", "A2"];
-const skills = ["", "speaking", "listening", "reading", "writing"];
-const durations = ["", "10", "15", "20"];
+const emptyFilters = { query: "", level: "", skill: "", minutes: "" };
 
 export function LessonSearchScreen() {
   const router = useRouter();
@@ -24,14 +23,31 @@ export function LessonSearchScreen() {
   const [lessons, setLessons] = useState<LessonSummary[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const facetsLoaded = useRef(false);
+  const [facets, setFacets] = useState(() => buildSearchFacets([]));
   const [searchKey, setSearchKey] = useState(0);
 
   useEffect(() => {
     let active = true;
     setLoading(true);
     setError(null);
+    const unfiltered = !submittedQuery.trim() && !level && !skill && !minutes;
+    const updateFacets = (result: LessonSummary[]) => {
+      if (!active) return;
+      facetsLoaded.current = true;
+      setFacets(buildSearchFacets(result));
+    };
+    if (!unfiltered && !facetsLoaded.current) {
+      void searchLessons(emptyFilters).then(updateFacets).catch(() => {
+        // A failed facet request must not block filtered search results.
+      });
+    }
     void searchLessons({ query: submittedQuery, level, skill, minutes })
-      .then((result) => { if (active) setLessons(result); })
+      .then(result => {
+        if (!active) return;
+        setLessons(result);
+        if (unfiltered) updateFacets(result);
+      })
       .catch((cause: unknown) => {
         if (active) setError(cause instanceof Error ? cause.message : "Could not search lessons.");
       })
@@ -44,11 +60,19 @@ export function LessonSearchScreen() {
     setSearchKey((value) => value + 1);
   };
 
+  const clearFilters = () => {
+    setQuery("");
+    setSubmittedQuery("");
+    setLevel("");
+    setSkill("");
+    setMinutes("");
+    setSearchKey(value => value + 1);
+  };
+  const openLesson = (lessonId: string) => router.push({ pathname: "/lesson/[lessonId]", params: { lessonId } });
   return (
-    <ScreenContainer>
-      <Text style={styles.eyebrow}>LEARNING LIBRARY</Text>
-      <Text style={styles.title}>Find a lesson</Text>
-      <Text style={styles.subtitle}>Search and filter the lessons in your courses.</Text>
+    <Page title="Find a specific lesson" eyebrow="STUDY TOOLS" activeTab="Learn"
+      action={!loading && !error && lessons[0] ? { label: "Open first lesson", onPress: () => openLesson(lessons[0].id) } : undefined}>
+      <GardenSubtitle>Search and filter the lessons in your courses.</GardenSubtitle>
       <View style={styles.searchRow}>
         <TextInput
           accessibilityLabel="Search lessons"
@@ -66,18 +90,19 @@ export function LessonSearchScreen() {
       </View>
 
       <Text style={styles.filterLabel}>Level</Text>
-      <ChipRow values={levels} selected={level} onSelect={setLevel} />
+      <ChipRow values={["", ...facets.levels]} selected={level} onSelect={setLevel} />
       <Text style={styles.filterLabel}>Skill</Text>
-      <ChipRow values={skills} selected={skill} onSelect={setSkill} />
+      <ChipRow values={["", ...facets.skills]} selected={skill} onSelect={setSkill} />
       <Text style={styles.filterLabel}>Up to</Text>
-      <ChipRow values={durations} selected={minutes} onSelect={setMinutes} suffix=" min" />
+      <ChipRow values={["", ...facets.durations.map(String)]} selected={minutes} onSelect={setMinutes} suffix=" min" />
 
+      {(query || submittedQuery || level || skill || minutes) && <GardenButton label="Clear filters" variant="secondary" onPress={clearFilters} />}
       {loading ? (
         <View style={styles.loading}><ActivityIndicator color="#58cc02" /><Text style={styles.loadingText}>Searching lessons…</Text></View>
       ) : error ? (
-        <ContentState title="Search is unavailable" message={error} actionLabel="Try again" onAction={submitSearch} />
+        <ContentState title="Search is unavailable" message={error} actionLabel="Try again" onAction={() => setSearchKey(value => value + 1)} />
       ) : lessons.length === 0 ? (
-        <ContentState title="No lessons found" message="Try another word or clear one of the filters." />
+        <ContentState title="No lessons found" message="No lessons match these filters." actionLabel="Clear filters" onAction={clearFilters} />
       ) : (
         <>
           <Text style={styles.resultCount}>{lessons.length} lessons</Text>
@@ -89,12 +114,12 @@ export function LessonSearchScreen() {
               subtitle={`${lesson.skill} · ${lesson.level}`}
               description={`${lesson.unit.title} · ${lesson.unit.course.title}`}
               detail={`${lesson.durationMinutes} min`}
-              onPress={() => router.push({ pathname: "/lesson/[lessonId]", params: { lessonId: lesson.id } })}
+              onPress={() => openLesson(lesson.id)}
             />
           ))}
         </>
       )}
-    </ScreenContainer>
+    </Page>
   );
 }
 
@@ -115,9 +140,6 @@ function ChipRow({ values, selected, onSelect, suffix = "" }: { values: string[]
 }
 
 const styles = StyleSheet.create({
-  eyebrow: { fontFamily: "Nunito_800ExtraBold", color: "#236c19", fontSize: 11, fontWeight: "800", letterSpacing: 0.5 },
-  title: { fontFamily: "Nunito_800ExtraBold", color: "#20352b", fontSize: 28, fontWeight: "900", marginTop: 7 },
-  subtitle: { fontFamily: "Nunito_400Regular", color: "#65766c", fontSize: 14, lineHeight: 21, marginBottom: 20, marginTop: 7 },
   searchRow: { flexDirection: "row", gap: 8 },
   input: { backgroundColor: "#f5f8f4", borderColor: "#dee8d9", borderRadius: 14, borderWidth: 1, color: "#20352b", flex: 1, minHeight: 48, paddingHorizontal: 14 },
   searchButton: { alignItems: "center", backgroundColor: "#58cc02", borderRadius: 14, justifyContent: "center", paddingHorizontal: 15 },

@@ -7,6 +7,7 @@ import { ScreenContainer } from "../../components/ScreenContainer";
 import { SectionTitle } from "../../components/SectionTitle";
 import { font, garden, GardenSubtitle, Page } from "../profile/garden-ui";
 import { getCourse, getLesson, getUnit } from "./learning.service";
+import { CourseSelection } from "./CourseSelection";
 import { useLearningResource } from "./useLearningResource";
 import { LocalizedPressable as Pressable } from "../i18n/i18n";
 
@@ -43,27 +44,35 @@ export function CourseScreen() {
   const { data: course, loading, error, refresh } = useLearningResource(courseId, getCourse);
 
   const lessonCount = course?.units.reduce((count, unit) => count + unit.lessons.length, 0) ?? 0;
+  const outcomes = [...new Set(course?.learningPaths.flatMap(path => path.outcomes) ?? [])];
+  const levels = [...new Set([course?.level, ...course?.units.flatMap(unit => unit.lessons.map(lesson => lesson.level)) ?? []].filter(Boolean))];
   return <Page title={course?.title ?? "Course"} translateTitle={!course} eyebrow="LEARN EVERY DAY" activeTab="Learn"
     action={course ? { label: "Explore units", onPress: () => router.push({ pathname: "/course/[courseId]/units", params: { courseId: course.id } }) } : undefined}>
     <ResourceStatus loading={loading} error={error} refresh={() => void refresh()} />
     {course ? <>
-      <View style={styles.courseSubtitleGap}><GardenSubtitle translate={!course.description} compact numberOfLines={2}>{course.description || "From your first hello to confident conversations."}</GardenSubtitle></View>
+      <View style={styles.courseSubtitleGap}><GardenSubtitle translate={!course.description} compact>{course.description || "From your first hello to confident conversations."}</GardenSubtitle></View>
       <Pressable accessibilityRole="button" onPress={() => router.push({ pathname: "/course/[courseId]/units", params: { courseId: course.id } })} style={styles.courseHero}>
         <View style={styles.courseCopy}>
           <Text style={styles.courseEyebrow}>{course.language.toLocaleUpperCase()} · {course.level}</Text>
-          <Text numberOfLines={2} style={styles.courseTitle} translate={false}>{course.title}</Text>
+          <Text style={styles.courseTitle} translate={false}>{course.title}</Text>
           <Text style={styles.courseMeta}>{lessonCount} lessons · {course.units.length} units</Text>
-          <Text style={styles.courseAvailability}>Free · Offline ready</Text>
+          <Text style={styles.courseAvailability}>{course.estimatedMinutes} min total</Text>
         </View>
         <Image source={require("../../assets/profile-sprout.png")} style={styles.courseMascot} resizeMode="contain" accessibilityLabel="Flo, the Fluora garden mascot" />
       </Pressable>
-      <Text style={styles.outcomesLabel}>WHAT YOU WILL BE ABLE TO DO</Text>
-      <View style={styles.outcomeRow}>
-        <View style={[styles.outcomeCard, styles.outcomeBlue]}><Text style={styles.outcomeTitle}>Speak</Text><Text style={styles.outcomeCopy}>Introduce yourself</Text></View>
-        <View style={[styles.outcomeCard, styles.outcomeMint]}><Text style={styles.outcomeTitle}>Understand</Text><Text style={styles.outcomeCopy}>Follow daily exchanges</Text></View>
-      </View>
-      <Text style={styles.roadmapTitle}>Course levels</Text>
-      <View style={styles.levelLabels}>{["A1", "A2", "B1", "B2"].map((level) => <Text key={level} style={styles.levelLabel}>{level}</Text>)}</View>
+      {outcomes.length > 0 && <>
+        <Text style={styles.outcomesLabel}>WHAT YOU WILL BE ABLE TO DO</Text>
+        <View style={styles.outcomeRow}>{outcomes.map((outcome, index) =>
+          <View key={outcome} style={[styles.outcomeCard, index % 2 ? styles.outcomeMint : styles.outcomeBlue]}>
+            <Text style={styles.outcomeTitle} translate={false}>{outcome}</Text>
+          </View>)}</View>
+      </>}
+      <Text style={styles.roadmapTitle}>Course roadmap</Text>
+      <View style={styles.levelLabels}>{levels.map(level => <Text key={level} style={styles.levelLabel}>{level}</Text>)}</View>
+      {course.learningPaths.length > 0 && <SectionTitle>Learning paths</SectionTitle>}
+      {course.learningPaths.map(path => <LearningCard key={path.id} title={path.title} subtitle={path.careerGoal} translateContent={false}
+        onPress={() => router.push({ pathname: "/learning-paths/[pathId]", params: { pathId: path.id } })} />)}
+      <CourseSelection key={course.id} courseId={course.id} defaultPathId={course.learningPaths[0]?.id} />
     </> : !loading && !error ? <ContentState title="Course not found" message="This course may have been removed or is no longer published." /> : null}
   </Page>;
 }
@@ -121,7 +130,7 @@ export function UnitScreen() {
     action={firstLesson ? { label: "Start lesson 1", onPress: () => router.push({ pathname: "/lesson/[lessonId]", params: { lessonId: firstLesson.id } }) } : undefined}>
     <ResourceStatus loading={loading} error={error} refresh={() => void refresh()} />
     {unit ? <>
-      <Text style={styles.unitKicker}>UNIT {String(unit.order).padStart(2, "0")} · BEGINNER {firstLesson?.level ?? "A1"}</Text>
+      <Text style={styles.unitKicker}>UNIT {String(unit.order).padStart(2, "0")}{firstLesson ? ` · ${firstLesson.level}` : ""}</Text>
       <Text style={styles.unitMeta}>{unit.lessons.reduce((sum, lesson) => sum + lesson.durationMinutes, 0)} min · {unit.lessons.length} lessons</Text>
       <View style={styles.lessonCards}>
         {firstLesson && <Pressable accessibilityRole="button" onPress={() => router.push({ pathname: "/lesson/[lessonId]", params: { lessonId: firstLesson.id } })} style={[styles.lessonCard, styles.lessonCardFeatured]}>
@@ -189,14 +198,13 @@ const styles = StyleSheet.create({
   courseMeta: { color: garden.muted, fontFamily: font.bold, fontSize: 13, lineHeight: 19, marginTop: 4 },
   courseAvailability: { color: garden.muted, fontFamily: font.bold, fontSize: 11, lineHeight: 16, marginTop: 4 },
   courseMascot: { height: 88, position: "absolute", right: 13, top: 56, width: 92 },
-  outcomeRow: { flexDirection: "row", gap: 12, marginTop: 0 },
+  outcomeRow: { flexDirection: "row", flexWrap: "wrap", gap: 12, marginTop: 0 },
   courseSubtitleGap: { marginBottom: 5 },
   outcomesLabel: { color: garden.muted, fontFamily: font.bold, fontSize: 12, lineHeight: 18, marginTop: 29, marginBottom: 12 },
-  outcomeCard: { borderRadius: 20, flex: 1, minHeight: 96, padding: 14 },
+  outcomeCard: { borderRadius: 20, flexGrow: 1, flexBasis: "45%", minHeight: 96, padding: 14 },
   outcomeBlue: { backgroundColor: garden.blue },
   outcomeMint: { backgroundColor: garden.mint },
   outcomeTitle: { color: garden.forest, fontFamily: font.bold, fontSize: 15, lineHeight: 22 },
-  outcomeCopy: { color: garden.muted, fontFamily: font.bold, fontSize: 11, lineHeight: 17, marginTop: 4 },
   roadmapTitle: { color: garden.ink, fontFamily: font.bold, fontSize: 17, lineHeight: 24, marginTop: 26 },
   levelLabels: { flexDirection: "row", justifyContent: "space-between", marginTop: 8 },
   levelLabel: { color: garden.muted, fontFamily: font.bold, fontSize: 11, lineHeight: 16 },
@@ -211,7 +219,7 @@ const styles = StyleSheet.create({
   pathSummary: { color: garden.muted, fontFamily: font.bold, fontSize: 12, lineHeight: 18, marginTop: 2, marginBottom: 10 },
   lessonCards: { flexDirection: "row", flexWrap: "wrap", gap: 12, marginTop: 9 },
   lessonCard: { borderRadius: 18, justifyContent: "flex-start", padding: 14 },
-  lessonCardFeatured: { backgroundColor: garden.mint, height: 134, width: "100%" },
+  lessonCardFeatured: { backgroundColor: garden.mint, minHeight: 134, width: "100%" },
   lessonCardSmall: { backgroundColor: garden.blue, minHeight: 122, width: "48%" },
   lessonCardSingle: { width: "100%" },
   lessonCardPlain: { backgroundColor: "#ffffff" },

@@ -1,0 +1,36 @@
+{
+  "baseCommit": "bba3bcefd495c05af35d8c87f95ad53309cd630b",
+  "reviewDate": "2026-12-06",
+  "sourceSha256": {
+    "mobile/features/i18n/translations.ts": "71eed25d433f44f8a53cbd4c977a119193c8288705f7f70c8f96499c4053113b",
+    "mobile/features/learning/CourseCatalogScreen.tsx": "d25f2c3ad7b8c4d372c9f97171d107867e78d050b62f20af7bc286ab6315b3e5",
+    "mobile/features/learning/LearningPathComparisonScreen.tsx": "cfa123f6928560b575e877b44e6cec73683dfdc0607518f4e33501979eaad526",
+    "mobile/features/learning/LearningPathSyllabusScreen.tsx": "a304d903ad5043e346286dcdddfa26452173708026459636c92300ac83c53cd9"
+  },
+  "runtime": {
+    "expoGo": "58.0.6",
+    "androidApi": 35,
+    "viewports": [
+      "390x844dp / 1.0 font scale",
+      "360x844dp / 1.3 font scale"
+    ],
+    "backendPort": 4099,
+    "postgresPort": 25499,
+    "metroPort": 8199
+  },
+  "referencePixelEquality": {
+    "REF-262-2242": false,
+    "REF-262-2306": true,
+    "REF-262-2357": false,
+    "REF-262-2389": false,
+    "REF-262-2420": true,
+    "REF-279-2569": true,
+    "REF-279-2627": true,
+    "REF-279-2681": true
+  },
+  "scopedRowsReviewed": 22,
+  "unitTests": 86,
+  "disposableHttpChecks": 323,
+  "releaseIssue85SignedOff": false,
+  "sourceHashNormalization": "UTF-8 LF"
+}

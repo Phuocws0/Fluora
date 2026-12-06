@@ -1,0 +1,36 @@
+[
+  {
+    "email": "demo.linh@fluora.local",
+    "selected": [
+      {
+        "courseId": "e5374789-881e-44f1-b150-8c541f521656",
+        "pathId": "94271e57-f7d0-4ef1-ae86-7412e97df7e1",
+        "available": true
+      }
+    ],
+    "home": {
+      "course": "English Foundations",
+      "selection": {
+        "enrollmentId": "2fa0a706-09f2-486e-bcbc-11ded47d8850",
+        "pathId": "94271e57-f7d0-4ef1-ae86-7412e97df7e1",
+        "available": true
+      }
+    },
+    "settings": {
+      "appLanguage": "en",
+      "reducedMotion": true
+    }
+  },
+  {
+    "email": "demo.minh@fluora.local",
+    "selected": [],
+    "home": {
+      "course": "English Foundations",
+      "selection": null
+    },
+    "settings": {
+      "appLanguage": "en",
+      "reducedMotion": false
+    }
+  }
+]

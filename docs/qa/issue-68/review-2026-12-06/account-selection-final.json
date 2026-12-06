@@ -1,0 +1,36 @@
+[
+  {
+    "email": "demo.linh@fluora.local",
+    "selected": [
+      {
+        "courseId": "27d0f3c0-914a-45c2-ba70-e46eeb9600e3",
+        "pathId": "477cb733-4657-4e55-bf1b-c0ccb20eaeb5",
+        "available": true
+      }
+    ],
+    "home": {
+      "course": "Confident Communication",
+      "selection": {
+        "enrollmentId": "da608d5b-c7cb-4d19-81ac-d0997f3cd6e2",
+        "pathId": "477cb733-4657-4e55-bf1b-c0ccb20eaeb5",
+        "available": true
+      }
+    },
+    "settings": {
+      "appLanguage": "en",
+      "reducedMotion": true
+    }
+  },
+  {
+    "email": "demo.minh@fluora.local",
+    "selected": [],
+    "home": {
+      "course": "English Foundations",
+      "selection": null
+    },
+    "settings": {
+      "appLanguage": "en",
+      "reducedMotion": false
+    }
+  }
+]
