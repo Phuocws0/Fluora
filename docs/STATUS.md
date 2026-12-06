@@ -6,7 +6,8 @@
 - Added the stable Work Ready seed path with three first-client-meeting deliverables and existing Confident Communication lesson links. The API and database schema are unchanged.
 - Verified workspace typechecks, backend build, unit tests, Android bundle export, Figma manifest checks, and the isolated PostgreSQL seed/API suite including selection after restart.
 - BlueStacks / Expo Go QA now confirms Home → catalog → course overview, syllabus → compare, path save → selected syllabus, and selection persistence after backend restart/relogin through both enrollment and Home APIs. Captured and compared P09-10, P09-11, P09-91 and P09-93 at 390×844; captured one 360dp / 130% syllabus layout. See [QA evidence](qa/issue-68/README.md).
-- Native visual acceptance remains pending: reviewer sign-off; course/unit/lesson and search CTA matrix; Vietnamese screens and unavailable-language overlay dismissals; full 360dp/130% route coverage; comparison/syllabus Back; and Home unavailable fallback. The manifest keeps all rows pending. Do not close #68 until the remaining acceptance items are reviewed.
+- Follow-up UI inspection reached Profile → App language and saved Vietnamese; the settings API confirmed `vi`, then the Linh fixture was restored to `en`. ADB screenshot capture stayed on an old frame, and ADB is now offline after an emulator reboot.
+- Native visual acceptance remains pending: reviewer sign-off; course/unit/lesson and search CTA matrix; Vietnamese screenshots and unavailable-language overlay dismissals; full 360dp/130% route coverage; comparison/syllabus Back; and Home unavailable fallback. The manifest keeps all rows pending. Do not close #68 until the remaining acceptance items are reviewed.
 
 
 ## Issue #85 — merged-main QA checkpoint
