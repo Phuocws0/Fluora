@@ -145,12 +145,25 @@ test("API 28 app screenshots and footer overlays are recorded as partial evidenc
   for (const [id, stem] of expected) {
     const row = [...screenManifest.primary, ...screenManifest.supporting, ...screenManifest.variants].find(item => item.id === id);
     assert.ok(row, `manifest row ${id}`);
-    assert.equal(row.acceptance, "pending", `${id} full-row acceptance must not be inferred from a footer overlay`);
-    assert.match(row.comparisonRegion, /^shared-footer-only;.*full-screen acceptance remains pending$/);
-    assert.equal(row.appScreenshot, `assets/issue-66-bluestacks/bluestacks-api28-${stem}-390x844.png`);
-    assert.equal(row.overlay, `assets/issue-66-bluestacks/overlay-${stem}-footer.png`);
-    const appScreenshot = await readFile(new URL(row.appScreenshot, directory));
-    const overlay = await readFile(new URL(row.overlay, directory));
+    const evidence = row.previousEvidence?.find(item => item.issue === 66) ?? row;
+    assert.equal(evidence.acceptance, "pending", `${id} full-row acceptance must not be inferred from a footer overlay`);
+    assert.match(evidence.comparisonRegion, /^shared-footer-only;.*full-screen acceptance remains pending$/);
+    assert.equal(evidence.appScreenshot, `assets/issue-66-bluestacks/bluestacks-api28-${stem}-390x844.png`);
+    assert.equal(evidence.overlay, `assets/issue-66-bluestacks/overlay-${stem}-footer.png`);
+    if (evidence !== row) {
+      assert.equal(row.acceptance, "pass");
+      assert.match(row.comparisonRegion, /^full-screen;/);
+      assert.ok(row.reviewer && row.reviewEvidence && row.acceptanceNotes, `${id} needs a separate full-screen disposition`);
+      assert.notEqual(row.appScreenshot, evidence.appScreenshot);
+      assert.notEqual(row.overlay, evidence.overlay);
+      const fullApp = await readFile(new URL(row.appScreenshot, directory));
+      const fullOverlay = await readFile(new URL(row.overlay, directory));
+      assert.deepEqual([fullApp.readUInt32BE(16), fullApp.readUInt32BE(20)], [585, 1266]);
+      assert.deepEqual([fullOverlay.readUInt32BE(16), fullOverlay.readUInt32BE(20)], [390, 844]);
+      assert.ok((await readFile(new URL(row.reviewEvidence, directory), "utf8")).length > 0);
+    }
+    const appScreenshot = await readFile(new URL(evidence.appScreenshot, directory));
+    const overlay = await readFile(new URL(evidence.overlay, directory));
     assert.equal(appScreenshot.readUInt32BE(16), 390, `${id} app screenshot width`);
     assert.equal(appScreenshot.readUInt32BE(20), 844, `${id} app screenshot height`);
     assert.equal(overlay.readUInt32BE(16), 354, `${id} footer overlay width`);

@@ -1,7 +1,8 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import { useState } from "react";
-import { ActivityIndicator, Modal, StyleSheet, View } from "react-native";
+import { ActivityIndicator, StyleSheet, View } from "react-native";
+import { PreferenceModal as Modal } from "../../components/PreferenceModal";
 import { ContentState } from "../../components/ContentState";
 import { LearningText as Text } from "../../components/LearningText";
 import { LocalizedPressable as Pressable } from "../i18n/i18n";
@@ -48,9 +49,10 @@ export function CourseCatalogScreen() {
       </>}
     <Modal transparent visible={preview !== null} animationType="fade" onRequestClose={dismiss}>
       <View style={styles.backdrop}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Dismiss preview" style={StyleSheet.absoluteFill} onPress={dismiss} />
         <View style={styles.dialog} accessibilityViewIsModal>
           <Text accessibilityRole="header" style={styles.dialogTitle}>{preview} preview</Text>
-          <GardenSubtitle>{preview} lessons are not available in this demo.</GardenSubtitle>
+          <Text style={styles.dialogCopy}>{`This demo includes English lessons. ${preview} lessons are not available in this demo.`}</Text>
           <GardenButton label="Back to courses" variant="secondary" onPress={dismiss} />
         </View>
       </View>
@@ -66,6 +68,7 @@ const styles = StyleSheet.create({
   title: { color: garden.ink, fontFamily: font.heavy, fontSize: 16 },
   detail: { color: garden.muted, fontFamily: font.body, fontSize: 13, marginTop: 3 },
   backdrop: { flex: 1, justifyContent: "center", backgroundColor: garden.ink, padding: 24 },
-  dialog: { backgroundColor: garden.canvas, borderRadius: 24, padding: 24 },
-  dialogTitle: { color: garden.ink, fontFamily: font.heavy, fontSize: 24, marginBottom: 8 },
+  dialog: { backgroundColor: garden.canvas, borderRadius: 24, padding: 24, gap: 16 },
+  dialogTitle: { color: garden.ink, fontFamily: font.heavy, fontSize: 24, lineHeight: 32 },
+  dialogCopy: { color: garden.ink, fontFamily: font.body, fontSize: 16, lineHeight: 24 },
 });

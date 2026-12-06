@@ -3,7 +3,7 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, StyleSheet, View } from "react-native";
 import { ContentState } from "../../components/ContentState";
-import { GardenButton, GardenSubtitle, Page } from "../profile/garden-ui";
+import { GardenSubtitle, Page } from "../profile/garden-ui";
 import { useAuth } from "../auth/AuthContext";
 import { useLearningResource } from "./useLearningResource";
 import { getLearningPaths, compareLearningPaths, getEnrollments, selectCourse } from "./learning.service";
@@ -24,6 +24,8 @@ export function LearningPathComparisonScreen() {
   const [paths, setPaths] = useState<LearningPath[]>([]);
   const [selectedIds, setSelectedIds] = useState<string[]>(pathId ? [pathId] : []);
   const [comparison, setComparison] = useState<LearningPath[]>([]);
+  const [choiceId, setChoiceId] = useState<string | null>(pathId ?? null);
+  const [selecting, setSelecting] = useState(true);
   const [loading, setLoading] = useState(true);
   const [comparing, setComparing] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -59,7 +61,10 @@ export function LearningPathComparisonScreen() {
     setSaveError(null);
     setError(null);
     try {
-      setComparison(await compareLearningPaths(selectedIds));
+      const result = await compareLearningPaths(selectedIds);
+      setComparison(result);
+      setChoiceId(result.find(path => path.id === pathId)?.id ?? result.at(-1)?.id ?? null);
+      setSelecting(result.length === 0);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not compare learning paths.");
     } finally {
@@ -92,10 +97,18 @@ export function LearningPathComparisonScreen() {
   };
 
   const displayedPaths = paths.length === 1 ? paths : comparison;
+  const choice = displayedPaths.find(path => path.id === choiceId) ?? displayedPaths.at(-1);
+  const alreadySelected = !!token && !enrollment.loading && enrollment.data === choice?.id;
 
   return (
-    <Page title="Which path fits your week?" eyebrow="STUDY TOOLS" activeTab="Learn">
-      <GardenSubtitle>Compare outcomes and workload before choosing.</GardenSubtitle>
+    <Page title="Which path fits your week?" eyebrow="STUDY TOOLS" activeTab="Learn"
+      action={!loading && choice ? {
+        label: alreadySelected ? "Selected" : token ? `Choose ${choice.title}` : "Sign in to choose a path",
+        disabled: !!saving || alreadySelected || (!!token && enrollment.loading),
+        loading: !!saving,
+        onPress: () => void choose(choice),
+      } : undefined}>
+      <GardenSubtitle compact>Compare outcomes and workload before choosing.</GardenSubtitle>
 
       {loading ? (
         <View style={styles.loading}><ActivityIndicator color="#58cc02" /><Text style={styles.loadingText}>Loading paths…</Text></View>
@@ -108,28 +121,35 @@ export function LearningPathComparisonScreen() {
           {displayedPaths.length > 0 ? (
             <View style={styles.comparison}>
               {displayedPaths.map((path) => (
-                <View key={path.id} style={styles.comparisonColumn}>
-                  <Text style={styles.pathTitle} translate={false}>{path.title}</Text>
-                  <Text style={styles.pathGoal} translate={false}>{path.careerGoal}</Text>
-                  <Text style={styles.comparisonItem} translate={false}>{path.targetLanguage} · {path.level}</Text>
+                <View key={path.id} style={[styles.comparisonColumn, choice?.id === path.id && styles.pathSelected]}>
+                  <Pressable accessibilityRole="radio" accessibilityState={{ checked: choice?.id === path.id }}
+                    accessibilityLabel={path.title} disabled={!!saving} onPress={() => setChoiceId(path.id)} style={styles.comparisonChoice}>
+                    <Text style={styles.comparisonTitle} translate={false}>{path.title}</Text>
+                    <Text style={styles.comparisonItem} translate={false}>{path.targetLanguage} · {path.level}</Text>
+                  </Pressable>
                   <Text style={styles.comparisonItem}>{path.estimatedMinutes} min total</Text>
                   {path.estimatedWeeks ? <Text style={styles.comparisonItem}>{path.estimatedWeeks} weeks</Text> : null}
-                  <Text style={styles.comparisonHeading}>You will learn to</Text>
-                  {path.outcomes.map((outcome) => <Text key={outcome} style={styles.outcome} translate={false}>• {outcome}</Text>)}
                   <Text style={styles.comparisonHeading}>Course</Text>
                   <Text style={styles.comparisonItem} translate={false}>{path.course.title}</Text>
+                  {path.outcomes[0] && <><Text style={styles.comparisonHeading}>You will learn to</Text>
+                    <Text style={styles.comparisonItem} translate={false}>{path.outcomes[0]}</Text></>}
                   <View style={styles.actions}>
-                    <GardenButton variant="secondary" label="View syllabus" disabled={!!saving}
-                      onPress={() => router.push({ pathname: "/learning-paths/[pathId]", params: { pathId: path.id } })} />
-                    <GardenButton label={token && !enrollment.loading && enrollment.data === path.id ? "Selected" : token ? `Choose ${path.title}` : "Sign in to choose a path"}
-                      disabled={!!saving || (!!token && !enrollment.loading && enrollment.data === path.id)}
-                      loading={saving === path.id} onPress={() => void choose(path)} />
+                    <Pressable accessibilityRole="button" disabled={!!saving} style={styles.syllabusLink}
+                      onPress={() => router.push({ pathname: "/learning-paths/[pathId]", params: { pathId: path.id } })}>
+                      <Text style={styles.linkLabel}>View syllabus</Text>
+                    </Pressable>
                   </View>
                 </View>
               ))}
             </View>
           ) : null}
-          {paths.length > 1 && paths.map((path) => {
+          {choice && <View style={styles.priority}>
+            <Text style={styles.comparisonHeading}>YOUR TARGET</Text>
+            <Text style={styles.comparisonItem} translate={false}>{choice.careerGoal}</Text>
+          </View>}
+          {paths.length > 1 && !selecting && <Pressable accessibilityRole="button" style={styles.syllabusLink} disabled={!!saving}
+            onPress={() => setSelecting(true)}><Text style={styles.linkLabel}>Change compared paths</Text></Pressable>}
+          {paths.length > 1 && selecting && paths.map((path) => {
             const selected = selectedIds.includes(path.id);
             return (
               <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: selected }} key={path.id} disabled={comparing || !!saving} onPress={() => togglePath(path.id)} style={[styles.pathCard, selected && styles.pathSelected]}>
@@ -142,7 +162,7 @@ export function LearningPathComparisonScreen() {
               </Pressable>
             );
           })}
-          {paths.length > 1 && <Pressable accessibilityRole="button" disabled={selectedIds.length !== 2 || comparing || !!saving} onPress={() => void compare()} style={[styles.compareButton, (selectedIds.length !== 2 || comparing) && styles.disabled]}>
+          {paths.length > 1 && selecting && <Pressable accessibilityRole="button" disabled={selectedIds.length !== 2 || comparing || !!saving} onPress={() => void compare()} style={[styles.compareButton, (selectedIds.length !== 2 || comparing) && styles.disabled]}>
             <Text style={styles.compareButtonText}>{comparing ? "Comparing…" : "Compare selected paths"}</Text>
           </Pressable>}
           {error ? <ContentState title="Comparison failed" message={error} actionLabel="Try again" onAction={() => void compare()} /> : null}
@@ -173,9 +193,13 @@ const styles = StyleSheet.create({
   compareButton: { alignItems: "center", backgroundColor: "#58cc02", borderRadius: 16, marginTop: 8, padding: 16 },
   disabled: { backgroundColor: "#dfe8dc" },
   compareButtonText: { fontFamily: "Nunito_800ExtraBold", color: "#20352b", fontSize: 14, fontWeight: "800" },
-  comparison: { flexDirection: "row", gap: 10, marginTop: 18, marginBottom: 16 },
-  comparisonColumn: { backgroundColor: "#f5f8f4", borderRadius: 16, flex: 1, padding: 12 },
+  comparison: { flexDirection: "row", gap: 10, marginBottom: 10 },
+  comparisonColumn: { flex: 1, backgroundColor: "#f7faf5", borderRadius: 16, paddingHorizontal: 16, paddingVertical: 14 },
+  comparisonChoice: { minHeight: 48, gap: 8 },
+  comparisonTitle: { fontFamily: "Nunito_700Bold", color: "#236c19", fontSize: 18, lineHeight: 25 },
+  priority: { backgroundColor: "#eaf8de", borderRadius: 16, paddingHorizontal: 16, paddingVertical: 14, marginBottom: 12 },
+  syllabusLink: { minHeight: 48, justifyContent: "center" },
+  linkLabel: { fontFamily: "Nunito_700Bold", color: "#236c19", fontSize: 14, lineHeight: 20, textDecorationLine: "underline" },
   comparisonItem: { fontFamily: "Nunito_400Regular", color: "#52625d", fontSize: 12, lineHeight: 18, marginTop: 7 },
   comparisonHeading: { fontFamily: "Nunito_800ExtraBold", color: "#20352b", fontSize: 12, fontWeight: "800", marginTop: 18 },
-  outcome: { fontFamily: "Nunito_400Regular", color: "#52625d", fontSize: 11, lineHeight: 16, marginTop: 6 },
 });

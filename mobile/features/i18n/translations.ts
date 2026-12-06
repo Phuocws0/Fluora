@@ -4,6 +4,16 @@ let selectedLanguage: AppLanguage = "en";
 
 /** UI copy only. Course, exercise, story, and learner-authored content stays as stored. */
 const VI: Record<string, string> = {
+  "Show or hide linked lessons": "Hiện hoặc ẩn bài học liên quan",
+  "Dismiss preview": "Đóng bản xem trước",
+  "Change compared paths": "Đổi lộ trình so sánh",
+  "STUDY TOOLS": "CÔNG CỤ HỌC TẬP",
+  "LEARN EVERY DAY": "HỌC MỖI NGÀY",
+  "Any": "Tất cả",
+  "listening": "Nghe",
+  "reading": "Đọc",
+  "speaking": "Nói",
+  "writing": "Viết",
   "A world of languages": "Thế giới ngôn ngữ",
   "Find your next language course.": "Tìm khóa học ngôn ngữ tiếp theo.",
   "Explore English": "Khám phá tiếng Anh",
@@ -1476,6 +1486,9 @@ const DYNAMIC: Array<[RegExp, (match: RegExpMatchArray) => string]> = [
   [/^(.+) min ·$/, ([, count]) => `${count} phút ·`],
   [/^(¥?\d+)%$/, ([, percent]) => `${percent}%`],
   [/^Choose (.+)$/, ([, title]) => `Chọn ${title}`],
+  [/^This demo includes English lessons\. (Japanese|Korean|French) lessons are not available in this demo\.$/, ([, language]) => `Bản demo này có các bài học tiếng Anh. Bài học tiếng ${language === "Japanese" ? "Nhật" : language === "Korean" ? "Hàn" : "Pháp"} chưa có trong bản demo này.`],
+  [/^Week (\d+): (.+)$/, ([, week, title]) => `Tuần ${week}: ${title}`],
+  [/^Open unit (\d+)$/, ([, unit]) => `Mở chủ đề ${unit}`],
 ];
 
 export function isAppLanguage(value: unknown): value is AppLanguage {
