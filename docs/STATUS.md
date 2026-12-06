@@ -1,5 +1,13 @@
 # Current Status
 
+## 2026-12-06 — Issue #68 course catalog and path selection
+
+- Added `/courses` and `/learning-paths/[pathId]`. Catalog, course/unit views, lesson search, comparison, and Home now use data from the learning API. Learners can select a course or path, and Home reads the available selection and displays a fallback when it becomes unavailable.
+- Added the stable Work Ready seed path with three first-client-meeting deliverables and existing Confident Communication lesson links. The API and database schema are unchanged.
+- Verified workspace typechecks, backend build, unit tests, Android bundle export, Figma manifest checks, and the isolated PostgreSQL seed/API suite including selection after restart.
+- Captured the Page 09 and supporting Figma references. Full native screenshots, visual diffs, Android CTA checks, and reviewer approval are pending because BlueStacks did not expose an ADB device. See [QA evidence](qa/issue-68/README.md).
+
+
 ## Issue #85 — merged-main QA checkpoint
 
 2026-12-06: On `main` at `438ec87`, workspace typecheck, Prisma validation, backend build, 84 unit tests, and Expo Android/iOS bundle exports passed. Fresh and two upgrade database runs plus the Demo, Practice, Identity, Community and Tutor suites recorded 1,512 successful HTTP checks. The [QA report](qa/2026-12-06-issue-85-main-verification.md) records the tested commit, evidence, and remaining release gates.
@@ -133,7 +141,7 @@ Issue #78 merged in PR #87 at d7d6ca1 and passed post-merge CI plus123 HTTP/Post
 - Study reminders appear only when the learner opens notifications; there is no push delivery or scheduler. Room messages and polls refresh by request (no real-time delivery).
 - Re-running the seed refreshes time-sensitive dedicated demo activity and can recreate deleted fixture rows. It preserves ordinary account data and existing fixture edits/passwords; it is not a pristine reset. See [DEMO.md](DEMO.md).
 - Existing feature controllers (`learning`, `support`, `practice`, `activity`) still use their own error/UUID helpers; they can adopt `backend/src/http/*` later.
-- Home advances through published courses with unfinished lessons; explicit enrollment/course-selection persistence is not implemented. Course and exercise content is currently curated in English; the application interface supports English and Vietnamese.
+- Home honors an available enrollment selection and otherwise advances through published courses with unfinished lessons. Course and exercise content is currently curated in English; the application interface supports English and Vietnamese.
 - Real LLM replies require `TUTOR_PROVIDER=openai` plus a reachable API URL, key, model, and authorized gateway account with quota. The default `local` mode remains a rule-based demo. Neither mode automatically transcribes or grades microphone audio. Gateway availability and model support can change independently of the app.
 - Temporary (unsaved) tutor chats are deleted on the learner's next tutor request after 60 minutes of inactivity, so an expired chat can remain in the database until then.
 

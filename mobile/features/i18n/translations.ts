@@ -4,6 +4,43 @@ let selectedLanguage: AppLanguage = "en";
 
 /** UI copy only. Course, exercise, story, and learner-authored content stays as stored. */
 const VI: Record<string, string> = {
+  "A world of languages": "Thế giới ngôn ngữ",
+  "Find your next language course.": "Tìm khóa học ngôn ngữ tiếp theo.",
+  "Explore English": "Khám phá tiếng Anh",
+  "Unavailable in this demo": "Chưa có trong bản demo",
+  "Published courses will appear here.": "Các khóa học đã phát hành sẽ xuất hiện ở đây.",
+  "Career learning syllabus": "Đề cương học theo nghề nghiệp",
+  "YOUR TARGET": "MỤC TIÊU CỦA BẠN",
+  "Go to Learn": "Về trang Học",
+  "Home will continue with this path.": "Trang học tập sẽ tiếp tục với lộ trình này.",
+  "Progress is unavailable": "Không tải được tiến độ",
+  "No weeks yet": "Chưa có tuần học",
+  "Weekly deliverables will appear here when available.": "Bài thực hành theo tuần sẽ xuất hiện tại đây khi có.",
+  "Path is unavailable": "Lộ trình không khả dụng",
+  "This learning path is no longer published.": "Lộ trình này không còn được phát hành.",
+  "Explore course": "Khám phá khóa học",
+  "Learning paths": "Lộ trình học",
+  "Which path fits your week?": "Lộ trình nào phù hợp với tuần của bạn?",
+  "Compare outcomes and workload before choosing.": "So sánh kết quả và thời lượng học trước khi chọn.",
+  "View syllabus": "Xem đề cương",
+  "Sign in to choose a path": "Đăng nhập để chọn lộ trình",
+  "Sign in to choose a course": "Đăng nhập để chọn khóa học",
+  "Choose this path": "Chọn lộ trình này",
+  "No lessons are linked to this week yet.": "Tuần này chưa có bài học được liên kết.",
+  "Choose this course": "Chọn khóa học này",
+  "Could not save your selection.": "Không thể lưu lựa chọn của bạn.",
+  "Try again to save your selection.": "Thử lưu lại lựa chọn của bạn.",
+  "Browse courses": "Xem danh mục khóa học",
+  "Review course": "Ôn lại khóa học",
+  "Choose a learning path": "Chọn một lộ trình học",
+  "Your selected course or learning path is unavailable.": "Khóa học hoặc lộ trình bạn đã chọn hiện không khả dụng.",
+  "Selection unavailable": "Lựa chọn không khả dụng",
+  "Choose another path": "Chọn lộ trình khác",
+  "Clear filters": "Xóa bộ lọc",
+  "No lessons match these filters.": "Không có bài học phù hợp với bộ lọc.",
+  "Open first lesson": "Mở bài học đầu tiên",
+  "Find a specific lesson": "Tìm bài học cụ thể",
+  "Course roadmap": "Tiến trình khóa học",
   "Find my level": "Xác định trình độ của tôi",
   "Choose the correct answer": "Chọn đáp án đúng",
   "See my results": "Xem kết quả của tôi",
@@ -1389,6 +1426,11 @@ const VI: Record<string, string> = {
 };
 
 const DYNAMIC: Array<[RegExp, (match: RegExpMatchArray) => string]> = [
+  [/^Your path: (.+)$/, ([, title]) => `Lộ trình của bạn: ${title}`],
+  [/^Deliver: (.+)$/, ([, title]) => `Bài thực hành: ${title}`],
+  [/^Week (\d+)$/, ([, week]) => `Tuần ${week}`],
+  [/^(Japanese|Korean|French) preview$/, ([, language]) => `Xem trước ${VI[language] ?? language}`],
+  [/^(Japanese|Korean|French) lessons are not available in this demo\.$/, ([, language]) => `Bài học ${VI[language] ?? language} chưa có trong bản demo này.`],
   [/^Question (\d+) \/ (\d+) · Complete the sentence:$/, ([, current, total]) => `Câu ${current} / ${total} · Hoàn thành câu:`],
   [/^Accept suggested level (A1|A2|B1|B2|C1|C2)$/, ([, level]) => `Chọn trình độ gợi ý ${level}`],
   [/^(A1|A2|B1|B2|C1|C2) is a good starting point\. Let’s try some simple conversations\.$/, ([, level]) => `${level} là trình độ khởi đầu phù hợp. Hãy thử vài cuộc hội thoại đơn giản.`],
@@ -1433,6 +1475,7 @@ const DYNAMIC: Array<[RegExp, (match: RegExpMatchArray) => string]> = [
   [/^(.+) lessons ·$/, ([, count]) => `${count} bài học ·`],
   [/^(.+) min ·$/, ([, count]) => `${count} phút ·`],
   [/^(¥?\d+)%$/, ([, percent]) => `${percent}%`],
+  [/^Choose (.+)$/, ([, title]) => `Chọn ${title}`],
 ];
 
 export function isAppLanguage(value: unknown): value is AppLanguage {

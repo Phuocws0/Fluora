@@ -82,8 +82,8 @@ async function requestJson<T>(path: string, init?: RequestInit, timeoutMs = 1500
   return payload as T;
 }
 
-export function getJson<T>(path: string): Promise<T> {
-  return requestJson<T>(path);
+export function getJson<T>(path: string, expectedSessionToken?: string): Promise<T> {
+  return requestJson<T>(path, undefined, undefined, expectedSessionToken);
 }
 
 export function postJson<T>(path: string, body: unknown, timeoutMs?: number, expectedSessionToken?: string | null): Promise<T> {

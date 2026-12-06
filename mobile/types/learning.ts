@@ -4,6 +4,8 @@ export type LearningPathSummary = {
   title: string;
 };
 
+export type SyllabusWeek = { week: number; title: string; deliverable: string; lessonSlugs: string[] };
+
 export type LearningPath = LearningPathSummary & {
   summary: string;
   careerGoal: string;
@@ -12,6 +14,7 @@ export type LearningPath = LearningPathSummary & {
   estimatedMinutes: number;
   estimatedWeeks: number | null;
   outcomes: string[];
+  syllabus: SyllabusWeek[];
   course: { id: string; slug: string; title: string };
 };
 
@@ -53,7 +56,7 @@ export type CourseUnit = UnitSummary & {
   lessons: Array<Pick<LessonSummary, "id" | "slug" | "title" | "skill" | "level" | "durationMinutes" | "order">>;
 };
 
-export type CourseOverview = Omit<CourseSummary, "unitCount" | "lessonCount"> & { units: CourseUnit[] };
+export type CourseOverview = Omit<CourseSummary, "unitCount" | "lessonCount" | "learningPaths"> & { units: CourseUnit[]; learningPaths: LearningPath[] };
 
 export type UnitOverview = UnitSummary & {
   course: { id: string; slug: string; title: string };

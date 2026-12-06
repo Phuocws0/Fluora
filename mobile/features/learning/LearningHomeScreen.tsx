@@ -9,7 +9,7 @@ import { useAuth } from "../auth/AuthContext";
 import { getCourse, getCourses } from "./learning.service";
 import { getHomeSummary } from "./activity.service";
 import { firstUnfinishedLesson } from "./next-lesson";
-import type { CourseOverview, CourseSummary, HomeSummary } from "../../types/learning";
+import type { CourseOverview, HomeSummary } from "../../types/learning";
 import { font, garden } from "../shared/garden-tokens";
 import { GardenButton } from "../shared/GardenButton";
 import { LocalizedPressable as Pressable } from "../i18n/i18n";
@@ -30,7 +30,6 @@ export function LearningHomeScreen() {
 function LearningHomeContent() {
   const router = useRouter();
   const { isAuthenticated, user } = useAuth();
-  const [courses, setCourses] = useState<CourseSummary[]>([]);
   const [courseDetail, setCourseDetail] = useState<CourseOverview | null>(null);
   const [homeSummary, setHomeSummary] = useState<HomeSummary | null>(null);
   const [nextLesson, setNextLesson] = useState<NextLessonInfo | null>(null);
@@ -41,18 +40,9 @@ function LearningHomeContent() {
     setLoading(true);
     setError(null);
     try {
-      const fetchedCourses = await getCourses();
-      setCourses(fetchedCourses);
-
-      let summary: HomeSummary | null = null;
-      if (isAuthenticated) {
-        summary = await getHomeSummary();
-        setHomeSummary(summary);
-      } else {
-        setHomeSummary(null);
-      }
-
-      const activeCourseId = summary?.course?.id ?? fetchedCourses[0]?.id;
+      const summary = isAuthenticated ? await getHomeSummary() : null;
+      setHomeSummary(summary);
+      const activeCourseId = summary ? summary.course?.id : (await getCourses())[0]?.id;
       if (!activeCourseId) {
         setCourseDetail(null);
         setNextLesson(null);
@@ -80,7 +70,6 @@ function LearningHomeContent() {
 
   useFocusEffect(useCallback(() => { void loadData(); }, [loadData]));
 
-  const firstCourse = courses[0];
   const currentUnit = useMemo(
     () => courseDetail?.units.find((unit) => unit.lessons.some((lesson) => lesson.id === nextLesson?.id)) ?? courseDetail?.units[0] ?? null,
     [courseDetail, nextLesson?.id],
@@ -89,16 +78,18 @@ function LearningHomeContent() {
   const completedInUnit = currentUnit?.lessons.filter((lesson) => completedIds.has(lesson.id)).length ?? 0;
   const lessonCount = courseDetail?.units.reduce((total, unit) => total + unit.lessons.length, 0) ?? 0;
   const courseComplete = lessonCount > 0 && nextLesson === null;
+  const selection = homeSummary?.selection;
+  const selectedPath = selection?.available ? courseDetail?.learningPaths.find(path => path.id === selection.pathId) : undefined;
   const learnerName = (user?.displayName || user?.email.split("@")[0] || "there").trim().split(/\s+/)[0];
 
   const openCourse = () => {
-    const courseId = courseDetail?.id ?? firstCourse?.id;
+    const courseId = courseDetail?.id;
     if (courseId) router.push({ pathname: "/course/[courseId]", params: { courseId } });
   };
   const startLesson = () => {
     if (courseComplete) router.push("/(tabs)/practice");
     else if (nextLesson) router.push({ pathname: "/lesson/[lessonId]", params: { lessonId: nextLesson.id } });
-    else openCourse();
+    else if (courseDetail) router.push({ pathname: "/course/[courseId]/units", params: { courseId: courseDetail.id } });
   };
 
   return (
@@ -116,6 +107,9 @@ function LearningHomeContent() {
       <Text style={styles.greeting}>Hi, {learnerName}!</Text>
       <Text style={styles.subtitle}>Let’s grow your learning habit this week.</Text>
 
+      {!loading && !error && selection?.available === false &&
+        <ContentState title="Selection unavailable" message="Your selected course or learning path is unavailable."
+          actionLabel="Choose another path" onAction={() => router.push("/learning-paths")} />}
       {loading ? (
         <View style={styles.loading}>
           <ActivityIndicator color={garden.green} size="large" />
@@ -123,8 +117,9 @@ function LearningHomeContent() {
         </View>
       ) : error ? (
         <ContentState title="Content is unavailable" message={error} actionLabel="Try again" onAction={() => void loadData()} />
-      ) : firstCourse && courseDetail ? (
+      ) : courseDetail ? (
         <>
+          {selectedPath ? <SecondaryAction label={`Your path: ${selectedPath.title}`} onPress={() => router.push({ pathname: "/learning-paths/[pathId]", params: { pathId: selectedPath.id } })} /> : null}
           <Pressable accessibilityRole="button" accessibilityLabel={`Open ${courseDetail.title}`} onPress={openCourse} style={styles.courseCard}>
             <View style={styles.courseCopy}>
               <Text style={styles.courseEyebrow}>{courseComplete ? `COURSE COMPLETE · ${courseDetail.level}` : currentUnit ? `UNIT ${String(currentUnit.order).padStart(2, "0")} · ${courseDetail.level}` : `${courseDetail.language} · ${courseDetail.level}`}</Text>
@@ -164,16 +159,20 @@ function LearningHomeContent() {
           </View>
 
           <View style={styles.secondaryActions}>
+            <SecondaryAction label="Browse courses" onPress={() => router.push("/courses")} />
+            {isAuthenticated && !selectedPath && selection?.available !== false &&
+              <SecondaryAction label="Choose a learning path" onPress={() => router.push("/learning-paths")} />}
+            {courseComplete && <SecondaryAction label="Review course" onPress={openCourse} />}
             <SecondaryAction label="Find a lesson" onPress={() => router.push("/lessons/search")} />
             <SecondaryAction label="Compare learning paths" onPress={() => router.push("/learning-paths")} />
             <SecondaryAction label="Study planner" onPress={() => router.push("/planner")} />
             <SecondaryAction label="Mission passport" onPress={() => router.push("/missions/passport")} />
             <SecondaryAction label="Learning insights" onPress={() => router.push("/learning/insights")} />
-            {courses.filter(course => course.id !== courseDetail.id).map((course) => <SecondaryAction key={course.id} label={course.title} onPress={() => router.push({ pathname: "/course/[courseId]", params: { courseId: course.id } })} />)}
           </View>
         </>
       ) : (
-        <ContentState title="No courses yet" message="Published courses will appear here when they are available." />
+        <ContentState title="No courses yet" message="Published courses will appear here when they are available."
+          actionLabel="Browse courses" onAction={() => router.push("/courses")} />
       )}
     </ScreenContainer>
   );

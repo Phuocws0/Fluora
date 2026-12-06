@@ -88,3 +88,7 @@ Prototype reactions inspected in Page 09/10 confirm these linked flows:
 - The selected collaborative-study exploration links study room → poll → peer review → group plan → shared whiteboard. It shows live message/reply, poll choices, a comment box, task lanes, and sticky notes; the detailed create/edit/delete controls are not specified consistently in the frames.
 
 These findings are reflected in [API.md](API.md). The owner has chosen a practical CRUD baseline for planner entries, vocabulary decks/cards, friend requests, groups, discussion, shared study content, support requests, tutor chats/notes, and account/export actions. Implement those actions as explicit controls and confirmation states; use ownership and group-role checks. Voice practice stays device-local for this demo; tutor history follows the learner's save preference. The approved baseline resolves the earlier design-gap question without treating every Figma frame as a route.
+
+### Issue #68 learning screens
+
+Page 09 screen 10 uses `/courses`, screens 11–13 use the course and unit routes, screen 91 uses `/learning-paths/[pathId]`, screen 92 uses `/lessons/search`, and screen 93 uses `/learning-paths`. Page 10 screens 16–20 and DRAFT screens 151–153 resolve to the same routes. The unavailable-language overlays are catalog states. See [issue #68 evidence](qa/issue-68/README.md) for capture and acceptance status.
