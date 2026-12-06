@@ -222,9 +222,24 @@ try {
   await call(a.token,"GET",`/users/${privateId}`,undefined,403);
   console.log("Showcase has a30-member cohort, real source rank/cutoff, previous promotion, keyed achievements and private-profile isolation.");
 
+  assert.equal(new Set(profile.achievements.map(badge => badge.id)).size, profile.achievements.length);
+  const byEmail = await call(a.token, "GET", "/users/search?q=" + encodeURIComponent(b.email));
+  assert(byEmail.users.some(user => user.id === b.id));
+  const partial = await call(a.token, "GET", "/users/search?q=" + encodeURIComponent(b.email.split("@")[0]));
+  assert(!partial.users.some(user => user.id === b.id));
   const req=(await call(a.token,"POST","/friend-requests",{userId:b.id},201)).request;
   await call(b.token,"PATCH",`/friend-requests/${req.id}`,{action:"accept"});
   await call(b.token,"PATCH","/users/me/settings",{notifyFriendActivity:true,notifyFriendRequests:false});
+  async function verifyRequestDelivery(enabled) {
+    const incoming = (await call(c.token, "POST", "/friend-requests", {userId:b.id}, 201)).request;
+    const inbox = await call(b.token, "GET", "/notifications");
+    assert.equal(inbox.notifications.some(n => n.type === "friend_request_received" && n.data.requestId === incoming.id), enabled);
+    const requests = await call(b.token, "GET", "/friend-requests");
+    assert(requests.requests.some(row => row.id === incoming.id && row.direction === "incoming"));
+    await call(c.token, "DELETE", "/friend-requests/" + incoming.id);
+    assert(!(await call(b.token, "GET", "/friend-requests")).requests.some(row => row.id === incoming.id));
+  }
+  await verifyRequestDelivery(false);
   const firstLesson=(await db.query('SELECT id FROM lessons ORDER BY "order",id LIMIT 1')).rows[0].id;
   const content=await call(a.token,"GET",`/lessons/${firstLesson}`); noSecrets(content);
   await complete(a.token,a.id,firstLesson);
@@ -237,6 +252,8 @@ try {
   assert.equal(hiddenProgress.progress,null);assert.equal(hiddenProgress.startingLevel,undefined);assert.equal(hiddenProgress.settings,undefined);
   await call(a.token,"PATCH","/users/me/settings",{progressVisibility:"friends"});
   await call(b.token,"PATCH","/users/me/settings",{notifyFriendActivity:false});
+  await call(b.token, "PATCH", "/users/me/settings", {notifyFriendRequests:true});
+  await verifyRequestDelivery(true);
   const secondLesson=(await db.query('SELECT id FROM lessons WHERE id<>$1 ORDER BY "order",id LIMIT 1',[firstLesson])).rows[0].id;
   await complete(a.token,a.id,secondLesson);
   assert.equal((await call(b.token,"GET","/notifications")).notifications.filter(n=>n.type==="friend_activity" && n.data.actorId===a.id).length,1);
@@ -244,6 +261,45 @@ try {
   const group=(await call(a.token,"POST","/study-groups",{name:"Concurrency garden",goal:"Learn together",topic:"english"},201)).group;
   const gp=`/study-groups/${group.id}`;
   await call(b.token,"POST",`${gp}/membership`,{},201);
+  const discussion = gp + "/discussion";
+  const post = (await call(a.token, "POST", discussion, {body: "Group practice"}, 201)).post;
+  assert((await call(b.token, "GET", discussion)).posts.some(item => item.id === post.id));
+  const comments = discussion + "/" + post.id + "/comments";
+  const comment = (await call(b.token, "POST", comments, {body: "Member feedback"}, 201)).comment;
+  assert((await call(a.token, "GET", comments)).comments.some(item => item.id === comment.id));
+  await call(c.token, "GET", comments, undefined, 403);
+  await call(a.token, "PATCH", comments + "/" + comment.id, {body: "Not my comment"}, 403);
+  await call(a.token, "DELETE", comments + "/" + comment.id);
+  assert(!(await call(b.token, "GET", comments)).comments.some(item => item.id === comment.id));
+
+  await call(a.token, "DELETE", discussion + "/" + post.id);
+  const windowStart = new Date(Date.now() - 3600000).toISOString();
+  const windowEnd = new Date(Date.now() + 3600000).toISOString();
+  await call(a.token, "POST", gp + "/challenge", {
+    title: "Study together", metric: "lessons", target: 15, startsAt: windowStart, endsAt: windowEnd,
+  }, 201);
+  await call(a.token, "POST", gp + "/challenge/join", {}, 201);
+  await call(b.token, "POST", gp + "/challenge/join", {}, 201);
+  const challengeA = (await call(a.token, "GET", gp + "/challenge")).challenge;
+  const challengeB = (await call(b.token, "GET", gp + "/challenge")).challenge;
+  const countsByUser = await db.query('SELECT "userId", count(*)::int AS count FROM lesson_completions WHERE "userId" = ANY($1::uuid[]) AND "completedAt" >= $2 AND "completedAt" < $3 GROUP BY "userId"', [[a.id, b.id], windowStart, windowEnd]);
+  const completions = new Map(countsByUser.rows.map(row => [row.userId, row.count]));
+  assert(challengeA.myProgress > 0);
+  assert.equal(challengeA.myProgress, completions.get(a.id));
+  assert.equal(challengeB.myProgress, completions.get(b.id) ?? 0);
+  assert.equal(challengeA.groupProgress, challengeA.myProgress + challengeB.myProgress);
+  assert.deepEqual(challengeA.participants, challengeB.participants);
+
+  const sample = (await call(a.token, "GET", "/peer-reviews")).submission;
+  const reviews = "/peer-reviews/" + sample.id + "/comments";
+  const review = (await call(a.token, "POST", reviews, {body: "Clear introduction"}, 201)).comment;
+  const otherView = (await call(b.token, "GET", "/peer-reviews?submissionId=" + sample.id)).submission;
+  const otherReview = otherView.comments.find(item => item.id === review.id);
+  assert.equal(otherReview.canEdit, false);
+  assert.equal(otherReview.canDelete, false);
+  await call(b.token, "PATCH", reviews + "/" + review.id, {body: "Not mine"}, 403);
+  await call(a.token, "PATCH", reviews + "/" + review.id, {body: "Updated feedback"});
+  await call(a.token, "DELETE", reviews + "/" + review.id);
   await call(c.token,"GET",`${gp}/plan/tasks`,undefined,403);
   const privateGroup=(await call(a.token,"POST","/study-groups",{name:"Private garden",goal:"Members only",topic:"english",visibility:"private"},201)).group;
   await call(c.token,"GET",`/study-groups/${privateGroup.id}`,undefined,404);
@@ -290,6 +346,10 @@ try {
   assert.equal(closeRace[0].status,200);assert([200,409].includes(closeRace[1].status));
   await call(b.token,"DELETE",`${rp}/polls/${poll.id}/votes/me`,undefined,409);
   const snapshot=(await call(a.token,"GET",`${rp}/polls`)).polls.find(p=>p.id===poll.id);assert.equal(snapshot.totalVotes,1);
+  const storedVotes = await db.query('SELECT "choiceId", count(*)::int AS count FROM poll_votes WHERE "pollId"=$1 GROUP BY "choiceId"', [poll.id]);
+  const votesByChoice = new Map(storedVotes.rows.map(row => [row.choiceId, row.count]));
+  for (const choice of snapshot.choices) assert.equal(choice.voteCount, votesByChoice.get(choice.id) ?? 0);
+  assert.equal(snapshot.totalVotes, snapshot.choices.reduce((sum, choice) => sum + choice.voteCount, 0));
   const changing=(await call(a.token,"POST",`${rp}/polls`,{question:"Edit versus vote",choices:["Original1","Original2"]},201)).poll;
   const editRace=await Promise.all([raw(a.token,"PATCH",`${rp}/polls/${changing.id}`,{choices:["Replacement1","Replacement2"]}),raw(b.token,"POST",`${rp}/polls/${changing.id}/votes`,{choiceId:changing.choices[0].id})]);
   assert((editRace[0].status===200 && editRace[1].status===400) || (editRace[0].status===409 && editRace[1].status===201),"edit choices and vote must linearize without losing a vote");
@@ -345,8 +405,15 @@ try {
 
   const expensiveId=randomUUID();
   await db.query('INSERT INTO rewards (id,slug,name,description,"costGems",kind,fulfillment) VALUES ($1,$2,$3,$4,$5,$6,$7)',[expensiveId,`qa-${expensiveId}`,"Full balance reward","Disposable test",ledger,"streak_freeze","deferred"]);
-  const overspends=await Promise.all([raw(a.token,"POST",`/rewards/${expensiveId}/redeem`,{clientMutationId:randomUUID()}),raw(a.token,"POST",`/rewards/${expensiveId}/redeem`,{clientMutationId:randomUUID()})]);
+  const spendKeys = [randomUUID(), randomUUID()];
+  const overspends = await Promise.all(spendKeys.map(clientMutationId =>
+    raw(a.token, "POST", `/rewards/${expensiveId}/redeem`, {clientMutationId})));
+
   assert.deepEqual(overspends.map(r=>r.status).sort(),[201,409]);
+  const winningIndex = overspends.findIndex(result => result.status === 201);
+  const retryAtZero = await call(a.token, "POST", `/rewards/${expensiveId}/redeem`, {clientMutationId: spendKeys[winningIndex]}, 201);
+  assert.equal(retryAtZero.redemption.id, overspends[winningIndex].data.redemption.id);
+  assert.equal(retryAtZero.balance, 0);
   await call(a.token,"DELETE",`/redemptions/${overspends.find(r=>r.status===201).data.redemption.id}`);
   assert.equal((await call(a.token,"GET","/wallet")).balance,ledger);
   console.log("Wallet retries, duplicate claims, cancel/refund concurrency and notification-failure rollback preserve the append-only balance.");

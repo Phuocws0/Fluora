@@ -101,6 +101,7 @@ function LeagueHome() {
         <GardenCard tint={garden.mint}>
           <Heading>{d.league.tier.name} League</Heading>
           <Copy>#{d.league.rank ?? "—"} · {d.league.weeklyXp.toLocaleString()} XP this week</Copy>
+          {d.league.nextTier && <Copy>{d.league.inPromotionZone ? "Currently in the promotion zone" : "Currently outside the promotion zone"}</Copy>}
           <Copy>{d.league.nextTier ? `Top ${d.league.rules.cutoff} with weekly XP advance to ${d.league.nextTier.name}` : "You reached the highest league. Keep growing!"}</Copy>
         </GardenCard>
 
