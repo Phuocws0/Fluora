@@ -469,8 +469,8 @@
       "fixture": "linh",
       "baseline": "gap",
       "figmaScreenshot": "issue-68/figma/294-5590.png",
-      "appScreenshot": null,
-      "overlay": null,
+      "appScreenshot": "issue-68/app/catalog-390-en.png",
+      "overlay": "issue-68/overlay/P09-10-overlay.png",
       "prototypeFooter": true,
       "acceptance": "pending"
     },
@@ -488,8 +488,8 @@
       "fixture": "linh",
       "baseline": "verify",
       "figmaScreenshot": "issue-68/figma/294-5663.png",
-      "appScreenshot": null,
-      "overlay": null,
+      "appScreenshot": "issue-68/app/course-english-390.png",
+      "overlay": "issue-68/overlay/P09-11-overlay.png",
       "prototypeFooter": true,
       "acceptance": "pending"
     },
@@ -2011,8 +2011,8 @@
       "fixture": "linh",
       "baseline": "gap",
       "figmaScreenshot": "issue-68/figma/294-9771.png",
-      "appScreenshot": null,
-      "overlay": null,
+      "appScreenshot": "issue-68/app/syllabus-work-ready-390-en.png",
+      "overlay": "issue-68/overlay/P09-91-overlay.png",
       "prototypeFooter": false,
       "acceptance": "pending"
     },
@@ -2049,8 +2049,8 @@
       "fixture": "linh",
       "baseline": "gap",
       "figmaScreenshot": "issue-68/figma/294-9877.png",
-      "appScreenshot": null,
-      "overlay": null,
+      "appScreenshot": "issue-68/app/compare-result-390-en.png",
+      "overlay": "issue-68/overlay/P09-93-overlay.png",
       "prototypeFooter": false,
       "acceptance": "pending"
     },

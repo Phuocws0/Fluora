@@ -5,7 +5,8 @@
 - Added `/courses` and `/learning-paths/[pathId]`. Catalog, course/unit views, lesson search, comparison, and Home now use data from the learning API. Learners can select a course or path, and Home reads the available selection and displays a fallback when it becomes unavailable.
 - Added the stable Work Ready seed path with three first-client-meeting deliverables and existing Confident Communication lesson links. The API and database schema are unchanged.
 - Verified workspace typechecks, backend build, unit tests, Android bundle export, Figma manifest checks, and the isolated PostgreSQL seed/API suite including selection after restart.
-- Captured the Page 09 and supporting Figma references. Full native screenshots, visual diffs, Android CTA checks, and reviewer approval are pending because BlueStacks did not expose an ADB device. See [QA evidence](qa/issue-68/README.md).
+- BlueStacks / Expo Go QA now confirms Home → catalog → course overview, syllabus → compare, path save → selected syllabus, and selection persistence after backend restart/relogin through both enrollment and Home APIs. Captured and compared P09-10, P09-11, P09-91 and P09-93 at 390×844; captured one 360dp / 130% syllabus layout. See [QA evidence](qa/issue-68/README.md).
+- Native visual acceptance remains pending: reviewer sign-off; course/unit/lesson and search CTA matrix; Vietnamese screens and unavailable-language overlay dismissals; full 360dp/130% route coverage; comparison/syllabus Back; and Home unavailable fallback. The manifest keeps all rows pending. Do not close #68 until the remaining acceptance items are reviewed.
 
 
 ## Issue #85 — merged-main QA checkpoint
