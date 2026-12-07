@@ -89,3 +89,41 @@ Workspace typecheck, Prisma validation, backend build and all 84 unit tests pass
 | Airplane mode → remove API reverse → force-stop → launch → Profile → Open offline lessons → cached lesson | The connection screen opened the library. Greetings and introductions displayed the prompt and options, and Check answer produced [ungraded local feedback](assets/issue-85-152be97/fixed-offline-answer.png). |
 
 The retest covered #96 and #97 on the x86_64 emulator. Physical Samsung testing and the remaining cases in the release matrix are still required for #85.
+
+## Integrated QA checkpoint, 2026-12-07
+
+The integrated source is [`33358782c1c86756dcf48da2eebea8d4ab93742b`](https://github.com/Phuocws0/Fluora/commit/33358782c1c86756dcf48da2eebea8d4ab93742b), the `main` merge of [PR #99](https://github.com/Phuocws0/Fluora/pull/99). Its [main CI run](https://github.com/Phuocws0/Fluora/actions/runs/47646494459) passed.
+
+### Integrated checks
+
+| Check | Result |
+| --- | --- |
+| Typecheck, Prisma validation and backend build | Passed with Node 24.20.0 |
+| Unit regressions and Figma inventory validation | 86 passed |
+| Expo Android and iOS Hermes exports | Passed |
+| Fresh migrations, repeat seed and full demo acceptance | 323 HTTP checks passed on disposable PostgreSQL 18, including persisted changes across backend restart |
+| Upgrades from `7f37e27` and `e87c3f2`, repeat seed and full demo acceptance | 323 HTTP checks passed per baseline, with historical learner settings preserved and the outdated story snapshot invalidated |
+| Mobile Practice service and demo integration | 56 and 83 HTTP checks passed |
+| Identity, Community/League and Tutor | 151, 170 and 146 HTTP checks passed. Community exercised local SMTP delivery and Mailpit restart. Tutor used a controlled HTTP provider. |
+
+The eight suites recorded 1,575 HTTP checks. The fresh seed harness ran with `FLUORA_TEST_CONSUMERS=1`. All suites used disposable PostgreSQL databases on loopback. Community and Tutor initially failed with an `Asia/Ho_Chi_Minh` database default because their raw SQL campaign and expiry fixtures wrote local-clock timestamps into UTC columns. Both smoke scripts now set their PostgreSQL connections to UTC, matching the seed and identity smoke scripts. Both passed again with the database default still set to `Asia/Ho_Chi_Minh`.
+
+### Acceptance matrix and release gates
+
+| Manifest group | Scoped pass recorded | Pending in manifest |
+| --- | ---: | ---: |
+| Primary screen and state cases | 8 | 109 |
+| Supporting references | 14 | 195 |
+| Switch variants | 0 | 7 |
+
+All 22 recorded passes link to the scoped course-catalog evidence for [#68](issue-68/README.md). See the [manifest](2026-12-01-figma-screen-manifest.json) for individual routes, Figma nodes and evidence. Full release acceptance will use a single candidate after feature integration and require a physical Samsung run, independent review, and product approval. iOS native acceptance requires its own device evidence if included in the release.
+
+Nine open feature dependencies remain, from lesson player (#69) through Profile (#77). The Reader upgrade defect is also a direct QA blocker. QA #85 remains the final release gate for epic #65. [QA #85](https://github.com/Phuocws0/Fluora/issues/85) · [Reader defect #111](https://github.com/Phuocws0/Fluora/issues/111) · [Epic #65](https://github.com/Phuocws0/Fluora/issues/65)
+
+### Reader upgrade review
+
+The review exercised the Reader source on integrated `main` and on [PR #109](https://github.com/Phuocws0/Fluora/pull/109) at `1c21f183f8a00938c54e499c60939dc3903bf80d`, with the same legacy pending reading draft and published story version. On `main`, the existing Sync action saves paragraph position 1. On the PR head, the missing draft version disables Sync and reading progress actions. Use server position overwrites the pending local position with position 0, without a server write. A newly saved, versioned draft still syncs. The check used simulated native storage around the actual Reader code. [Review with reproduction and recovery requirements](https://github.com/Phuocws0/Fluora/pull/109#pullrequestreview-6224346316).
+
+On the PR head, workspace typecheck, Prisma validation, backend build, 93 unit tests, 327 PostgreSQL acceptance HTTP checks, 59 mobile Practice API checks and 83 demo integration checks passed. The upgrade regression keeps [#74](https://github.com/Phuocws0/Fluora/issues/74) open alongside its pending device and visual cases.
+
+On Android 15/API 35, the earlier `152be97` release APK downloaded the text-first story *A day at the market* and reopened it after a force-stop in airplane mode with the API reverse mapping removed. Showcase saved paragraph 2 of 3 and the Reader displayed it as pending. PostgreSQL still held position `2` (zero-based), `completed=true`, and story version `1`. The signed #109 APK was installed over the same app data with bundled JS. It restored the pending position, displayed the version warning, and disabled Sync both offline and after reconnecting and reopening online. The published version remained `1`. The local APK `fluora-reader-pr109.apk` has SHA-256 `9595bccf552bd0674ae373cb73e71041949cffba396673b1e463b68cf7f9a72b`. The device run confirms the release blocker on the emulator. Physical Samsung and full Figma acceptance remain pending.
