@@ -108,6 +108,21 @@ The integrated source is [`33358782c1c86756dcf48da2eebea8d4ab93742b`](https://gi
 
 The eight suites recorded 1,575 HTTP checks. The fresh seed harness ran with `FLUORA_TEST_CONSUMERS=1`. All suites used disposable PostgreSQL databases on loopback. Community and Tutor initially failed with an `Asia/Ho_Chi_Minh` database default because their raw SQL campaign and expiry fixtures wrote local-clock timestamps into UTC columns. Both smoke scripts now set their PostgreSQL connections to UTC, matching the seed and identity smoke scripts. Both passed again with the database default still set to `Asia/Ho_Chi_Minh`.
 
+### Standalone Android build from integrated main
+
+| Item | Recorded value |
+| --- | --- |
+| Source commit | `33358782c1c86756dcf48da2eebea8d4ab93742b` |
+| Local APK | `fluora-main-3335878.apk`, `com.fluora.mobile` 1.0.0 (code 1), arm64-v8a and x86_64 |
+| APK SHA-256 | `fdc30b2d7122444f5fd1e5a5f0d7318d6bda4df6327b44d4b7ef227ae733d267` |
+| Bundled Hermes SHA-256 | `0026a2c6bf605e0dba37575d05bf8d06d7676deacd5efd9775a408081d4396e5` |
+| Runtime | Android 15/API 35 x86_64 emulator, English, Showcase fixture, signed with the local demo key |
+| Backend | The same main commit backed by isolated PostgreSQL, `http://127.0.0.1:4409` via ADB reverse |
+
+APK signature verification passed. The emulator cold-launched the build without Metro and rendered Learn, Practice, Tutor, League, and Profile at 390×844 dp. The course catalog displayed the English choices at 390×844 dp and at 360×800 dp with 130% text. Android returned the app to Learn during the display change, and the catalog opened again at the new size.
+
+At 360×800 dp and 130% text, enable airplane mode, remove the API reverse mapping, force-stop the app, and open Downloads from a cold launch. The text-first *A day at the market* download remained complete and the offline Reader restored paragraph 2 of 3. Captures and both signed APKs are stored in the local QA artifacts. The test covers the recorded emulator flows. The physical Samsung release run and full Figma comparisons remain open.
+
 ### Acceptance matrix and release gates
 
 | Manifest group | Scoped pass recorded | Pending in manifest |
@@ -124,6 +139,8 @@ Nine open feature dependencies remain, from lesson player (#69) through Profile 
 
 The review exercised the Reader source on integrated `main` and on [PR #109](https://github.com/Phuocws0/Fluora/pull/109) at `1c21f183f8a00938c54e499c60939dc3903bf80d`, with the same legacy pending reading draft and published story version. On `main`, the existing Sync action saves paragraph position 1. On the PR head, the missing draft version disables Sync and reading progress actions. Use server position overwrites the pending local position with position 0, without a server write. A newly saved, versioned draft still syncs. The check used simulated native storage around the actual Reader code. [Review with reproduction and recovery requirements](https://github.com/Phuocws0/Fluora/pull/109#pullrequestreview-6224346316).
 
-On the PR head, workspace typecheck, Prisma validation, backend build, 93 unit tests, 327 PostgreSQL acceptance HTTP checks, 59 mobile Practice API checks and 83 demo integration checks passed. The upgrade regression keeps [#74](https://github.com/Phuocws0/Fluora/issues/74) open alongside its pending device and visual cases.
+On the PR head, workspace typecheck, Prisma validation, backend build, 93 unit tests, 327 PostgreSQL acceptance HTTP checks, 59 mobile Practice API checks and 83 demo integration checks passed. The author closed the PR without merging it after the change request. The upgrade regression and the device and visual cases remain open under [#74](https://github.com/Phuocws0/Fluora/issues/74).
 
-On Android 15/API 35, the earlier `152be97` release APK downloaded the text-first story *A day at the market* and reopened it after a force-stop in airplane mode with the API reverse mapping removed. Showcase saved paragraph 2 of 3 and the Reader displayed it as pending. PostgreSQL still held position `2` (zero-based), `completed=true`, and story version `1`. The signed #109 APK was installed over the same app data with bundled JS. It restored the pending position, displayed the version warning, and disabled Sync both offline and after reconnecting and reopening online. The published version remained `1`. The local APK `fluora-reader-pr109.apk` has SHA-256 `9595bccf552bd0674ae373cb73e71041949cffba396673b1e463b68cf7f9a72b`. The device run confirms the release blocker on the emulator. Physical Samsung and full Figma acceptance remain pending.
+On Android 15/API 35, the earlier `152be97` release APK downloaded the text-first story *A day at the market* and reopened it after a force-stop in airplane mode with the API reverse mapping removed. Showcase saved paragraph 2 of 3 and the Reader displayed it as pending. PostgreSQL still held position `2` (zero-based), `completed=true`, and story version `1`. The signed #109 APK was installed over the same app data with bundled JS. It restored the pending position, displayed the version warning, and disabled Sync both offline and after reconnecting and reopening online. The warning and disabled control were visible at 360 dp and 130% text. The published version remained `1`. The local APK `fluora-reader-pr109.apk` has SHA-256 `9595bccf552bd0674ae373cb73e71041949cffba396673b1e463b68cf7f9a72b`.
+
+After selecting Use server position on the disposable fixture, a new #109 draft saved at paragraph 2 survived a second airplane-mode force-stop. Reconnect → Reopen online → Sync saved position → Confirm returned “Reading progress synchronized.” PostgreSQL held position `1`, `completed=false`, and story version `1` for Showcase and retained that row across an isolated PostgreSQL restart. Physical Samsung and full Figma acceptance remain pending.
