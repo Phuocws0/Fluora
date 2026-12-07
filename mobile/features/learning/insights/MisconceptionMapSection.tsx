@@ -8,12 +8,12 @@ import { getMisconceptions, setMisconceptionDismissed } from "../activity.servic
 import type { MisconceptionItem } from "../../../types/learning";
 import { LocalizedAlert as Alert, LocalizedPressable as Pressable } from "../../i18n/i18n";
 
-export function MisconceptionMapSection() {
+export function MisconceptionMapSection({ initialFilter = "active" }: { initialFilter?: "active" | "dismissed" }) {
   const router = useRouter();
   const [items, setItems] = useState<MisconceptionItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [filter, setFilter] = useState<"active" | "dismissed">("active");
+  const [filter, setFilter] = useState<"active" | "dismissed">(initialFilter);
   const [updatingId, setUpdatingId] = useState<string | null>(null);
   const [skill, setSkill] = useState("all");
   const [mapId, setMapId] = useState<string | null>(null);

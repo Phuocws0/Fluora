@@ -16,22 +16,23 @@ const sections = {
 } as const;
 type Section = keyof typeof sections;
 export function LearningInsightsScreen() {
-  const { section } = useLocalSearchParams<{ section?: string }>();
+  const { section, filter } = useLocalSearchParams<{ section?: string; filter?: string }>();
   const { user } = useAuth();
   return (
     <SessionGate>
       {() => (
         <Insights
-          key={user?.id}
+          key={`${user?.id}:${section ?? "baseline"}:${filter ?? "active"}`}
           initial={
             section && section in sections ? (section as Section) : "baseline"
           }
+          dismissed={filter === "dismissed"}
         />
       )}
     </SessionGate>
   );
 }
-function Insights({ initial }: { initial: Section }) {
+function Insights({ initial, dismissed }: { initial: Section; dismissed: boolean }) {
   const [section, setSection] = useState<Section>(initial);
   const router = useRouter();
   return (
@@ -48,7 +49,7 @@ function Insights({ initial }: { initial: Section }) {
             : "Your recorded learning, without sample scores."}
       </GardenSubtitle>
       {section === "baseline" && <SkillBaselineSection />}
-      {section === "misconceptions" && <MisconceptionMapSection />}
+      {section === "misconceptions" && <MisconceptionMapSection initialFilter={dismissed ? "dismissed" : "active"} />}
       {section === "evidence" && <CanDoEvidenceSection />}
       {section === "analytics" && <WeeklyAnalyticsSection />}
       <View style={{ gap: 8, marginTop: 24 }}>
