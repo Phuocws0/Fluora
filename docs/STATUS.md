@@ -1,5 +1,13 @@
 # Current Status
 
+## 2026-12-07 — Issue #74 reader and offline implementation
+
+The reader uses the published story ID, content version, question, option and paragraph indices for the comprehension API. It displays the returned answer and evidence feedback. The reading path, dialogue, reflection and linked lesson challenge stay with the selected story. Bookmarks and dictionary lookup require a connection. Reflection is stored per account, story and content version on the device. Pending reading changes can replace server progress after confirmation, or the learner can restore the server position. The app checks the version before sending pending progress.
+
+Downloaded text opens without remote media. The queue validates package identity, local media and measured storage at startup. Interrupted jobs offer retry. The completion view uses the actual finished item. Offline answers award no XP. This change consumes the existing backend contract and introduces no migration.
+
+Workspace typechecks, backend build, 91 unit tests and Android JS bundle export passed. On disposable PostgreSQL, the Practice mobile service passed 59 HTTP checks including correct and incorrect comprehension and stale story versions. The full seed suite passed 323 HTTP checks plus its fixture and persistence assertions. Native filesystem and transfer unit tests use test doubles. Physical-device bundled APK, airplane-mode cold start, interrupted playback, native permissions, logout/reconnect and Figma overlay acceptance remain pending.
+
 ## 2026-12-06 — Issue #68 course catalog and path selection
 
 - Added `/courses` and `/learning-paths/[pathId]`. Catalog, course/unit views, lesson search, comparison, and Home now use data from the learning API. Learners can select a course or path, and Home reads the available selection and displays a fallback when it becomes unavailable.

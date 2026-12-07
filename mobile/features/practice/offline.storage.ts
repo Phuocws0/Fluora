@@ -17,14 +17,28 @@ export async function loadManifest(owner: string): Promise<DownloadEntry[]> {
   const library = ownerDir(owner);
   const file = new File(library, "manifest.json");
   if (!file.exists) return [];
-  const parsed: unknown = JSON.parse(await file.text());
-  if (!Array.isArray(parsed) || parsed.some(e => !e || typeof e.id !== "string" || typeof e.status !== "string" || !["course", "unit", "lesson", "story"].includes(e.kind))) throw new Error("Download index is damaged. Remove this account's local library to start again.");
-  return (parsed as DownloadEntry[]).map(entry => {
-    if (entry.status !== "completed") return entry;
-    // Reconcile packages saved before writes completed synchronously.
+  let parsed: unknown;
+  try { parsed = JSON.parse(await file.text()); }
+  catch { throw new Error("Download index is unreadable. Check storage permissions or clear this account’s downloads."); }
+  if (!Array.isArray(parsed) || parsed.some(e => !e || !["course", "unit", "lesson", "story"].includes(e.kind) ||
+    typeof e.targetId !== "string" || e.id !== `${e.kind}-${e.targetId}` || !/^[a-zA-Z0-9_-]{1,100}$/.test(e.id) ||
+    !["queued", "downloading", "completed", "failed", "cancelled"].includes(e.status) || !Number.isSafeInteger(e.revision))) {
+    throw new Error("Download index is damaged. Remove this account's local library to start again.");
+  }
+  return Promise.all((parsed as DownloadEntry[]).map(async entry => {
     const directory = new Directory(library, safe(entry.id));
-    return directory.exists ? { ...entry, bytes: directory.size ?? entry.bytes } : entry;
-  });
+    if (entry.status === "queued" || entry.status === "downloading") {
+      if (directory.exists) directory.delete();
+    }
+    const bytes = directory.exists ? directory.size ?? 0 : 0;
+    if (entry.status === "completed") {
+      try { await readPackage(owner, entry.id); }
+      catch (cause) {
+        return { ...entry, status: "failed" as const, progress: 0, bytes, error: cause instanceof Error ? cause.message : "Download damaged. Tap Retry." };
+      }
+    }
+    return { ...entry, bytes };
+  }));
 }
 export function saveManifest(owner: string, entries: DownloadEntry[]) { write(new File(ownerDir(owner), "manifest.json"), entries); }
 export function savePackage(owner: string, id: string, data: OfflinePackage) {

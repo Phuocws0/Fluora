@@ -1,5 +1,5 @@
 import { deleteJson, getJson, patchJson, postJson, putJson } from "../../services/api";
-import type { Bookmark, CardInput, Deck, DictionaryEntry, ImportMapping, ImportPreview, ImportRow, PracticeSummary, ReadingProgress, ReviewItem, Story, StorySummary, Tool, WordCard } from "./practice.types";
+import type { AssessmentResult, Bookmark, CardInput, Deck, DictionaryEntry, ImportMapping, ImportPreview, ImportRow, PracticeSummary, ReadingProgress, ReviewItem, Story, StorySummary, Tool, WordCard } from "./practice.types";
 
 export const practiceApi = {
   summary: () => getJson<PracticeSummary>("/practice"),
@@ -23,9 +23,11 @@ export const practiceApi = {
   answerReview: (id: string, correct: boolean) => postJson<{ result: { correct: boolean }; nextReviewAt: string }>(`/practice/review-items/${id}/answers`, { correct }),
   stories: async () => (await getJson<{ stories: StorySummary[] }>("/stories")).stories,
   story: async (id: string) => (await getJson<{ story: Story }>(`/stories/${id}`)).story,
-  reading: async (id: string) => (await getJson<{ progress: ReadingProgress | null }>(`/stories/${id}/progress`)).progress,
-  saveReading: (id: string, position: number, completed: boolean) => putJson<{ progress: ReadingProgress }>(`/stories/${id}/progress`, { position, completed }),
-  resetReading: (id: string) => deleteJson<{ deleted: boolean }>(`/stories/${id}/progress`),
+  checkReading: async (id: string, contentVersion: number, questionIndex: number, optionIndex: number, paragraphIndex: number) =>
+    (await postJson<{ session: { result: AssessmentResult } }>(`/stories/${encodeURIComponent(id)}/comprehension`, { contentVersion, questionIndex, optionIndex, paragraphIndex })).session.result,
+  reading: async (id: string, token?: string) => (await getJson<{ progress: ReadingProgress | null }>(`/stories/${id}/progress`, token)).progress,
+  saveReading: (id: string, position: number, completed: boolean, token?: string) => putJson<{ progress: ReadingProgress }>(`/stories/${id}/progress`, { position, completed }, token),
+  resetReading: (id: string, token?: string) => deleteJson<{ deleted: boolean }>(`/stories/${id}/progress`, undefined, token),
   bookmarks: async () => (await getJson<{ bookmarks: Bookmark[] }>("/bookmarks")).bookmarks,
   bookmark: (targetType: "story" | "word", targetId: string) => postJson<{ bookmark: Bookmark }>("/bookmarks", { targetType, targetId }),
   editBookmark: (id: string, note: string | null, tag: string | null) => patchJson<{ bookmark: Bookmark }>(`/bookmarks/${id}`, { note, tag }),

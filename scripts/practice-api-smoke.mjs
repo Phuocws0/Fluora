@@ -69,7 +69,17 @@ try {
   const wordMark = (await a.bookmark("word", "hello")).bookmark; await a.removeBookmark(wordMark.id);
   const tools = await a.tools(); assert.equal(tools.length, 8); assert.equal((await a.tool("writing")).kind, "writing");
   const challengeStory = stories.find(s => s.slug === "first-conversation"); assert.ok(challengeStory);
-  const challenge = (await a.story(challengeStory.id)).content.challenge;
+  const linkedStory = await a.story(challengeStory.id);
+  const correct = await a.checkReading(linkedStory.id, linkedStory.contentVersion, 0, 0, 0);
+  assert.equal(correct.correct, true);
+  const wrongChoice = await a.checkReading(linkedStory.id, linkedStory.contentVersion, 0, 1, 0);
+  assert.equal(wrongChoice.answerCorrect, false);
+  assert.equal(wrongChoice.evidenceCorrect, true);
+  const stale = await request("POST", `/stories/${linkedStory.id}/comprehension`, {
+    contentVersion: linkedStory.contentVersion + 1, questionIndex: 0, optionIndex: 0, paragraphIndex: 0
+  }, users[0].token, 409);
+  assert.equal(stale.error.code, "CONTENT_VERSION_MISMATCH");
+  const challenge = linkedStory.content.challenge;
   let wrong;
   for (const option of challenge.options) {
     const result = await request("POST", `/exercises/${challenge.exerciseId}/answers`, { answer: { kind: "choice", optionId: option.id } }, users[0].token);

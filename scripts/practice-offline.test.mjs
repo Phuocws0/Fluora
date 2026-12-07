@@ -33,6 +33,13 @@ test("reader parses article, dialogue, quote and challenge content without assum
   assert.equal(parseReading(null).paragraphs.length, 0);
 });
 
+test("grading uses source indices even when a stored row or choice cannot be displayed", () => {
+  const reading = parseReading({ paragraphs: [null, "Proof."], comprehension: [null, { question: "Which?", options: [7, "Same", "Same"] }] });
+  assert.equal(reading.paragraphs[0].index, 1);
+  assert.equal(reading.questions[0].index, 1);
+  assert.deepEqual(reading.questions[0].optionIndices, [1, 2]);
+});
+
 async function offlineRuntime({ holdMedia = false, mediaStatus = 200, mediaBody = "local-audio-data" } = {}) {
   const files = new Map(), directories = new Set();
   const transfers = [];
@@ -247,4 +254,15 @@ test("a successful HTTP response with empty media never marks the package ready"
   await until(api, "alice", entries => entries[0]?.status === "failed");
   assert.equal(api.downloadSnapshot("alice")[0].bytes, 0);
   assert.equal(await api.offlineLesson("alice", "one"), null);
+});
+
+test("cold manifest reconciliation marks missing files as retryable before showing ready", async () => {
+  const { api, storage, files } = await offlineRuntime();
+  await api.addDownload("alice", "story", "one", "Story", false);
+  await until(api, "alice", entries => entries[0]?.status === "completed");
+  files.delete("/documents/fluora-offline/alice/story-one/content.json");
+  const [entry] = await storage.loadManifest("alice");
+  assert.equal(entry.status, "failed");
+  assert.equal(entry.bytes, 0);
+  assert.match(entry.error, /missing/);
 });

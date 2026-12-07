@@ -107,13 +107,13 @@ async function runDownloads(owner: string) {
           mediaBytes += file.size;
           data.media[url] = file.uri;
           if (!valid()) break;
-          const used = downloadSnapshot(owner).filter(e => e.status === "completed").reduce((sum, e) => sum + e.bytes, 0);
+          const used = downloadSnapshot(owner).filter(e => e.id !== job.id).reduce((sum, e) => sum + e.bytes, 0);
           if (used + mediaBytes > STORAGE_LIMIT) throw new Error("The 200 MB local library limit was reached. Remove a download first.");
           update(owner, job.id, { progress: 70 + Math.round((index + 1) / urls.length * 25) });
         }
         if (!valid()) { removePackage(owner, job.id); continue; }
         const bytes = savePackage(owner, job.id, data) + mediaBytes;
-        const used = downloadSnapshot(owner).filter(e => e.status === "completed").reduce((sum, e) => sum + e.bytes, 0);
+        const used = downloadSnapshot(owner).filter(e => e.id !== job.id).reduce((sum, e) => sum + e.bytes, 0);
         if (used + bytes > STORAGE_LIMIT) throw new Error("The 200 MB local library limit was reached. Remove a download first.");
         update(owner, job.id, { status: "completed", progress: 100, bytes });
       } catch (cause) {
