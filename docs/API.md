@@ -1,5 +1,11 @@
 # API Contract
 
+### Listening and pronunciation integration (#72)
+
+- The mobile listening/speaking tools read `contentVersion` and curated reference content from `GET /study-tools/:toolId`, then save chosen inputs through the existing owner-scoped `POST /practice/sessions`. An expected mobile session token prevents an action from silently submitting after an account switch. No voice URI, binary audio, waveform, or automatic speech score is submitted. Existing wrong-owner, content-version and unexpected-field checks remain in force.
+- Dictation and gap results add `comparison: [{ expected: string|null, actual: string|null, status: "match"|"replace"|"missing"|"extra" }]`. Whole-sentence correctness requires every normalized word in order; entering only `the` is incorrect for full dictation and remains valid for the separate gap exercise. Comparison normalizes NFKC/case/whitespace, ignores punctuation, and preserves internal apostrophes (including curly apostrophe normalization). Word edits are aligned so a missing/extra word does not mark the whole remaining suffix as wrong. Existing stored results remain unchanged.
+- Comparison is shown only after submission; reference captions require an explicit switch. Pronunciation results remain `source: self_assessment` with `recordingStorage: device_only`, never inferred acoustic accuracy. The current reference source is device TTS: playback state/word positions follow native callbacks, and duration/seek are explicitly unavailable for that source. Local recorded-audio playback exposes actual duration/current time and seek. Device microphone samples are session cache, with cleanup attempted on exit/background; OS cache cleanup remains the fallback if a file cannot be removed.
+
 ### Practice collections retry and recall additions (#71)
 
 - `POST /vocabulary/import` accepts optional UUID `clientMutationId`. It is scoped to the authenticated owner. Retry with the same destination and validated ordered rows returns the original `importedCount` and surviving original cards with `replayed: true`; it never recreates deleted cards. A changed payload using the same UUID returns409. Omitted UUID preserves the existing create-on-each-request behavior. A fresh explicit UUID intentionally imports another copy.

@@ -3,6 +3,7 @@ import { prisma } from "../../db/prisma.js";
 import { HttpError } from "../../http/errors.js";
 import { readBody, readInt, readText, validationError } from "../../http/validation.js";
 import { TOOL_CONTENT, TOOL_CONTENT_VERSION, WRITING_SAMPLE, isToolId } from "./tool-content.js";
+import { compareDictation } from "./dictation.js";
 
 const missing = () => new HttpError(404, "NOT_FOUND", "Practice record not found.");
 function normalize(text: string) { return text.normalize("NFKC").toLowerCase().trim().replace(/[.!?]+$/, "").replace(/\s+/g, " "); }
@@ -19,7 +20,8 @@ export function evaluateTool(toolId: string, value: unknown) {
       only(["text"]);
       const text = readText(body, "text", { max: 1000 });
       const expected = mode === "dictation" ? TOOL_CONTENT.listening.transcript : "the";
-      return checked(normalize(text) === normalize(expected), expected);
+      const compared = compareDictation(text, expected);
+      return { ...checked(compared.correct, expected), comparison: compared.comparison };
     }
     if (mode === "pairs") {
       only(["word", "answer"]);

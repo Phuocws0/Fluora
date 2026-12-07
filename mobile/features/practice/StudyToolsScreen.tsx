@@ -1,14 +1,16 @@
 import { useCallback, useEffect, useState } from "react";
-import { Image, Switch, View } from "react-native";
+import { View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { useAuth } from "../auth/AuthContext";
 import { useSpeechPrompt } from "../learning/audio/useSpeechPrompt";
-import { SpeakingExercise } from "../learning/player/components/SpeakingExercise";
-import { WaveformVisualizer } from "../learning/components/WaveformVisualizer";
 import { practiceApi } from "./practice.service";
 import { readDraft, writeDraft } from "./offline.storage";
 import { Button, Card, Choice, Field, GardenSubtitle, LinkCard, PracticePage, ResourceState, Section, s, useResource } from "./practice-ui";
 import { LocalizedPressable as Pressable, LocalizedText as Text } from "../i18n/i18n";
+
+import { ListeningTool } from "./audio-tools/ListeningTool";
+import { PronunciationTool } from "./audio-tools/PronunciationTool";
+import { listeningContent, pronunciationContent } from "./audio-tools/audio-content";
 
 export function StudyToolsCatalog() {
   const resource = useResource(practiceApi.tools);
@@ -23,51 +25,25 @@ export function StudyToolsCatalog() {
   </PracticePage>;
 }
 export function StudyToolScreen() {
-  const { toolId = "" } = useLocalSearchParams<{ toolId: string }>();
-  return <StudyTool key={toolId} id={toolId} />;
+  const { toolId = "", mode } = useLocalSearchParams<{ toolId: string; mode?: string }>();
+  return <StudyTool key={`${toolId}:${mode ?? ""}`} id={toolId} initialMode={mode} />;
 }
-function StudyTool({ id }: { id: string }) {
+function StudyTool({ id, initialMode }: { id: string; initialMode?: string }) {
   const resource = useResource(useCallback(() => practiceApi.tool(id), [id]));
+  if (resource.data && (id === "listening" || id === "pronunciation")) {
+    try {
+      if (!Number.isInteger(resource.data.contentVersion)) throw new Error("Tool version is unavailable. Reload this screen.");
+      return id === "listening" ? <ListeningTool key={resource.data.contentVersion} tool={resource.data} content={listeningContent(resource.data.content)} initialMode={initialMode} reload={() => void resource.refresh()} /> : <PronunciationTool key={resource.data.contentVersion} tool={resource.data} content={pronunciationContent(resource.data.content)} initialMode={initialMode} reload={() => void resource.refresh()} />;
+    } catch (cause) { return <PracticePage title="Study tool unavailable"><Text style={s.error}>{cause instanceof Error ? cause.message : "Reload the current content."}</Text><ResourceState resource={resource} /><Button label="Reload tool" onPress={() => void resource.refresh()} /></PracticePage>; }
+  }
   return <PracticePage title={resource.data?.title ?? "Study tool"}><ResourceState resource={resource} />
     {resource.data && <><Text style={s.caption}>GUIDED DEMO · Curated practice from the design samples. Local checks do not award XP or replace graded lessons.</Text>
-      {id === "listening" && <ListeningTool />}
-      {id === "pronunciation" && <PronunciationTool />}
       {id === "writing" && <WritingTool />}
       {id === "grammar" && <GrammarTool />}
       {id === "word-map" && <WordMapTool />}
       {["city", "cafe", "transit"].includes(id) && <SituationTool kind={id} />}
     </>}
   </PracticePage>;
-}
-function ListeningTool() {
-  const [mode, setMode] = useState("pairs"), [rate, setRate] = useState("1"), [captions, setCaptions] = useState(false), [pauses, setPauses] = useState(false);
-  const [answer, setAnswer] = useState(""), [result, setResult] = useState(""), [pair, setPair] = useState("ship");
-  const { speak, stop, isSpeaking } = useSpeechPrompt();
-  const sample = "I usually take the train to work.";
-  const changeMode = (v: string) => { stop(); setMode(v); setResult(""); setAnswer(""); setCaptions(false); };
-  const say = (text: string) => speak(text, { rate: Number(rate), pauseMs: pauses ? 800 : 0 });
-  return <><Choice value={mode} options={[{ id: "pairs", label: "Minimal pairs" }, { id: "dictation", label: "Dictation / gaps" }, { id: "conversation", label: "Soundscape" }]} onChange={changeMode} />
-    <Section>PLAYBACK CONTROLS</Section>
-    <Choice value={rate} options={[{ id: "0.75", label: "0.75×" }, { id: "1", label: "1×" }, { id: "1.25", label: "1.25×" }]} onChange={setRate} />
-    <View style={s.wrap}><Switch accessibilityLabel="Show transcript captions" value={captions} onValueChange={setCaptions} /><Text style={s.label}>Transcript captions</Text><Switch accessibilityLabel="Pause between sentences" value={pauses} onValueChange={setPauses} /><Text style={s.label}>Pause between sentences</Text></View>
-    <WaveformVisualizer active={isSpeaking} meteringLevel={0.5} /><Text style={s.caption}>Playback activity illustration · Speech uses your installed device voice.</Text>
-    <Button label="Stop playback" onPress={stop} />
-    {mode === "pairs" && <><Section>HEAR THE DIFFERENCE</Section><View style={s.wrap}><Button label="ship /ɪ/ · short vowel" onPress={() => say("ship")} /><Button label="sheep /iː/ · long vowel" onPress={() => say("sheep")} /></View><Button label="Listen to a word" onPress={() => { setResult(""); const next = pair === "ship" ? "sheep" : "ship"; setPair(next); say(next); }} />
-      <Text style={s.body}>Which word do you hear?</Text><Choice value={answer} options={[{ id: "ship", label: "ship" }, { id: "sheep", label: "sheep" }]} onChange={setAnswer} translateOptions={false} /><Button label="Check local practice" disabled={!answer} onPress={() => setResult(answer === pair ? "You matched the word. Listen again and compare the vowel length." : "Try listening again. Compare /ɪ/ with /iː/.")} /></>}
-    {mode === "dictation" && <><Section>WRITE WHAT YOU HEAR</Section><Button label="Play full sentence" onPress={() => say(sample)} />{captions && <Text style={s.body} translate={false}>{sample}</Text>}<Text style={s.caption}>Gap prompt: I usually take ___ train to work.</Text><Field label="Your full transcript or missing word" value={answer} onChange={setAnswer} maxLength={1000} multiline /><Button label="Compare with sample" disabled={!answer.trim()} onPress={() => setResult([sample.toLowerCase().replace(/[.!?]/g, ""), "the"].includes(answer.trim().toLowerCase().replace(/[.!?]/g, "")) ? "The transcript matches the guided sample." : `Compare your sentence with: ${sample}`)} /></>}
-    {mode === "conversation" && <><Section>FOLLOW THE CONVERSATION</Section><Button label="Play both speakers" onPress={() => say("Excuse me. Sure! How can I help you?")} /><Card><Text style={s.label}>Speaker A</Text>{captions && <Text style={s.body}>Excuse me…</Text>}<Button label="Listen to A" onPress={() => say("Excuse me.")} /></Card><Card><Text style={s.label}>Speaker B</Text>{captions && <Text style={s.body}>Sure! How can I help you?</Text>}<Button label="Listen to B" onPress={() => say("Sure! How can I help you?")} /></Card><Text style={s.caption}>This demo uses device voices. No background-audio track is supplied by the current API.</Text></>}
-    {!!result && <Card><Text style={s.body} translate={false}>{result}</Text></Card>}
-  </>;
-}
-function PronunciationTool() {
-  const [mode, setMode] = useState("sounds"), [score, setScore] = useState({ transcript: "", score: 0 });
-  const [phoneme, setPhoneme] = useState("TH"), [confidence, setConfidence] = useState<Record<string, string>>({});
-  const { speak } = useSpeechPrompt();
-  return <><Choice value={mode} options={[{ id: "sounds", label: "Phonemes / mouth guide" }, { id: "rhythm", label: "Rhythm timeline" }, { id: "studio", label: "Recording studio" }]} onChange={setMode} />
-    {mode === "sounds" && <><Section>HOW TO SHAPE THE SOUND</Section><Image accessibilityLabel="Mouth guide for the theta sound: tongue between the teeth" source={require("../../assets/practice-mouth-guide.png")} style={{ width: "100%", aspectRatio: 342 / 285, marginVertical: 12 }} resizeMode="contain" /><Card><Text style={[s.cardTitle, { fontFamily: "Nunito_400Regular", fontSize: 34 }]}>/θ/ · thought</Text><Text style={s.body}>1 · Tongue: between your teeth.{"\n"}2 · Air: release gently.</Text><Button label="Listen to thought" onPress={() => speak("thought")} /></Card><Card><Text style={s.label}>TH · OU · GH · T</Text><Text style={s.body}>Round your lips for /ɔː/ in the middle sound. Listen, then record your attempt.</Text></Card><Section>PHONEME CONFIDENCE · SELF-ASSESSED</Section><View style={s.wrap}>{["TH", "OU", "GH", "T"].map(sound => <Pressable key={sound} accessibilityRole="button" onPress={() => setPhoneme(sound)} style={{ padding: 18, borderRadius: 16, borderWidth: sound === phoneme ? 2 : 0, borderColor: "#236c19", backgroundColor: confidence[sound] === "100" ? "#EAF8DE" : confidence[sound] === "50" ? "#FFF4E5" : "#EAF4FF" }}><Text style={s.label}>{sound}</Text><Text style={s.caption}>{confidence[sound] ?? "—"}%</Text></Pressable>)}</View><Choice value={confidence[phoneme] ?? ""} options={[{ id: "0", label: "Needs work" }, { id: "50", label: "Getting there" }, { id: "100", label: "Confident" }]} onChange={v => setConfidence(c => ({ ...c, [phoneme]: v }))} /><Text style={s.caption}>No automatic phoneme accuracy is measured. These ratings and the speaking scorecard are self-assessments.</Text></>}
-    {mode === "rhythm" && <><Section>FOLLOW THE RHYTHM</Section><View style={s.wrap}>{["I", "would", "LIKE", "some", "tea"].map(word => <Card key={word}><Text style={[s.cardTitle, word === "LIKE" && { fontFamily: "Nunito_400Regular", fontSize: 26 }]} translate={false}>{word}</Text></Card>)}</View><Button label="Slow" onPress={() => speak("I would like some tea.", { rate: 0.65 })} /><Button label="Natural" onPress={() => speak("I would like some tea.")} /><Button label="Repeat stressed phrase" onPress={() => speak("I would LIKE some tea.")} /></>}
-    {mode === "studio" && <SpeakingExercise content={{ suggestedPhrase: "I would like some tea." }} prompt="Practice aloud" transcript={score.transcript} score={score.score} onChange={setScore} />}
-  </>;
 }
 function WritingTool() {
   const { user } = useAuth();

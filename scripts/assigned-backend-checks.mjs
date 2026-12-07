@@ -102,6 +102,13 @@ export async function checkAssignedBackend({ call, accounts, db, restart }) {
   const create = input => req(a, "POST", "/practice/sessions", { toolId: "listening", contentVersion: tool.contentVersion, input }, 201);
   const wrong = (await create({ mode: "dictation", text: "the" })).session;
   assert.equal(wrong.result.correct, false);
+  assert.equal(wrong.result.comparison.filter(row => row.status === "missing").length, 6);
+  assert.equal(wrong.result.comparison.filter(row => row.status === "match").length, 1);
+  const article = (await create({ mode: "dictation", text: "I usually take a train to work." })).session;
+  assert.deepEqual(article.result.comparison.filter(row => row.status !== "match"), [{ expected: "the", actual: "a", status: "replace" }]);
+  const extra = (await create({ mode: "dictation", text: "I usually take the fast train to work." })).session;
+  assert.deepEqual(extra.result.comparison.filter(row => row.status !== "match"), [{ expected: null, actual: "fast", status: "extra" }]);
+  assert.equal((await create({ mode: "dictation", text: "I USUALLY take the train, to work!" })).session.result.correct, true);
   assert.equal((await create({ mode: "dictation", text: "  I usually take the train to work! " })).session.result.correct, true);
   assert.equal((await create({ mode: "gap", text: "the" })).session.result.correct, true);
   await req(a, "POST", "/practice/sessions", { toolId: "listening", contentVersion: 99, input: { mode: "dictation", text: "a" } }, 409);
@@ -110,6 +117,7 @@ export async function checkAssignedBackend({ call, accounts, db, restart }) {
   assert.equal((await req(a, "GET", "/practice/sessions")).sessions.length, before);
   await req(b, "GET", `/practice/sessions/${wrong.id}`, undefined, 404);
   await req(b, "DELETE", `/practice/sessions/${wrong.id}`, undefined, 404);
+  assert((await db.query('SELECT result FROM practice_sessions WHERE id=$1', [article.id])).rows[0].result.comparison.some(row => row.status === "replace"));
   for (const [toolId, input] of [
     ["grammar", { mode: "verbs", tense: "past", subject: "I", answer: "was" }],
     ["word-map", { mode: "sort", groups: { bread: "Food", apple: "Food", station: "Places", park: "Places" } }],
@@ -256,6 +264,7 @@ export async function checkAssignedBackend({ call, accounts, db, restart }) {
   assert.equal((await req(a, "GET", "/home")).course.id, other.course.id);
   assert.equal((await req(a, "GET", `/writing-drafts/${draft.id}`)).draft.version, 3);
   assert.equal((await req(a, "GET", `/practice/sessions/${wrong.id}`)).session.result.correct, false);
+  assert.deepEqual((await req(a, "GET", `/practice/sessions/${article.id}`)).session.result.comparison, article.result.comparison);
   assert.equal((await req(b, "GET", `/users/me/data-exports/${foreignJob.exportId}/download`)).user.id, b.user.id);
   const temporaryPathId = randomUUID();
   const temporaryCourseId = randomUUID();
