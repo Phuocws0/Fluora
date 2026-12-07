@@ -143,7 +143,7 @@ export function ReviewScreen() {
       <Button label="Add personal item" onPress={() => edit()} />
       <Button
         label="View / restore dismissed mistake patterns"
-        onPress={() => router.push("/learning/insights")}
+        onPress={() => router.push({ pathname: "/learning/insights", params: { section: "misconceptions", filter: "dismissed" } })}
       />
       <ResourceState resource={resource} />
       <ActionState action={action} />
