@@ -98,9 +98,9 @@ export function putJson<T>(path: string, body: unknown): Promise<T> {
   return requestJson<T>(path, { method: "PUT", body: JSON.stringify(body) });
 }
 
-export function deleteJson<T>(path: string, body?: unknown): Promise<T> {
+export function deleteJson<T>(path: string, body?: unknown, expectedSessionToken?: string | null): Promise<T> {
   return requestJson<T>(path, {
     method: "DELETE",
     ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
-  });
+  }, undefined, expectedSessionToken);
 }

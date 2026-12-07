@@ -1,4 +1,5 @@
 import { REFERENCE_VOCABULARY } from "./reference-vocabulary.js";
+import { TOOL_REFERENCE_VOCABULARY } from "./tool-dictionary.js";
 import { createHash } from "node:crypto";
 import { ActivityError } from "../activity/activity.service.js";
 import { prisma } from "../../db/prisma.js";
@@ -149,7 +150,7 @@ const tools = [
   { id: "transit", title: "Transit planning", kind: "mission" },
 ];
 
-const dictionary = REFERENCE_VOCABULARY.map(({ word, definition, example }) => ({ word, definition, example }));
+const dictionary = [...REFERENCE_VOCABULARY.map(({ word, definition, example }) => ({ word, definition, example })), ...TOOL_REFERENCE_VOCABULARY];
 
 export function listTools() { return { tools }; }
 export function getTool(toolId: string) {

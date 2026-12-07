@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { checkAssignedBackend } from "./assigned-backend-checks.mjs";
-import { checkPracticeCollections } from "./practice-collections-checks.mjs";
 import { checkLearningInsights } from "./learning-insights-checks.mjs";
+import { checkPracticeCollections } from "./practice-collections-checks.mjs";
+import { checkWritingTools } from "./writing-tools-checks.mjs";
 import { randomUUID } from "node:crypto";
 import { readFileSync, existsSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -240,6 +241,7 @@ try {
   }
   assert.equal((await call(accounts.new, "GET", "/api/home")).progress.completedLessons, 12);
   const verifyPracticeRestart = await checkPracticeCollections({ call, db });
+  const verifyWritingRestart = await checkWritingTools({ call, db });
   await checkAssignedBackend({ call, accounts, db, restart: async () => {
     server.kill("SIGTERM"); await once(server, "exit");
     if (process.env.FLUORA_TEST_POSTGRES_CONTAINER) {
@@ -273,6 +275,7 @@ try {
     throw new Error("Backend did not restart.");
   } });
   await verifyPracticeRestart();
+  await verifyWritingRestart();
   await checkLearningInsights({ call, db, restartAt: async now => {
     server.kill(); await once(server, "exit");
     server = spawn(process.execPath, [...(now ? ["--import", "./scripts/helpers/acceptance-clock.mjs"] : []), "backend/dist/server.js"], {cwd: root, env: {...env, PORT: String(port), ...(now ? {FLUORA_ACCEPTANCE_NOW: now} : {})}, stdio: ["ignore", "ignore", "ignore"]});

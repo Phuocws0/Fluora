@@ -277,7 +277,7 @@ function ListeningMode({
                   : "Listen again and compare"}
               </Text>
               <Text style={s.body} translate={false}>
-                {session.result.expected}
+                {typeof session.result.expected === "string" ? session.result.expected : ""}
               </Text>
             </View>
           )}

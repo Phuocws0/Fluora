@@ -85,8 +85,11 @@ export async function createSession(userId: string, toolId: string, contentVersi
   const data = readBody(input, ["mode", "text", "word", "tense", "subject", "answer", "groups", "items", "start", "end", "destination", "score"]);
   return { session: await prisma.practiceSession.create({ data: { userId, toolId, contentVersion, input: data as Prisma.InputJsonObject, result } }) };
 }
-export async function listSessions(userId: string) {
-  return { sessions: await prisma.practiceSession.findMany({ where: { userId }, orderBy: [{ createdAt: "desc" }, { id: "desc" }], take: 100 }) };
+export async function listSessions(userId: string, toolId?: string, mode?: string, rawVersion?: string) {
+  const filtered = toolId !== undefined || mode !== undefined || rawVersion !== undefined;
+  if (filtered && (!toolId || !isToolId(toolId) || !mode || !(TOOL_CONTENT[toolId].modes as readonly string[]).includes(mode) || !rawVersion || !/^[1-9]\d{0,5}$/.test(rawVersion) || Number(rawVersion) > 100000))
+    throw validationError("Provide a valid toolId, mode and contentVersion together.");
+  return { sessions: await prisma.practiceSession.findMany({ where: { userId, ...(filtered ? {toolId, contentVersion: Number(rawVersion), input: {path: ["mode"], equals: mode}} : {}) }, orderBy: [{ createdAt: "desc" }, { id: "desc" }], take: 100 }) };
 }
 export async function getSession(userId: string, id: string) {
   const session = await prisma.practiceSession.findFirst({ where: { id, userId } });
@@ -105,8 +108,15 @@ export async function getDraft(userId: string, id: string) {
   if (!draft) throw missing();
   return { draft };
 }
-export async function createDraft(userId: string, title: string, text: string) {
-  return { draft: await prisma.writingDraft.create({ data: { userId, title, versions: { create: { text, version: 1 } } }, include: { versions: true } }) };
+export async function createDraft(userId: string, title: string, text: string, clientDraftId?: string) {
+  const replay = async () => {
+    const draft = await prisma.writingDraft.findUnique({ where: { id: clientDraftId! }, include: { versions: { orderBy: { version: "asc" } } } });
+    if (!draft || draft.userId !== userId) throw missing();
+    if (draft.version !== 1 || draft.title !== title || draft.versions[0]?.text !== text) throw new HttpError(409, "VERSION_CONFLICT", "This draft creation already has different content. Reload the account draft.");
+    return { draft };
+  };
+  try { return { draft: await prisma.writingDraft.create({ data: { ...(clientDraftId ? { id: clientDraftId } : {}), userId, title, versions: { create: { text, version: 1 } } }, include: { versions: true } }) }; }
+  catch (cause) { if (clientDraftId && typeof cause === "object" && cause !== null && "code" in cause && cause.code === "P2002") return replay(); throw cause; }
 }
 export async function reviseDraft(userId: string, id: string, expectedVersion: number, text: string, title?: string) {
   return prisma.$transaction(async tx => {
@@ -133,10 +143,21 @@ export async function reviewDraft(userId: string, id: string, version: number, i
     const ratings = Object.fromEntries(TOOL_CONTENT.writing.rubric.map(key => [key, readInt(rubric, key, { min: 0, max: 4 })]));
     review = { source, version, rubric: ratings, score: Object.values(ratings).reduce((sum, n) => sum + n, 0), maximum: 16 };
   } else throw validationError("Review source must be guided_sample or self_assessment.");
-  // A saved review is immutable and remains attached to the exact text/version reviewed.
-  const result = await prisma.writingVersion.updateMany({ where: { id: row.id, review: { equals: Prisma.DbNull } }, data: { review } });
-  if (!result.count) throw new HttpError(409, "ALREADY_REVIEWED", "This writing version already has a review.");
-  return { review };
+  // Keep the original review immutable. A guided review can have one separately
+  // saved self-assessment on that same version, rather than inventing a new text.
+  return prisma.$transaction(async tx => {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${row.id}, 0))`;
+    const current = await tx.writingVersion.findFirst({ where: { id: row.id, draft: { userId } } });
+    if (!current) throw missing();
+    const guided = current.review && typeof current.review === "object" && !Array.isArray(current.review) && current.review.source === "guided_sample";
+    const companion = source === "self_assessment" && guided;
+    const result = await tx.writingVersion.updateMany({
+      where: { id: row.id, ...(companion ? { selfAssessment: { equals: Prisma.DbNull } } : { review: { equals: Prisma.DbNull } }) },
+      data: companion ? { selfAssessment: review } : { review },
+    });
+    if (!result.count) throw new HttpError(409, "ALREADY_REVIEWED", "This writing version already has this review. Save a new revision to assess it again.");
+    return { review };
+  });
 }
 export async function deleteDraft(userId: string, id: string) {
   if (!(await prisma.writingDraft.deleteMany({ where: { id, userId } })).count) throw missing();
