@@ -93,8 +93,18 @@ export function useReferenceAudio() {
     pause: () => { generation.current++; player.pause(); setState("paused"); },
     resume: () => {
       if (!focused.current || !foreground.current || !clip) return;
-      if (state === "completed") { if (last.current) speak(last.current.text, last.current.options); }
-      else { player.play(); setState("playing"); }
+      const playback = last.current;
+      const recordedWithPauses = variant === "pauses" || variant === "pausesFocus";
+      if (playback && (state === "completed" || recordedWithPauses !== Boolean(playback.options.pauseMs))) {
+        speak(playback.text, playback.options);
+      } else {
+        player.play();
+        setState("playing");
+      }
+    },
+    setSentencePauses: (enabled: boolean) => {
+      if (last.current) last.current.options.pauseMs = enabled ? 800 : 0;
+      stop();
     },
     clarity,
     setClarity: (value: boolean) => {

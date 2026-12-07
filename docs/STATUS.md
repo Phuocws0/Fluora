@@ -209,4 +209,6 @@ Review's restore-dismissed CTA now opens Insights directly in misconceptions wit
 
 
 ## 2026-12-07 — #72 reference playback capability fix
+
+Changing the sentence-pause setting stops the current audio. Resume loads the selected variant when the setting changed, so the previous recording cannot resume under the new setting.
 Replaced study-tool live TTS references with checked-in synthesized en-US PCM recordings (Microsoft Zira Desktop), versioned as tool content2/bundle1. Listening and pronunciation models now use expo-audio native transport. Listening exposes real time/duration, pause/resume, seek via the PCM-measured waveform, pitch-corrected speed, actual sentence-break recordings and acoustically processed clarity variants. Speaking retains real device recording and independent model playback. Unknown references fail visibly. Native lifetime tests prevent delayed playback after blur; waveform/duration/hashes are recomputed from every file. Mobile/backend typechecks and119 unit checks pass. Device testing remains skipped at the user's direction; no screenshot parity/native acceptance is claimed.

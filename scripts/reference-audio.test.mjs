@@ -73,3 +73,20 @@ test("a pending reference start cannot play after blur; unsupported content neve
   assert.equal(calls.filter(row => row[0] === "replace").length, 0);
   hook.unmount();
 });
+
+test("resuming after a sentence-pause switch uses the selected recording", async () => {
+  const { hook, calls } = await setup();
+  hook.render().speak("Example.");
+  await flush();
+
+  hook.render().setSentencePauses(true);
+  hook.render().resume();
+  await flush();
+  assert.deepEqual(calls.filter(([action]) => action === "replace").at(-1), ["replace", "pauses"]);
+
+  hook.render().setSentencePauses(false);
+  hook.render().resume();
+  await flush();
+  assert.deepEqual(calls.filter(([action]) => action === "replace").at(-1), ["replace", "normal"]);
+  hook.unmount();
+});
