@@ -1,7 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
-import { router } from "expo-router";
-import { useEffect, useRef, useState, type ComponentRef } from "react";
-import { Image, View } from "react-native";
+import { router, useFocusEffect } from "expo-router";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ComponentRef } from "react";
+import { BackHandler, Image, View } from "react-native";
 import { ActionState, Button, Card, Copy, Empty, Heading, ResourceState, confirmAction, ui, useAction, useResource } from "../../features/shared/feature-ui";
 import { Learner, Settings, WeeklyDay, profileService } from "../../features/profile/service";
 import { authErrorMessage } from "../auth/auth-error";
@@ -10,6 +10,8 @@ import { ApiError } from "../../services/api";
 import { eraseDownloads } from "../practice/downloads";
 import { font, garden, GardenCaption, GardenCard, GardenSubtitle, Page } from "./garden-ui";
 import { formatUiDate, LocalizedAlert as Alert, LocalizedPressable as Pressable, LocalizedSwitch as Switch, LocalizedText as Text, LocalizedTextInput as TextInput, useAppLanguage } from "../i18n/i18n";
+
+import { breakClock } from "./learning-preferences";
 
 const ink = "#20352B";
 const green = "#236C19";
@@ -80,7 +82,7 @@ function General() {
     <Tile icon="notifications-outline" title="Reminders" detail="Choose what reaches you" section="notifications" />
     <Tile icon="accessibility-outline" title="Accessibility" detail="Text size, motion and captions" section="accessibility" />
     <Tile icon="eye-outline" title="Privacy & sharing" detail="Your progress and tutor history" section="privacy" />
-    <View style={{ height: 70 }} />
+
     <Tile icon="flag-outline" title="Goals & commitment" detail="Daily target, promise and Flo companion" section="goals" />
     <Tile icon="leaf-outline" title="Focus mode" detail="A quieter lesson view" section="focus" />
     <Tile icon="cellular-outline" title="Low bandwidth" detail="Use less data" section="low-bandwidth" />
@@ -96,6 +98,26 @@ function General() {
   </Page>;
 }
 
+function useFormBack(dirty: boolean, busy: boolean) {
+  const back = useCallback(() => {
+    if (busy) return;
+    if (!dirty) return router.back();
+    Alert.alert("Discard changes?", "Your unsaved changes will be lost.", [
+      { text: "Keep editing", style: "cancel" },
+      { text: "Discard", style: "destructive", onPress: () => router.back() },
+    ]);
+  }, [dirty, busy]);
+  useFocusEffect(useCallback(() => {
+    const subscription = BackHandler.addEventListener("hardwareBackPress", () => {
+      if (!dirty && !busy) return false;
+      back();
+      return true;
+    });
+    return () => subscription.remove();
+  }, [back, dirty, busy]));
+  return back;
+}
+
 function EditProfile() {
   const { refreshSession } = useAuth();
   const resource = useResource(profileService.profile);
@@ -103,6 +125,10 @@ function EditProfile() {
   const photoInput = useRef<ComponentRef<typeof TextInput>>(null);
   const [name, setName] = useState(""); const [username, setUsername] = useState(""); const [bio, setBio] = useState(""); const [avatar, setAvatar] = useState(""); const [validation, setValidation] = useState("");
   useEffect(() => { if (resource.data) { setName(resource.data.displayName || ""); setUsername(resource.data.username); setBio(resource.data.bio || ""); setAvatar(resource.data.avatarUrl || ""); } }, [resource.data]);
+  const profile = resource.data;
+  const dirty = !!profile && (name !== (profile.displayName ?? "") || username !== profile.username
+    || bio !== (profile.bio ?? "") || avatar !== (profile.avatarUrl ?? ""));
+  const back = useFormBack(dirty, action.busy);
   const save = async () => {
     if (!name.trim() || name.trim().length > 50) return setValidation("Display name must be 1–50 characters.");
     if (!/^[a-z0-9_.-]{3,50}$/i.test(username.trim())) return setValidation("Username must be 3–50 letters, numbers, dots, underscores or hyphens.");
@@ -115,7 +141,7 @@ function EditProfile() {
       await resource.refresh();
     }, "Profile saved.");
   };
-  return <Page title="Make it yours" action={{ label: action.busy ? "Saving…" : "Save changes", onPress: () => void save(), disabled: action.busy || !resource.data }}><GardenSubtitle>Your name and avatar help friends find you.</GardenSubtitle><ResourceState resource={resource} />
+  return <Page title="Make it yours" onBack={back} action={{ label: action.busy ? "Saving…" : "Save changes", onPress: () => void save(), disabled: action.busy || !resource.data }}><GardenSubtitle>Your name and avatar help friends find you.</GardenSubtitle><ResourceState resource={resource} />
     {resource.data && <>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 20, marginBottom: 30 }}>
         {avatar ? <Image source={{ uri: avatar }} style={{ width: 68, height: 68, borderRadius: 34 }} /> : <View style={{ width: 68, height: 68, borderRadius: 34, backgroundColor: garden.mint, alignItems: "center", justifyContent: "center" }}><Text style={{ color: green, fontFamily: font.bold, fontSize: 18 }} translate={false}>{(name || resource.data.email).slice(0, 1).toUpperCase()}</Text></View>}
@@ -172,6 +198,11 @@ type EditableKey =
   | "saveTutorHistory"
   | "reminderEnabled"
   | "reminderTime"
+  | "timezone"
+  | "notifyPromotionalNews"
+  | "notifyWeeklySummaryEmail"
+  | "useChatsForPersonalization"
+  | "includePersonalDetails"
   | "notifyFriendActivity"
   | "notifyFriendRequests"
   | "notifyRewards"
@@ -181,14 +212,31 @@ type EditableKey =
   | "learningPromise"
   | "floCompanion";
 
+function BreakTime({ owner, minutes }: { owner: string; minutes: number }) {
+  const seconds = useSyncExternalStore(breakClock.subscribe, () => breakClock.remaining(owner, minutes));
+  if (!minutes) return <Text>Off</Text>;
+  return <>{Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, "0")}</>;
+}
+
 function Preferences({ section }: { section: string }) {
-  const { refreshSession } = useAuth();
-  const resource = useResource(profileService.settings);
+  const { refreshSession, user } = useAuth();
+  const resource = useResource(profileService.settingsWithCapabilities);
   const action = useAction();
   const [draft, setDraft] = useState<Settings | null>(null);
   const [confirmedLanguage, setConfirmedLanguage] = useState<Settings["appLanguage"] | null>(null);
   const [error, setError] = useState("");
-  useEffect(() => { if (resource.data) setDraft(resource.data); }, [resource.data]);
+  const previous = useRef<Settings | null>(null);
+  useEffect(() => {
+    if (!resource.data) return;
+    const latest = resource.data.settings;
+    const baseline = previous.current;
+    previous.current = latest;
+    setDraft(current => {
+      if (!baseline || !current) return latest;
+      const edits = Object.entries(current).filter(([key, value]) => value !== baseline[key as keyof Settings]);
+      return { ...latest, ...Object.fromEntries(edits) };
+    });
+  }, [resource.data]);
   const set = <K extends EditableKey>(key: K, value: Settings[K]) => setDraft(d => d ? { ...d, [key]: value } : d);
 
   const fields: Record<string, EditableKey[]> = {
@@ -198,8 +246,8 @@ function Preferences({ section }: { section: string }) {
     focus: ["focusMode"],
     "low-bandwidth": ["lowBandwidth"],
     wellbeing: ["wellbeingTimerMinutes"],
-    privacy: ["progressVisibility", "discoverable", "saveTutorHistory"],
-    notifications: ["reminderEnabled", "reminderTime", "notifyFriendActivity", "notifyFriendRequests", "notifyRewards", "notifyReminders"],
+    privacy: ["progressVisibility", "discoverable", "saveTutorHistory", "includePersonalDetails", "useChatsForPersonalization"],
+    notifications: ["reminderEnabled", "reminderTime", "notifyFriendActivity", "notifyFriendRequests", "notifyRewards", "notifyReminders", "notifyPromotionalNews", "notifyWeeklySummaryEmail", "timezone"],
     goals: ["dailyGoalMinutes", "dailyTimeBudgetMinutes", "learningPromise", "floCompanion"],
   };
 
@@ -225,11 +273,16 @@ function Preferences({ section }: { section: string }) {
     focus: "A calmer lesson view with fewer distractions.",
   };
 
-  const saved = resource.data;
+  const saved = resource.data?.settings;
+  const capabilities = resource.data?.capabilities.settings;
   const dirty = !!draft && !!saved && fields[section]?.some(k => draft[k] !== saved[k]);
 
   const save = async () => {
-    if (!draft || !fields[section]) return;
+    if (!draft || !saved || !fields[section]) return;
+    if (section === "notifications" && draft.timezone) {
+      try { new Intl.DateTimeFormat("en", { timeZone: draft.timezone }); }
+      catch { return setError("Enter a valid IANA time zone."); }
+    }
     if (section === "notifications" && draft.reminderEnabled && !draft.reminderTime) return setError("Choose a reminder time before saving.");
     if (section === "notifications" && draft.reminderTime && !/^([01]\d|2[0-3]):[0-5]\d$/.test(draft.reminderTime)) return setError("Use HH:MM for reminder time.");
     if (section === "goals") {
@@ -238,9 +291,11 @@ function Preferences({ section }: { section: string }) {
       if (draft.learningPromise && draft.learningPromise.trim().length > 200) return setError("Learning promise must be 200 characters or fewer.");
     }
     setError("");
-    const patch = Object.fromEntries(fields[section].map(k => [k, draft[k]])) as Partial<Settings>;
+    const patch = Object.fromEntries(fields[section].filter(k => draft[k] !== saved[k]).map(k => [k, draft[k]])) as Partial<Settings>;
     const applied = await action.run(async () => {
-      await profileService.updateSettings(patch);
+      const updated = await profileService.updateSettings(patch);
+      previous.current = updated;
+      setDraft(updated);
       await refreshSession();
       await resource.refresh();
     }, "Preferences saved.");
@@ -251,10 +306,7 @@ function Preferences({ section }: { section: string }) {
     await profileService.clearTutorChats();
   }, "Tutor chat history cleared."));
 
-  const back = () => {
-    if (dirty) Alert.alert("Discard changes?", "Your unsaved preferences will be lost.", [{ text: "Keep editing", style: "cancel" }, { text: "Discard", style: "destructive", onPress: () => router.back() }]);
-    else router.back();
-  };
+  const back = useFormBack(dirty, action.busy);
 
   if (section === "language" && confirmedLanguage) {
     return <Page title="You're all set!" footer="none" onBack={() => setConfirmedLanguage(null)}
@@ -269,9 +321,9 @@ function Preferences({ section }: { section: string }) {
     </Page>;
   }
   const saveLabel = section === "language" ? (draft?.appLanguage === "vi" ? "Use Vietnamese" : "Use English") : "Save preferences";
-  return <Page title={titles[section] || "Preferences"} footer={["language", "low-bandwidth", "wellbeing"].includes(section) ? "none" : "local"} eyebrow={section === "low-bandwidth" || section === "wellbeing" ? "ACCESSIBILITY" : "YOUR PERSONAL SPACE"} onBack={back} action={{ label: action.busy ? "Saving…" : saveLabel, onPress: () => void save(), disabled: action.busy || !draft || (!dirty && section !== "language") || (section === "wellbeing" && draft?.wellbeingTimerMinutes !== null && (!Number.isInteger(draft?.wellbeingTimerMinutes) || (draft?.wellbeingTimerMinutes ?? 0) < 5 || (draft?.wellbeingTimerMinutes ?? 0) > 180)) }}>
+  return <Page title={titles[section] || "Preferences"} footer={["language", "low-bandwidth", "wellbeing"].includes(section) ? "none" : "local"} eyebrow={section === "low-bandwidth" || section === "wellbeing" ? "ACCESSIBILITY" : "YOUR PERSONAL SPACE"} onBack={back} action={{ label: action.busy ? "Saving…" : saveLabel, onPress: () => void save(), disabled: action.busy || !saved || !draft || (!dirty && section !== "language") || (section === "wellbeing" && draft?.wellbeingTimerMinutes !== null && (!Number.isInteger(draft?.wellbeingTimerMinutes) || (draft?.wellbeingTimerMinutes ?? 0) < 5 || (draft?.wellbeingTimerMinutes ?? 0) > 180)) }}>
     {subtitles[section] && <GardenSubtitle>{subtitles[section]}</GardenSubtitle>}<ResourceState resource={resource} />
-    {draft && <>
+    {draft && saved && <>
       {section === "language" && <>
         <GardenSubtitle>Your course language stays the same. Only the app interface changes.</GardenSubtitle>
         {(["en", "vi"] as const).map(code => (
@@ -302,30 +354,49 @@ function Preferences({ section }: { section: string }) {
       {section === "focus" && <><GardenCard tint={garden.mint}><Text style={{ fontSize: 20, fontFamily: font.heavy, color: ink }}>What did you learn today?</Text><Text style={ui.text}>A quieter view for your lessons.</Text></GardenCard><Toggle title="Focus mode" value={draft.focusMode} onChange={v => set("focusMode", v)} /></>}
 
       {section === "low-bandwidth" && <><GardenCaption>DATA SAVER</GardenCaption><Text style={{ color: green, fontFamily: font.heavy, fontSize: 32, lineHeight: 40 }}>{draft.lowBandwidth ? "Data saver on" : "Standard"}</Text><GardenSubtitle>Detailed data usage is not yet available.</GardenSubtitle>
-        <View style={{ height: 150, flexDirection: "row", alignItems: "flex-end", justifyContent: "space-between", marginVertical: 12 }}>{[30, 47, 64, 81, 33, 50, 67].map((height, index) => <View key={index} style={{ flexDirection: "row", alignItems: "flex-end", gap: 3 }}><View style={{ width: 17, height, borderRadius: 4, backgroundColor: garden.line }} /><View style={{ width: 17, height: draft.lowBandwidth ? Math.max(10, Math.round(height * 0.3)) : height, borderRadius: 4, backgroundColor: garden.green }} /></View>)}</View>
-        <Text style={{ color: garden.muted, fontFamily: font.bold, fontSize: 12, marginBottom: 22 }}>Illustration of normal usage and data saver</Text>
         <GardenCard tint={garden.mint}><Text style={{ color: green, fontFamily: font.bold }}>Text-first lessons · {draft.lowBandwidth ? "ON" : "OFF"}</Text></GardenCard>
         <GardenCard><Text style={{ color: green, fontFamily: font.bold }}>Defer large media · {draft.lowBandwidth ? "ON" : "OFF"}</Text></GardenCard>
         <Toggle title="Low-bandwidth mode" detail="Prefer lighter lesson content" value={draft.lowBandwidth} onChange={v => set("lowBandwidth", v)} />
       </>}
 
-      {section === "wellbeing" && <><GardenCaption>A HEALTHY PAUSE</GardenCaption><View style={{ alignSelf: "center", width: 204, height: 204, borderRadius: 102, backgroundColor: garden.mint, alignItems: "center", justifyContent: "center", marginVertical: 28 }}><View style={{ width: 134, height: 134, borderRadius: 67, backgroundColor: "white", alignItems: "center", justifyContent: "center" }}><Text style={{ color: green, fontFamily: font.heavy, textAlign: "center", fontSize: 38 }}>{draft.wellbeingTimerMinutes ? String(draft.wellbeingTimerMinutes).padStart(2, "0") + ":00" : "Off"}</Text></View></View><Text style={{ color: ink, fontFamily: font.heavy, textAlign: "center", fontSize: 21 }}>Break reminder</Text><View style={{ flexDirection: "row", gap: 14, marginVertical: 28 }}><Text style={{ flex: 1, textAlign: "center", backgroundColor: garden.blue, color: "#286CB5", borderRadius: 16, padding: 8, fontFamily: font.bold, fontSize: 12 }}>Breathe in · 4 sec</Text><Text style={{ flex: 1, textAlign: "center", backgroundColor: garden.mint, color: green, borderRadius: 16, padding: 8, fontFamily: font.bold, fontSize: 12 }}>Breathe out · 6 sec</Text></View><Text style={{ color: garden.muted, fontFamily: font.body, textAlign: "center", marginBottom: 18 }}>Return when you feel ready.</Text>
+      {section === "wellbeing" && <><GardenCaption>A HEALTHY PAUSE</GardenCaption><View style={{ alignSelf: "center", minWidth: 204, minHeight: 204, borderRadius: 102, backgroundColor: garden.mint, alignItems: "center", justifyContent: "center", marginVertical: 28 }}><View style={{ minWidth: 134, minHeight: 134, borderRadius: 67, backgroundColor: "white", alignItems: "center", justifyContent: "center" }}><Text style={{ color: green, fontFamily: font.heavy, textAlign: "center", fontSize: 38 }}><BreakTime owner={user?.id ?? ""} minutes={saved?.wellbeingTimerMinutes ?? 0} /></Text></View></View><Text style={{ color: ink, fontFamily: font.heavy, textAlign: "center", fontSize: 21 }}>Break reminder</Text><View style={{ flexDirection: "row", gap: 14, marginVertical: 28 }}><Text style={{ flex: 1, textAlign: "center", backgroundColor: garden.blue, color: "#286CB5", borderRadius: 16, padding: 8, fontFamily: font.bold, fontSize: 12 }}>Breathe in · 4 sec</Text><Text style={{ flex: 1, textAlign: "center", backgroundColor: garden.mint, color: green, borderRadius: 16, padding: 8, fontFamily: font.bold, fontSize: 12 }}>Breathe out · 6 sec</Text></View><Text style={{ color: garden.muted, fontFamily: font.body, textAlign: "center", marginBottom: 18 }}>Return when you feel ready.</Text>
+        <Copy>Time remaining uses your saved interval. Save changes to restart the timer.</Copy>
         <Choice title="Break reminder" value={String(draft.wellbeingTimerMinutes ?? "off")} choices={["off", "5", "15", "30", "60"].map(v => ({ value: v, label: v === "off" ? "Off" : v + " min" }))} onChange={v => set("wellbeingTimerMinutes", v === "off" ? null : Number(v))} />
-        <Copy>Custom interval (5–180 minutes)</Copy><Copy>The reminder appears after this much foreground time in Fluora. It pauses while the app is in the background.</Copy><TextInput style={ui.input} accessibilityLabel="Custom break interval" keyboardType="number-pad" value={draft.wellbeingTimerMinutes === null ? "" : String(draft.wellbeingTimerMinutes)} onChangeText={v => set("wellbeingTimerMinutes", v ? Number(v) : null)} />
+        <Copy>Custom interval (5–180 minutes)</Copy><Copy>The reminder appears after this much foreground time in Fluora. It pauses while the app is in the background.</Copy><TextInput style={ui.input} accessibilityLabel="Custom break interval" keyboardType="number-pad" value={draft.wellbeingTimerMinutes === null ? "" : String(draft.wellbeingTimerMinutes)} onChangeText={v => { if (/^\d{0,3}$/.test(v)) set("wellbeingTimerMinutes", v ? Number(v) : null); }} />
       </>}
 
       {section === "privacy" && <><GardenCaption>WHO CAN SEE YOUR LEARNING?</GardenCaption>
         <View style={{ flexDirection: "row", gap: 9, marginBottom: 22 }}>{([{ value: "private", label: "Only me", detail: "Private" }, { value: "friends", label: "Friends", detail: "Connected" }, { value: "public", label: "Everyone", detail: "Public" }] as const).map(option => <Pressable key={option.value} accessibilityRole="radio" accessibilityState={{ selected: draft.progressVisibility === option.value }} onPress={() => set("progressVisibility", option.value)} style={{ flex: 1, minHeight: 100, backgroundColor: draft.progressVisibility === option.value ? garden.mint : "#F7FAF6", borderRadius: 16, padding: 12 }}><Text style={{ color: green, fontFamily: font.bold, fontSize: 15 }}>{option.label}</Text><Text style={{ color: garden.muted, fontFamily: font.bold, fontSize: 12, marginTop: 8 }}>{option.detail}</Text></Pressable>)}</View>
         <GardenCaption>DATA PERMISSIONS</GardenCaption>
+        <GardenCard>
+          {[
+            ["Progress", "Store · Learning progress is saved to your account.", "Share · The audience selected above can see your progress."],
+            ["Voice samples", "Store · Recordings stay on this device.", "Share · Audio upload and sharing are unavailable."],
+            ["AI chats", "Store · Unsaved chats expire after 60 minutes of inactivity.", "Share · Raw transcripts are private."],
+          ].map(([category, store, share]) => <View key={category} style={{ paddingVertical: 8 }}>
+            <Heading>{category}</Heading>
+            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+              <View style={{ flexGrow: 1, flexBasis: 120 }}><Copy>{store}</Copy></View>
+              <View style={{ flexGrow: 1, flexBasis: 120 }}><Copy>{share}</Copy></View>
+            </View>
+          </View>)}
+        </GardenCard>
         <Toggle title="Find me in discovery" value={draft.discoverable} onChange={v => set("discoverable", v)} />
         <Toggle title="Save tutor history" detail="Keep past AI tutor conversations" value={draft.saveTutorHistory} onChange={v => set("saveTutorHistory", v)} />
+        <Toggle title="Use chats for personalization" detail="Use earlier messages from this conversation." value={draft.useChatsForPersonalization} onChange={v => set("useChatsForPersonalization", v)} />
+        <Toggle title="Include personal details" detail="Allow Flo to use your name, starting level and learning language." value={draft.includePersonalDetails} onChange={v => set("includePersonalDetails", v)} />
         <View style={{ marginTop: 12, marginBottom: 8 }}><Button label="Clear tutor chat history" danger disabled={action.busy} onPress={clearTutor} /></View>
         <Tile icon="download-outline" title="Export my data" detail="Get a personal copy" section="exports" />
       </>}
 
       {section === "notifications" && <>
+        <Copy>Study reminders and promotional news appear inside Fluora. Device push is unavailable.</Copy>
         <Toggle title="Daily study reminder" value={draft.reminderEnabled} onChange={v => set("reminderEnabled", v)} />
         {draft.reminderEnabled && <><Copy>Reminder time (HH:MM)</Copy><TextInput style={ui.input} accessibilityLabel="Reminder time" value={draft.reminderTime || ""} onChangeText={v => set("reminderTime", v || null)} placeholder="19:00" /></>}
+        {draft.reminderEnabled && <><Copy>Reminder time zone</Copy><TextInput style={ui.input} accessibilityLabel="Reminder time zone" autoCapitalize="none" autoCorrect={false} placeholder="UTC" value={draft.timezone ?? ""} onChangeText={v => set("timezone", v.trim() || null)} /></>}
+        <Toggle title="Promotional news" detail="Announcements appear in your in-app inbox." value={draft.notifyPromotionalNews} onChange={v => set("notifyPromotionalNews", v)} />
+        <Toggle title="Weekly summary email" detail={capabilities?.notifyWeeklySummaryEmail === "implemented" ? "Weekly summaries go to the local demo mailbox." : "The local demo mailbox is not configured."} value={draft.notifyWeeklySummaryEmail} onChange={v => set("notifyWeeklySummaryEmail", v)} />
+        <Button label="View delivery status" onPress={() => router.push("/community/notifications")} />
         <Toggle title="Friend activity" value={draft.notifyFriendActivity} onChange={v => set("notifyFriendActivity", v)} />
         <Toggle title="Friend requests" value={draft.notifyFriendRequests} onChange={v => set("notifyFriendRequests", v)} />
         <Toggle title="Rewards" value={draft.notifyRewards} onChange={v => set("notifyRewards", v)} />
@@ -360,18 +431,20 @@ function Security() {
     if (resource.data?.hasPassword && !currentPassword) return setValidation("Enter your current password.");
     if (newPassword.length < 8 || newPassword.length > 128) return setValidation("New password must be 8–128 characters.");
     setValidation("");
-    const updated = await action.run(async () => {
-      try {
-        await profileService.changePassword(currentPassword, newPassword);
-      } catch (cause) {
-        throw new Error(authErrorMessage(cause, "change"));
+    confirmAction("Change password?", "Other devices will be signed out.", async () => {
+      const updated = await action.run(async () => {
+        try {
+          await profileService.changePassword(currentPassword, newPassword);
+        } catch (cause) {
+          throw new Error(authErrorMessage(cause, "change"));
+        }
+      }, "Password changed. Other devices were signed out.");
+      if (updated) {
+        setCurrentPassword("");
+        setNewPassword("");
+        await sessions.refresh();
       }
-    }, "Password changed. Other devices were signed out.");
-    if (updated) {
-      setCurrentPassword("");
-      setNewPassword("");
-      await sessions.refresh();
-    }
+    });
   };
 
   const signOut = () => confirmAction("Sign out of Fluora?", "You will need to sign in again to access your account.", () => void action.run(async () => {

@@ -1,12 +1,15 @@
-import { File, Paths } from "expo-file-system";
+import { Directory, File, Paths } from "expo-file-system";
 import * as ImagePicker from "expo-image-picker";
 import * as Sharing from "expo-sharing";
-import { router } from "expo-router";
-import { useState } from "react";
+import { router, useLocalSearchParams } from "expo-router";
+import { useState, useEffect, useRef } from "react";
 import { Image, Platform, View } from "react-native";
 import { ActionState, Button, Card, Copy, Empty, Heading, ResourceState, confirmAction, ui, useAction, useResource } from "../../features/shared/feature-ui";
+import { screenshotData, shareExport } from "./support-files";
 import { profileService } from "./service";
 import { font, garden, GardenCaption, GardenCard, GardenSubtitle, Page } from "./garden-ui";
+import { PreferenceModal } from "../../components/PreferenceModal";
+import { useAuth } from "../auth/AuthContext";
 import { formatUiDate, LocalizedPressable as Pressable, LocalizedText as Text, LocalizedTextInput as TextInput, useAppLanguage } from "../i18n/i18n";
 
 function go(section: string) { router.push({ pathname: "/settings/[section]", params: { section } }); }
@@ -24,27 +27,42 @@ function Help() {
     <ResourceState resource={articles} />
     {!articles.loading && !articles.error && (visible.length ? visible.map((article, index) => <Pressable key={article.id} accessibilityRole="button" accessibilityState={{ expanded: expanded === article.id }} onPress={() => setExpanded(expanded === article.id ? null : article.id)} style={{ borderRadius: 16, backgroundColor: expanded === article.id || (!expanded && !query && category === "all" && index === 0) ? garden.mint : "white", padding: 14, minHeight: expanded === article.id || (!expanded && !query && category === "all" && index === 0) ? 116 : 52, marginBottom: 10 }}><Text style={{ color: garden.forest, fontFamily: font.bold, fontSize: 15 }}>{article.title}{expanded !== article.id && (query || category !== "all" || index !== 0) ? "  +" : ""}</Text>{(expanded === article.id || (!expanded && !query && category === "all" && index === 0)) && <Text style={{ color: garden.muted, fontFamily: font.body, fontSize: 13, lineHeight: 19, marginTop: 8 }}>{article.body}</Text>}</Pressable>) : <Empty text="No matching articles. Try another search or contact support." />)}
     <GardenCaption>YOUR REQUESTS</GardenCaption><ResourceState resource={requests} />
-    {!requests.loading && !requests.error && (requests.data?.length ? requests.data.map(r => <Pressable key={r.id} onPress={() => go("support")} style={ui.card}><Text style={{ fontWeight: "700", color: "#20352B" }}>{r.status === "open" ? "Open" : "Closed"} · {formatUiDate(r.createdAt, language, { dateStyle: "medium" })}</Text><Text style={ui.text} numberOfLines={2} translate={false}>{r.message}</Text></Pressable>) : <Empty text="You have no support requests yet." />)}
+    {!requests.loading && !requests.error && (requests.data?.length ? requests.data.map(r => <Pressable key={r.id} accessibilityRole="button" onPress={() => router.push({ pathname: "/settings/[section]", params: { section: "support", requestId: r.id } })} style={ui.card}><Text style={{ fontWeight: "700", color: "#20352B" }}>{r.status === "open" ? "Open" : "Closed"} · {formatUiDate(r.createdAt, language, { dateStyle: "medium" })}</Text><Text style={ui.text} numberOfLines={2} translate={false}>{r.message}</Text></Pressable>) : <Empty text="You have no support requests yet." />)}
   </Page>;
 }
 function Support() {
   const { language } = useAppLanguage();
   const resource = useResource(profileService.requests);
   const action = useAction();
+  const { requestId } = useLocalSearchParams<{ requestId?: string }>();
+  const [selected, setSelected] = useState<string | null>(requestId ?? null);
+  const detail = resource.data?.find(item => item.id === selected);
+  const [sent, setSent] = useState<string | null>(null);
   const [issueCategory, setIssueCategory] = useState("learning");
   const [message, setMessage] = useState(""); const [screenshot, setScreenshot] = useState(""); const [attachedImage, setAttachedImage] = useState<string | null>(null); const [editing, setEditing] = useState<string | null>(null); const [validation, setValidation] = useState("");
   const clear = () => { setEditing(null); setIssueCategory("learning"); setMessage(""); setScreenshot(""); setAttachedImage(null); };
-  const pickScreenshot = async () => {
+  const pickScreenshot = async (source: "camera" | "photos") => {
     try {
-      const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images"], base64: true, quality: 0.85 });
+      if (source === "camera" && !(await ImagePicker.requestCameraPermissionsAsync()).granted) {
+        return setValidation("Camera access was denied. Choose a photo or paste a link.");
+      }
+      const pick = source === "camera" ? ImagePicker.launchCameraAsync : ImagePicker.launchImageLibraryAsync;
+      const result = await pick({ mediaTypes: ["images"], base64: true, quality: 0.85 });
       if (result.canceled) return;
-      const encoded = result.assets[0]?.base64;
-      if (!encoded) return setValidation("Could not read this image. Choose another screenshot.");
-      if (Math.floor(encoded.length * 3 / 4) > 5 * 1024 * 1024) return setValidation("Choose a screenshot smaller than 5 MB.");
-      setAttachedImage(`data:image/jpeg;base64,${encoded}`);
-      setScreenshot("");
-      setValidation("");
-    } catch { setValidation("Could not open your photos. Try again or paste a link."); }
+      const asset = result.assets[0];
+      try {
+        setAttachedImage(screenshotData(asset?.base64));
+        setScreenshot("");
+        setValidation("");
+      } catch (error) { setValidation((error as Error).message); }
+      finally {
+        // Remove only the native picker's cache copy. A gallery or document URI belongs to the user.
+        if (asset?.uri?.startsWith("file://") && new File(asset.uri).parentDirectory.uri === new Directory(Paths.cache, "ImagePicker").uri) {
+          try { const file = new File(asset.uri); if (file.exists) file.delete(); }
+          catch { setValidation("Could not remove the temporary photo. Clear Fluora’s cache in device settings."); }
+        }
+      }
+    } catch { setValidation(source === "camera" ? "Could not open the camera. Choose a photo or paste a link." : "Could not open your photos. Try again or paste a link."); }
   };
   const save = async () => {
     const trimmed = message.trim();
@@ -52,16 +70,30 @@ function Support() {
     if (screenshot.trim().length > 500) return setValidation("Screenshot reference must be 500 characters or fewer.");
     setValidation("");
     const image = attachedImage || screenshot.trim();
-    const ok = await action.run(async () => { if (editing) await profileService.updateRequest(editing, trimmed, image || null, issueCategory); else await profileService.createRequest(trimmed, image || undefined, issueCategory); }, editing ? "Request updated." : "Request sent.");
+    const ok = await action.run(async () => { if (editing) await profileService.updateRequest(editing, trimmed, image || null, issueCategory); else {
+      const result = await profileService.createRequest(trimmed, image || undefined, issueCategory);
+      setSent(result.request.id);
+    } }, editing ? "Request updated." : "Request sent.");
     if (ok) { clear(); await resource.refresh(); }
   };
+  if (sent) return <Page title="Request sent." onBack={() => setSent(null)} action={{ label: "View request", onPress: () => { setSelected(sent); setSent(null); } }}>
+    <GardenSubtitle>Your request was received.</GardenSubtitle><Copy translate={false}>#{sent.slice(0, 8)}</Copy></Page>;
+  if (selected) return <Page title="Support request" onBack={() => setSelected(null)}>
+    <ResourceState resource={resource} />
+    {detail ? <GardenCard><Heading translate={false}>#{detail.id.slice(0, 8)}</Heading><Copy>{detail.status === "open" ? "Open" : "Closed"}</Copy>
+      <Copy translate={false}>{formatUiDate(detail.createdAt, language, { dateStyle: "medium", timeStyle: "short" })}</Copy>
+      <Copy translate={false}>{detail.message}</Copy>
+      {detail.screenshot?.startsWith("data:image/") ? <Image accessibilityLabel="Attached screenshot" source={{ uri: detail.screenshot }} style={{ height: 200 }} resizeMode="contain" /> : detail.screenshot && <Copy translate={false}>{detail.screenshot}</Copy>}
+    </GardenCard> : !resource.loading && !resource.error && <Empty text="This request is no longer available." />}
+  </Page>;
   return <Page title="We're here to listen" action={{ label: action.busy ? "Sending…" : editing ? "Save request" : "Send request", onPress: () => void save(), disabled: action.busy }}><GardenSubtitle>Tell us what happened so we can help.</GardenSubtitle><ResourceState resource={resource} />
     <Text style={{ color: garden.forest, fontFamily: font.bold, fontSize: 12, marginBottom: 22 }}>1 / Describe     2 / Evidence     3 / Send</Text>
     <GardenCard><Text style={{ color: garden.ink, fontFamily: font.bold, fontSize: 12 }}>Issue category</Text><View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 8 }}>{[{ id: "account", label: "Account" }, { id: "learning", label: "Learning" }, { id: "technical", label: "Technical" }, { id: "offline-downloads", label: "Offline downloads" }].map(category => <Pressable key={category.id} accessibilityRole="radio" accessibilityState={{ selected: issueCategory === category.id }} onPress={() => setIssueCategory(category.id)} style={{ backgroundColor: issueCategory === category.id ? garden.mint : "white", padding: 7, borderRadius: 12 }}><Text style={{ color: garden.forest, fontFamily: font.bold, fontSize: 12 }}>{category.label}</Text></Pressable>)}</View></GardenCard>
     <GardenCard><Text style={{ color: garden.forest, fontFamily: font.bold, fontSize: 15 }}>What happened?</Text><TextInput style={{ color: garden.muted, fontFamily: font.body, fontSize: 14, minHeight: 100, textAlignVertical: "top", marginTop: 6 }} multiline accessibilityLabel="Support message" value={message} maxLength={5000} onChangeText={setMessage} placeholder="Describe the issue..." /></GardenCard>
     <View style={{ backgroundColor: garden.blue, borderRadius: 16, padding: 14, marginVertical: 12 }}>
-      <Pressable accessibilityRole="button" onPress={() => void pickScreenshot()} disabled={action.busy}><Text style={{ color: "#286CB5", fontFamily: font.bold, fontSize: 15 }}>＋ Attach a screenshot</Text></Pressable>
+      <Pressable accessibilityRole="button" onPress={() => void pickScreenshot("photos")} disabled={action.busy}><Text style={{ color: "#286CB5", fontFamily: font.bold, fontSize: 15 }}>＋ Attach a screenshot</Text></Pressable>
       <Text style={{ color: garden.muted, fontFamily: font.bold, fontSize: 12, marginTop: 6 }}>PNG / JPG · up to 5 MB</Text>
+      <Button label="Take a photo" disabled={action.busy} onPress={() => void pickScreenshot("camera")} />
       {attachedImage && <><Image source={{ uri: attachedImage }} style={{ width: 120, height: 90, borderRadius: 8, marginTop: 8 }} resizeMode="cover" /><Button label="Remove screenshot" onPress={() => setAttachedImage(null)} /></>}
     </View>
     <Copy>Or paste a screenshot link (optional)</Copy><TextInput style={ui.input} accessibilityLabel="Screenshot link" value={screenshot} maxLength={500} onChangeText={v => { setScreenshot(v); if (v) setAttachedImage(null); }} placeholder="https://..." />
@@ -72,6 +104,7 @@ function Support() {
     {!resource.loading && !resource.error && (resource.data?.length ? resource.data.map(r => <Card key={r.id}>
       <Text style={{ color: r.status === "open" ? "#236c19" : "#65766c", fontWeight: "800" }}>{r.status.toUpperCase()}</Text>
       <Text style={ui.text} translate={false}>{r.message}</Text><Text style={ui.small}>#{r.id.slice(0, 8)} · {formatUiDate(r.createdAt, language, { dateStyle: "medium", timeStyle: "short" })}</Text>
+      <Button label="View request" onPress={() => setSelected(r.id)} />
       {r.status === "open" && <View style={ui.row}><Button label="Edit" onPress={() => { setEditing(r.id); setIssueCategory(r.deviceDetails?.issueCategory || "learning"); setMessage(r.message); setAttachedImage(r.screenshot?.startsWith("data:image/") ? r.screenshot : null); setScreenshot(r.screenshot?.startsWith("data:image/") ? "" : r.screenshot || ""); }} />
         <Button label="Cancel request" danger disabled={action.busy} onPress={() => confirmAction("Cancel this request?", "The open support request will be deleted.", () => void action.run(async () => { await profileService.cancelRequest(r.id); if (editing === r.id) clear(); await resource.refresh(); }, "Request cancelled."))} /></View>}
     </Card>) : <Empty text="No support requests yet." />)}
@@ -79,6 +112,10 @@ function Support() {
 }
 function Exports() {
   const { language } = useAppLanguage();
+  const { user } = useAuth();
+  const mounted = useRef(true);
+  useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
+  const [preview, setPreview] = useState(false);
   const resource = useResource(profileService.exports);
   const action = useAction();
   const download = async (id: string) => {
@@ -86,18 +123,28 @@ function Exports() {
       const current = await profileService.exportStatus(id);
       if (current.status !== "ready") throw new Error("This export is unavailable until its status is ready.");
       const payload = await profileService.downloadExport(id);
-      const file = new File(Paths.cache, "fluora-export-" + id + ".json");
-      try {
-        if (!file.exists) file.create();
-        await file.write(JSON.stringify(payload, null, 2));
+      if (!mounted.current || !user) return;
+      const file = new File(Paths.cache, "fluora-export-" + user.id + "-" + id + ".json");
+      await shareExport(file, payload, async uri => {
         if (!(await Sharing.isAvailableAsync())) throw new Error("File sharing is unavailable on this device.");
-        await Sharing.shareAsync(file.uri, { mimeType: "application/json", dialogTitle: "Save your Fluora data copy" });
-      } finally { if (file.exists) file.delete(); }
+        if (mounted.current) await Sharing.shareAsync(uri, { mimeType: "application/json", dialogTitle: "Save your Fluora data copy" });
+      });
     }, "Export file opened for saving or sharing.");
   };
   return <Page title="Your data copy" back><Text style={ui.text}>Request a personal copy of your Fluora data. Your export is generated when you download it.</Text>
     <ResourceState resource={resource} /><ActionState action={action} />
-    <Button primary label={action.busy ? "Please wait…" : "Request export"} disabled={action.busy} onPress={() => void action.run(async () => { await profileService.createExport(); await resource.refresh(); }, "Your data copy is ready.")} />
+    <Button primary label={action.busy ? "Please wait…" : "Request export"} disabled={action.busy} onPress={() => setPreview(true)} />
+    <PreferenceModal visible={preview} transparent animationType="fade" onRequestClose={() => setPreview(false)}>
+      <View style={{ flex: 1, justifyContent: "center", backgroundColor: "#0006", padding: 20 }}><GardenCard>
+        <Heading>Preview data export</Heading><Copy>Your JSON copy includes your profile, preferences, learning activity, community, tutor and support records.</Copy>
+        <Copy>Anyone you share the file with can read its contents.</Copy>
+        <Button label="Cancel" onPress={() => setPreview(false)} />
+        <Button label="Request export" primary onPress={() => {
+          setPreview(false);
+          void action.run(async () => { await profileService.createExport(); await resource.refresh(); }, "Export requested.");
+        }} />
+      </GardenCard></View>
+    </PreferenceModal>
     <Heading>EXPORT REQUESTS</Heading>
     {!resource.loading && !resource.error && (resource.data?.length ? resource.data.map(e => <Card key={e.id}>
       <Text style={{ color: "#20352B", fontWeight: "800" }}>Data copy · {formatUiDate(e.createdAt, language, { dateStyle: "medium" })}</Text>

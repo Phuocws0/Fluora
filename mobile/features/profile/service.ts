@@ -4,6 +4,7 @@ import { Platform } from "react-native";
 export type Learner = { id: string; email: string; displayName: string | null; username: string; profileSetupCompleted: boolean; bio: string | null; avatarUrl: string | null; hasPassword: boolean };
 export type Settings = {
   appLanguage: "en" | "vi";
+  timezone: string | null;
   reminderEnabled: boolean;
   reminderTime: string | null;
   notifyFriendRequests: boolean;

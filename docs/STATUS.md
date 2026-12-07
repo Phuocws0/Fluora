@@ -1,5 +1,11 @@
 # Current Status
 
+## Issue #77 profile and settings follow-up
+
+Settings now exposes notification delivery capabilities, Tutor consent, the privacy store/share matrix and reminder time zones. The wellbeing screen uses the same foreground clock as the reminder. Support includes camera attachment, request details and a sent confirmation. Export includes a preview and reports temporary-file cleanup failures.
+
+Local checks cover profile persistence after backend restart, account isolation, support and export ownership, local SMTP delivery, foreground timing and file cleanup. Native picker and share-sheet acceptance, the two viewport comparisons for the twelve primary screens, supporting states and switch variants still require device review.
+
 ## 2026-12-06 — Issue #68 course catalog and path selection
 
 - Added `/courses` and `/learning-paths/[pathId]`. Catalog, course/unit views, lesson search, comparison, and Home now use data from the learning API. Learners can select a course or path, and Home reads the available selection and displays a fallback when it becomes unavailable.
