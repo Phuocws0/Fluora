@@ -97,7 +97,7 @@ export async function checkAssignedBackend({ call, accounts, db, restart }) {
   assert(baseline.axes.every(axis => axis.available ? axis.total > 0 : axis.confidence === null));
 
   const tool = (await req(a, "GET", "/study-tools/listening")).tool;
-  assert.equal(tool.content.audio.source, "device_tts");
+  assert.equal(tool.content.audio.source, "bundled_pcm");
   await req(a, "GET", "/study-tools/missing", undefined, 404);
   const create = input => req(a, "POST", "/practice/sessions", { toolId: "listening", contentVersion: tool.contentVersion, input }, 201);
   const wrong = (await create({ mode: "dictation", text: "the" })).session;
@@ -113,7 +113,7 @@ export async function checkAssignedBackend({ call, accounts, db, restart }) {
   assert.equal((await create({ mode: "gap", text: "the" })).session.result.correct, true);
   await req(a, "POST", "/practice/sessions", { toolId: "listening", contentVersion: 99, input: { mode: "dictation", text: "a" } }, 409);
   const before = (await req(a, "GET", "/practice/sessions")).sessions.length;
-  await req(a, "POST", "/practice/sessions", { toolId: "listening", contentVersion: 1, input: { mode: "dictation", text: "a", score: 100 } }, 400);
+  await req(a, "POST", "/practice/sessions", { toolId: "listening", contentVersion: tool.contentVersion, input: { mode: "dictation", text: "a", score: 100 } }, 400);
   assert.equal((await req(a, "GET", "/practice/sessions")).sessions.length, before);
   await req(b, "GET", `/practice/sessions/${wrong.id}`, undefined, 404);
   await req(b, "DELETE", `/practice/sessions/${wrong.id}`, undefined, 404);
@@ -126,11 +126,11 @@ export async function checkAssignedBackend({ call, accounts, db, restart }) {
     ["transit", { mode: "journey", start: "Home", end: "Station" }],
     ["pronunciation", { mode: "studio", text: "I would like some tea.", score: 70 }],
   ]) {
-    const { session } = await req(a, "POST", "/practice/sessions", { toolId, contentVersion: 1, input }, 201);
+    const { session } = await req(a, "POST", "/practice/sessions", { toolId, contentVersion: tool.contentVersion, input }, 201);
     if (toolId === "pronunciation") assert.equal(session.result.source, "self_assessment");
     if (toolId === "cafe") assert.equal(session.result.total, 7);
   }
-  await req(a, "POST", "/practice/sessions", { toolId: "transit", contentVersion: 1, input: { mode: "journey", start: "Station", end: "Home" } }, 400);
+  await req(a, "POST", "/practice/sessions", { toolId: "transit", contentVersion: tool.contentVersion, input: { mode: "journey", start: "Station", end: "Home" } }, 400);
 
   const { sample } = (await req(a, "GET", "/study-tools/writing")).tool.content;
   for (const note of sample.annotations) assert(["go", "buy"].includes(sample.text.slice(note.start, note.end)));

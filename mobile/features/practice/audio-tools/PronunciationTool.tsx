@@ -3,7 +3,7 @@ import { AppState, Image, View } from "react-native";
 import { useFocusEffect } from "expo-router";
 import { useAudioPlayer, useAudioPlayerStatus } from "expo-audio";
 import { useAuth } from "../../auth/AuthContext";
-import { useSpeechPrompt } from "../../learning/audio/useSpeechPrompt";
+import { useReferenceAudio } from "./useReferenceAudio";
 import { SpeakingExercise } from "../../learning/player/components/SpeakingExercise";
 import {
   LocalizedPressable as Pressable,
@@ -41,7 +41,7 @@ const groups = [
     letters: "OU",
     sound: "/ɔː/",
     guide:
-      "Round your lips for the middle vowel in this guided British-English example.",
+      "Round your lips for the middle vowel in the guided English reference word.",
   },
   {
     letters: "GH",
@@ -80,7 +80,7 @@ export function PronunciationTool({
   const [guideOpen, setGuideOpen] = useState(false),
     [rate, setRate] = useState("1"),
     [saved, setSaved] = useState("");
-  const speech = useSpeechPrompt(),
+  const speech = useReferenceAudio(),
     action = useAction();
   const change = (value: string) => {
     speech.stop();
@@ -155,6 +155,7 @@ export function PronunciationTool({
         <SpeakingExercise
           requireRecording
           modelLanguage={content.audio.language}
+          modelAudio={speech}
           disabled={mode !== "studio" || action.busy}
           onRecordingReady={setRecordingUri}
           onRecordingBusy={setRecordingBusy}
@@ -506,6 +507,7 @@ export function PronunciationTool({
       />
       {!!speech.error && <Text style={s.error}>{speech.error}</Text>}
       <ActionState action={action} />
+      {speech.error && <Text accessibilityRole="alert" style={s.error}>{speech.error}</Text>}
       {action.error && (
         <Button
           label="Reload reference content"
@@ -532,7 +534,7 @@ function RecordingComparison({
 }) {
   const player = useAudioPlayer(uri),
     status = useAudioPlayerStatus(player),
-    speech = useSpeechPrompt();
+    speech = useReferenceAudio();
   const [error, setError] = useState("");
   useFocusEffect(
     useCallback(

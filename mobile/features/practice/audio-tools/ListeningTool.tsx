@@ -2,7 +2,7 @@ import { useState } from "react";
 import { View } from "react-native";
 import { router } from "expo-router";
 import { useAuth } from "../../auth/AuthContext";
-import { useSpeechPrompt } from "../../learning/audio/useSpeechPrompt";
+import { useReferenceAudio } from "./useReferenceAudio";
 import {
   LocalizedPressable as Pressable,
   LocalizedText as Text,
@@ -85,7 +85,7 @@ function ListeningMode({
   reload: () => void;
 }) {
   const { token } = useAuth();
-  const speech = useSpeechPrompt(),
+  const speech = useReferenceAudio(),
     action = useAction();
   const [rate, setRate] = useState(
       String(content.audio.rates.includes(1) ? 1 : content.audio.rates[0]),
@@ -297,15 +297,15 @@ function ListeningMode({
           >
             <Text style={[s.cardTitle, { color: "white" }]}>
               {speech.isSpeaking
-                ? "Playing device voices"
+                ? "Playing reference recording"
                 : "Listen to the exchange"}
             </Text>
             <Text style={[s.caption, { color: "white" }]}>
               Speaker A · Speaker B
             </Text>
             <Text style={[s.caption, { color: "white" }]}>
-              No recorded background track is supplied. No audio waveform is
-              measured by this TTS source.
+              Synthesized English reference voices. The waveform below is
+              measured from the selected recording.
             </Text>
           </View>
           {content.conversation.map((row) => (
