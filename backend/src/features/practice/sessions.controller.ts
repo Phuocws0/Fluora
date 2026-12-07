@@ -14,8 +14,8 @@ export async function deleteSession(request: Request, response: Response) { resp
 export async function drafts(_request: Request, response: Response) { response.json(await service.listDrafts(currentUserId(response))); }
 export async function draft(request: Request, response: Response) { response.json(await service.getDraft(currentUserId(response), id(request))); }
 export async function createDraft(request: Request, response: Response) {
-  const body = readBody(request.body, ["title", "text"]);
-  response.status(201).json(await service.createDraft(currentUserId(response), readText(body, "title", { max: 120 }), readText(body, "text", { min: 0, max: 5000 })));
+  const body = readBody(request.body, ["title", "text", "clientDraftId"]);
+  response.status(201).json(await service.createDraft(currentUserId(response), readText(body, "title", { max: 120 }), readText(body, "text", { min: 0, max: 5000 }), body.clientDraftId === undefined ? undefined : readUuidParam(body.clientDraftId, "clientDraftId")));
 }
 export async function reviseDraft(request: Request, response: Response) {
   const body = readBody(request.body, ["expectedVersion", "text", "title"]);

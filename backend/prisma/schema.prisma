@@ -1039,6 +1039,7 @@ model WritingVersion {
   version   Int
   text      String   @db.Text
   review    Json?
+  selfAssessment Json?
   createdAt DateTime @default(now())
   draft     WritingDraft @relation(fields: [draftId], references: [id], onDelete: Cascade)
 

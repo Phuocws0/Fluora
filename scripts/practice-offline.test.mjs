@@ -104,6 +104,15 @@ async function offlineRuntime({ holdMedia = false, mediaStatus = 200 } = {}) {
   const storage = cache.get("offline.storage").namespace;
   return { api: downloads.namespace, storage, files, transfers, setLesson: value => { getLesson = value; } };
 }
+test("private writing workspaces restore after navigation and do not cross account boundaries", async () => {
+  const { storage } = await offlineRuntime();
+  const workspace = { draftId: "owned-draft", selectedVersion: 2, title: "Private title", text: "An unsent local revision", baseText: "Saved version two", revision: "", rubric: {} };
+  storage.writeDraft("alice", "writing-workspace", workspace);
+  assert.equal(await storage.readDraft("bob", "writing-workspace"), null);
+  assert.deepEqual(JSON.parse(JSON.stringify(await storage.readDraft("alice", "writing-workspace"))), workspace);
+  storage.writeDraft("bob", "writing-workspace", { ...workspace, text: "Bob's separate buffer" });
+  assert.equal((await storage.readDraft("alice", "writing-workspace")).text, "An unsent local revision");
+});
 async function until(api, owner, predicate) {
   const current = () => api.downloadSnapshot(owner);
   if (predicate(current())) return;

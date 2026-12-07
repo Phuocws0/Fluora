@@ -43,7 +43,7 @@ export function TranscriptComparison({
         >
           <Text style={s.label}>AUDIO TRANSCRIPT</Text>
           <Text style={s.body} translate={false}>
-            {session.result.expected}
+          {typeof session.result.expected === "string" ? session.result.expected : ""}
           </Text>
         </View>
         <Text style={s.cardTitle}>

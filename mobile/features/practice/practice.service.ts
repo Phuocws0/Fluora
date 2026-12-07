@@ -1,12 +1,19 @@
 import { deleteJson, getJson, patchJson, postJson, putJson } from "../../services/api";
-import type { Bookmark, CardInput, Deck, DictionaryEntry, ImportMapping, ImportPreview, ImportRow, PracticeSummary, ReadingProgress, ReviewItem, Story, StorySummary, Tool, ToolSession, WordCard } from "./practice.types";
+import type { Bookmark, CardInput, Deck, DictionaryEntry, ImportMapping, ImportPreview, ImportRow, PracticeSummary, ReadingProgress, ReviewItem, Story, StorySummary, Tool, ToolSession, WordCard, WritingDraft, WritingReview, WritingVersion } from "./practice.types";
 
 export const practiceApi = {
   summary: () => getJson<PracticeSummary>("/practice"),
   tools: async () => (await getJson<{ tools: Tool[] }>("/study-tools")).tools,
   tool: async (id: string) => (await getJson<{ tool: Tool }>(`/study-tools/${encodeURIComponent(id)}`)).tool,
   saveToolSession: (toolId: string, contentVersion: number, input: Record<string, unknown>, token: string | null) => postJson<{ session: ToolSession }>("/practice/sessions", { toolId, contentVersion, input }, undefined, token),
-  dictionary: async (word: string) => (await getJson<{ entry: DictionaryEntry }>(`/dictionary?query=${encodeURIComponent(word.trim())}`)).entry,
+  toolSessions: async (token: string) => (await getJson<{ sessions: ToolSession[] }>("/practice/sessions", token)).sessions,
+  writingDrafts: async (token: string) => (await getJson<{ drafts: WritingDraft[] }>("/writing-drafts", token)).drafts,
+  writingDraft: async (id: string, token: string) => (await getJson<{ draft: WritingDraft }>(`/writing-drafts/${id}`, token)).draft,
+  createWritingDraft: async (title: string, text: string, token: string, clientDraftId?: string) => (await postJson<{ draft: WritingDraft }>("/writing-drafts", { title, text, clientDraftId }, undefined, token)).draft,
+  reviseWritingDraft: async (id: string, expectedVersion: number, text: string, title: string, token: string) => (await postJson<{ version: WritingVersion }>(`/writing-drafts/${id}/versions`, { expectedVersion, text, title }, undefined, token)).version,
+  reviewWritingDraft: async (id: string, version: number, input: { source: "guided_sample" } | { source: "self_assessment"; rubric: Record<string, number> }, token: string) => (await postJson<{ review: WritingReview }>(`/writing-drafts/${id}/reviews`, { version, ...input }, undefined, token)).review,
+  deleteWritingDraft: (id: string, token: string) => deleteJson<{ deleted: boolean }>(`/writing-drafts/${id}`, undefined, token),
+  dictionary: async (word: string, token?: string) => (await getJson<{ entry: DictionaryEntry }>(`/dictionary?query=${encodeURIComponent(word.trim())}`, token)).entry,
   decks: async () => (await getJson<{ sets: Deck[] }>("/vocabulary/sets")).sets,
   deck: (id: string) => getJson<{ set: Deck; cards: WordCard[] }>(`/vocabulary/sets/${id}`),
   createDeck: (name: string) => postJson<{ set: Deck }>("/vocabulary/sets", { name }),
@@ -27,8 +34,8 @@ export const practiceApi = {
   reading: async (id: string) => (await getJson<{ progress: ReadingProgress | null }>(`/stories/${id}/progress`)).progress,
   saveReading: (id: string, position: number, completed: boolean) => putJson<{ progress: ReadingProgress }>(`/stories/${id}/progress`, { position, completed }),
   resetReading: (id: string) => deleteJson<{ deleted: boolean }>(`/stories/${id}/progress`),
-  bookmarks: async () => (await getJson<{ bookmarks: Bookmark[] }>("/bookmarks")).bookmarks,
-  bookmark: (targetType: "story" | "word", targetId: string) => postJson<{ bookmark: Bookmark }>("/bookmarks", { targetType, targetId }),
+  bookmarks: async (token?: string) => (await getJson<{ bookmarks: Bookmark[] }>("/bookmarks", token)).bookmarks,
+  bookmark: (targetType: "story" | "word", targetId: string, token?: string) => postJson<{ bookmark: Bookmark }>("/bookmarks", { targetType, targetId }, undefined, token),
   editBookmark: (id: string, note: string | null, tag: string | null) => patchJson<{ bookmark: Bookmark }>(`/bookmarks/${id}`, { note, tag }),
-  removeBookmark: (id: string) => deleteJson<{ deleted: boolean }>(`/bookmarks/${id}`),
+  removeBookmark: (id: string, token?: string) => deleteJson<{ deleted: boolean }>(`/bookmarks/${id}`, undefined, token),
 };

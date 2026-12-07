@@ -1,5 +1,7 @@
 # Database Model
 
+Issue #73 adds migration `20261207010000_writing_version_assessment`: nullable JSONB `writing_versions.selfAssessment`. It holds the single companion self-assessment for a version already carrying an immutable guided review. Existing review JSON, draft text and versions are not rewritten; legacy self-assessments remain in `review`. Version-scoped advisory locking plus conditional updates serialize concurrent review submissions. The existing WritingDraft → WritingVersion cascade and export of owned versions include this field. Optional `clientDraftId` creation retries reuse the public draft UUID, so no new retry table or secret/hash field is added. Extending the tool dictionary leaves seeded decks and learner-edited cards unchanged.
+
 This document separates the current Prisma model from the conceptual model for the selected Figma features. `backend/prisma/schema.prisma` is the implementation source of truth; the concepts below are not a required one-table-per-feature schema.
 
 ## Current implementation
