@@ -6,6 +6,7 @@ import {
   freshWritingBuffer,
   parseWritingBuffer,
   versionAssessment,
+  writingSaveVersion,
 } from "../mobile/features/practice/language-tools/writing-state.ts";
 import { TOOL_CONTENT } from "../backend/src/features/practice/tool-content.ts";
 import {
@@ -90,6 +91,21 @@ test("local workspace can be restored without attaching sample corrections or an
     { ...local, draftId: "A", selectedVersion: null },
   ])
     assert.throws(() => parseWritingBuffer(invalid));
+});
+test("restored edits cannot silently replace a newer account revision", () => {
+  const earlier = { ...draft, version: 1, versions: [version] };
+  const oldBuffer = { ...bufferForVersion(earlier, version), text: "Unsaved edits based on version one" };
+  const restored = parseWritingBuffer(JSON.parse(JSON.stringify(oldBuffer)));
+  assert.equal(writingSaveVersion(earlier, restored), 1);
+  assert.throws(() => writingSaveVersion(draft, restored), /A newer version/);
+
+  const legacy = { ...oldBuffer };
+  delete legacy.editBaseVersion;
+  assert.throws(() => writingSaveVersion(draft, parseWritingBuffer(legacy)), /A newer version/);
+
+  const intentionallyOpened = bufferForVersion(draft, version);
+  assert.equal(intentionallyOpened.selectedVersion, 1);
+  assert.equal(writingSaveVersion(draft, intentionallyOpened), 2);
 });
 test("language compositions consume actual curated contract data and reject malformed input", () => {
   const writing = writingContent(TOOL_CONTENT.writing);

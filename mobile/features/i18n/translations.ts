@@ -4,6 +4,8 @@ let selectedLanguage: AppLanguage = "en";
 
 /** UI copy only. Course, exercise, story, and learner-authored content stays as stored. */
 const VI: Record<string, string> = {
+  "Save my writing as a new copy": "Lưu bài viết thành bản sao mới",
+  "A newer version was saved to your account. Open it or save your local text as a new copy.": "Tài khoản đã có phiên bản mới hơn. Hãy mở phiên bản đó hoặc lưu nội dung trên thiết bị thành bản sao mới.",
   "Show or hide linked lessons": "Hiện hoặc ẩn bài học liên quan",
   "Dismiss preview": "Đóng bản xem trước",
   "Change compared paths": "Đổi lộ trình so sánh",

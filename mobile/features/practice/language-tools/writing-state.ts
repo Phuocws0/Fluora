@@ -6,6 +6,7 @@ import type {
 export type WritingBuffer = {
   draftId: string | null;
   selectedVersion: number | null;
+  editBaseVersion: number | null;
   title: string;
   text: string;
   baseText: string;
@@ -15,6 +16,7 @@ export type WritingBuffer = {
 export const freshWritingBuffer = (text = ""): WritingBuffer => ({
   draftId: null,
   selectedVersion: null,
+  editBaseVersion: null,
   title: "My writing",
   text,
   baseText: "",
@@ -25,6 +27,9 @@ export function parseWritingBuffer(value: unknown): WritingBuffer {
   if (!value || typeof value !== "object" || Array.isArray(value))
     throw new Error("The local writing buffer is unreadable.");
   const row = value as Record<string, unknown>;
+  // Earlier workspaces only recorded the selected version. Use it as the
+  // conservative save baseline instead of accepting an unseen server version.
+  const editBaseVersion = row.editBaseVersion === undefined ? row.selectedVersion : row.editBaseVersion;
   if (
     !(row.draftId === null || typeof row.draftId === "string") ||
     !(row.selectedVersion === null || Number.isInteger(row.selectedVersion)) ||
@@ -46,12 +51,21 @@ export function parseWritingBuffer(value: unknown): WritingBuffer {
     ) ||
     (row.draftId === null) !== (row.selectedVersion === null) ||
     (typeof row.selectedVersion === "number" && row.selectedVersion < 1) ||
+    (typeof row.selectedVersion === "number"
+      ? typeof editBaseVersion !== "number" || !Number.isInteger(editBaseVersion) || editBaseVersion < row.selectedVersion
+      : editBaseVersion !== null) ||
     (row.text as string).length > 5000 ||
     (row.revision as string).length > 5000 ||
     (row.title as string).length > 120
   )
     throw new Error("The local writing buffer is unreadable.");
-  return row as WritingBuffer;
+  return { ...row, editBaseVersion } as WritingBuffer;
+}
+
+export function writingSaveVersion(draft: WritingDraft, buffer: WritingBuffer) {
+  if (draft.id !== buffer.draftId || buffer.editBaseVersion !== draft.version)
+    throw new Error("A newer version was saved to your account. Open it or save your local text as a new copy.");
+  return buffer.editBaseVersion;
 }
 export function boundWritingVersion(
   draft: WritingDraft | null,
@@ -80,6 +94,7 @@ export function bufferForVersion(
   return {
     draftId: draft.id,
     selectedVersion: version.version,
+    editBaseVersion: draft.version,
     title: draft.title,
     text: version.text,
     baseText: version.text,

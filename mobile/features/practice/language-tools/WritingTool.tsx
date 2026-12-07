@@ -242,6 +242,13 @@ export function WritingTool({
             disabled={!workspace.ready || action.busy || !buffer.title.trim()}
             onPress={() => void workspace.save()}
           />
+          {draft && buffer.editBaseVersion !== draft.version && (
+            <Button
+              label="Save my writing as a new copy"
+              disabled={action.busy || !buffer.title.trim()}
+              onPress={() => void workspace.save(true)}
+            />
+          )}
           <Button
             label="New local draft"
             disabled={action.busy}

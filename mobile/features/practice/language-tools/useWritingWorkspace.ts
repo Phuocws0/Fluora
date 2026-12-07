@@ -10,6 +10,7 @@ import {
   bufferForVersion,
   freshWritingBuffer,
   parseWritingBuffer,
+  writingSaveVersion,
   type WritingBuffer,
 } from "./writing-state";
 
@@ -94,15 +95,15 @@ export function useWritingWorkspace() {
     persist(bufferForVersion(loaded, version));
   };
   const version = boundWritingVersion(draft, buffer);
-  const save = () =>
+  const save = (asCopy = false) =>
     action.run(async () => {
       if (!user || !token) throw new Error("Sign in again.");
       if (!buffer.title.trim()) throw new Error("Give this writing a title.");
-      if (buffer.draftId && !draft)
+      if (!asCopy && buffer.draftId && !draft)
         throw new Error(
           "Reload your account draft or explicitly save a new copy.",
         );
-      if (!buffer.draftId) {
+      if (asCopy || !buffer.draftId) {
         const created = await practiceMutation(
           user.id,
           "writing-create",
@@ -124,14 +125,14 @@ export function useWritingWorkspace() {
       } else {
         const saved = await practiceApi.reviseWritingDraft(
           buffer.draftId,
-          draft!.version,
+          writingSaveVersion(draft!, buffer),
           buffer.text,
           buffer.title.trim(),
           token,
         );
         const loaded = await practiceApi.writingDraft(buffer.draftId, token);
         setDraft(loaded);
-        persist(bufferForVersion(loaded, saved));
+        persist({ ...bufferForVersion(loaded, saved), editBaseVersion: saved.version });
       }
       await library.refresh();
     }, "This writing version was saved to your account.");
@@ -157,6 +158,7 @@ export function useWritingWorkspace() {
       if (refreshed)
         persist({
           ...bufferForVersion(loaded, refreshed),
+          editBaseVersion: buffer.editBaseVersion,
           revision: buffer.revision,
         });
     }, "Review saved for this exact writing version.");
