@@ -1,10 +1,11 @@
 import { deleteJson, getJson, patchJson, postJson, putJson } from "../../services/api";
-import type { Bookmark, CardInput, Deck, DictionaryEntry, ImportMapping, ImportPreview, ImportRow, PracticeSummary, ReadingProgress, ReviewItem, Story, StorySummary, Tool, WordCard } from "./practice.types";
+import type { Bookmark, CardInput, Deck, DictionaryEntry, ImportMapping, ImportPreview, ImportRow, PracticeSummary, ReadingProgress, ReviewItem, Story, StorySummary, Tool, ToolSession, WordCard } from "./practice.types";
 
 export const practiceApi = {
   summary: () => getJson<PracticeSummary>("/practice"),
   tools: async () => (await getJson<{ tools: Tool[] }>("/study-tools")).tools,
   tool: async (id: string) => (await getJson<{ tool: Tool }>(`/study-tools/${encodeURIComponent(id)}`)).tool,
+  saveToolSession: (toolId: string, contentVersion: number, input: Record<string, unknown>, token: string | null) => postJson<{ session: ToolSession }>("/practice/sessions", { toolId, contentVersion, input }, undefined, token),
   dictionary: async (word: string) => (await getJson<{ entry: DictionaryEntry }>(`/dictionary?query=${encodeURIComponent(word.trim())}`)).entry,
   decks: async () => (await getJson<{ sets: Deck[] }>("/vocabulary/sets")).sets,
   deck: (id: string) => getJson<{ set: Deck; cards: WordCard[] }>(`/vocabulary/sets/${id}`),

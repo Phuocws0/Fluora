@@ -97,19 +97,27 @@ export async function checkAssignedBackend({ call, accounts, db, restart }) {
   assert(baseline.axes.every(axis => axis.available ? axis.total > 0 : axis.confidence === null));
 
   const tool = (await req(a, "GET", "/study-tools/listening")).tool;
-  assert.equal(tool.content.audio.source, "device_tts");
+  assert.equal(tool.content.audio.source, "bundled_pcm");
   await req(a, "GET", "/study-tools/missing", undefined, 404);
   const create = input => req(a, "POST", "/practice/sessions", { toolId: "listening", contentVersion: tool.contentVersion, input }, 201);
   const wrong = (await create({ mode: "dictation", text: "the" })).session;
   assert.equal(wrong.result.correct, false);
+  assert.equal(wrong.result.comparison.filter(row => row.status === "missing").length, 6);
+  assert.equal(wrong.result.comparison.filter(row => row.status === "match").length, 1);
+  const article = (await create({ mode: "dictation", text: "I usually take a train to work." })).session;
+  assert.deepEqual(article.result.comparison.filter(row => row.status !== "match"), [{ expected: "the", actual: "a", status: "replace" }]);
+  const extra = (await create({ mode: "dictation", text: "I usually take the fast train to work." })).session;
+  assert.deepEqual(extra.result.comparison.filter(row => row.status !== "match"), [{ expected: null, actual: "fast", status: "extra" }]);
+  assert.equal((await create({ mode: "dictation", text: "I USUALLY take the train, to work!" })).session.result.correct, true);
   assert.equal((await create({ mode: "dictation", text: "  I usually take the train to work! " })).session.result.correct, true);
   assert.equal((await create({ mode: "gap", text: "the" })).session.result.correct, true);
   await req(a, "POST", "/practice/sessions", { toolId: "listening", contentVersion: 99, input: { mode: "dictation", text: "a" } }, 409);
   const before = (await req(a, "GET", "/practice/sessions")).sessions.length;
-  await req(a, "POST", "/practice/sessions", { toolId: "listening", contentVersion: 1, input: { mode: "dictation", text: "a", score: 100 } }, 400);
+  await req(a, "POST", "/practice/sessions", { toolId: "listening", contentVersion: tool.contentVersion, input: { mode: "dictation", text: "a", score: 100 } }, 400);
   assert.equal((await req(a, "GET", "/practice/sessions")).sessions.length, before);
   await req(b, "GET", `/practice/sessions/${wrong.id}`, undefined, 404);
   await req(b, "DELETE", `/practice/sessions/${wrong.id}`, undefined, 404);
+  assert((await db.query('SELECT result FROM practice_sessions WHERE id=$1', [article.id])).rows[0].result.comparison.some(row => row.status === "replace"));
   for (const [toolId, input] of [
     ["grammar", { mode: "verbs", tense: "past", subject: "I", answer: "was" }],
     ["word-map", { mode: "sort", groups: { bread: "Food", apple: "Food", station: "Places", park: "Places" } }],
@@ -118,11 +126,11 @@ export async function checkAssignedBackend({ call, accounts, db, restart }) {
     ["transit", { mode: "journey", start: "Home", end: "Station" }],
     ["pronunciation", { mode: "studio", text: "I would like some tea.", score: 70 }],
   ]) {
-    const { session } = await req(a, "POST", "/practice/sessions", { toolId, contentVersion: 1, input }, 201);
+    const { session } = await req(a, "POST", "/practice/sessions", { toolId, contentVersion: tool.contentVersion, input }, 201);
     if (toolId === "pronunciation") assert.equal(session.result.source, "self_assessment");
     if (toolId === "cafe") assert.equal(session.result.total, 7);
   }
-  await req(a, "POST", "/practice/sessions", { toolId: "transit", contentVersion: 1, input: { mode: "journey", start: "Station", end: "Home" } }, 400);
+  await req(a, "POST", "/practice/sessions", { toolId: "transit", contentVersion: tool.contentVersion, input: { mode: "journey", start: "Station", end: "Home" } }, 400);
 
   const { sample } = (await req(a, "GET", "/study-tools/writing")).tool.content;
   for (const note of sample.annotations) assert(["go", "buy"].includes(sample.text.slice(note.start, note.end)));
@@ -256,6 +264,7 @@ export async function checkAssignedBackend({ call, accounts, db, restart }) {
   assert.equal((await req(a, "GET", "/home")).course.id, other.course.id);
   assert.equal((await req(a, "GET", `/writing-drafts/${draft.id}`)).draft.version, 3);
   assert.equal((await req(a, "GET", `/practice/sessions/${wrong.id}`)).session.result.correct, false);
+  assert.deepEqual((await req(a, "GET", `/practice/sessions/${article.id}`)).session.result.comparison, article.result.comparison);
   assert.equal((await req(b, "GET", `/users/me/data-exports/${foreignJob.exportId}/download`)).user.id, b.user.id);
   const temporaryPathId = randomUUID();
   const temporaryCourseId = randomUUID();
