@@ -1,5 +1,13 @@
 # Current Status
 
+## 2026-12-07 — #70 implementation candidate (native acceptance pending)
+
+- Added API-derived four-axis radar and confidence matrix with explicit missing-data/source labels, plus a separate 91-day UTC activity calendar. Planner remains intended activity, with a weekly slot grid and validated calendar dates; multiple sessions remain available in the list.
+- Can-Do shows evidence-derived completion, retains owner-scoped evidence CRUD and curated goal descriptions. Errors expose recorded occurrence dates, skill filtering, a mistake/rule view and links to the exact lesson or owned answer context in Flo. The additive misconception DTO exposes lesson ID/latest owned incorrect answer ID; no migration is needed. Mission stamps use actual mission completions. Account changes remount private insights/planner/passport state.
+- Reused Garden navigation/tokens and existing APIs. Added Expo-compatible react-native-svg 15.16 for the dynamic radar. Fixed a pre-existing extra JSX closing tag in the text-size picker that prevented parsing the application.
+- Verified: mobile/backend TypeScript, backend build, Prisma validation, 90 unit checks, 323 HTTP checks against disposable PostgreSQL 17.11 including repeated seeds/ownership/restart and all existing assigned-backend contracts, and Android bundle export. The presenter database is untouched.
+- Pending: native Figma/app captures, supporting-state disposition, physical-device interactions and independent review/PR/main integration. Automated results are not native/visual PASS. #71–#73 continue sequentially in the same candidate.
+
 ## 2026-12-06 — Issue #68 course catalog and path selection
 
 - Added `/courses` and `/learning-paths/[pathId]`. Catalog, course/unit views, lesson search, comparison, and Home now use data from the learning API. Learners can select a course or path, and Home reads the available selection and displays a fallback when it becomes unavailable.

@@ -119,6 +119,8 @@ Mobile preference behavior: the interface supports English and Vietnamese, selec
 
 ## Learning content and progress
 
+The recurring-mistake DTO additionally includes `lesson.id`, `latestAnswerId` (the caller's latest incorrect answer for that exercise), and `lastSeenAt`. These references support exact lesson/Tutor navigation; they do not grant access to another learner's answers. Calendar dates and lesson streaks retain the existing UTC contract.
+
 Course, unit, lesson, story, study-tool, help, and reward definitions are curated/read-only in the learner app. Learner answers and progress are separate user-owned records.
 
 | Method / path | Status | Purpose; request → response | Errors |
