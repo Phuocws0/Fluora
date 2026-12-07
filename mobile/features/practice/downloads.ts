@@ -90,7 +90,9 @@ async function runDownloads(owner: string) {
           const extension = new URL(url).pathname.match(/\.([a-zA-Z0-9]{1,5})$/)?.[1] ?? "bin";
           const file = new File(packageDir(owner, job.id), `media-${index}.${extension}`);
           // The legacy entry point still provides transfer progress and cancellation.
+          let expectedBytes = 0;
           const task = createDownloadResumable(url, file.uri, {}, progress => {
+            if (progress.totalBytesExpectedToWrite > 0) expectedBytes = progress.totalBytesExpectedToWrite;
             if (valid()) update(owner, job.id, { bytes: mediaBytes + progress.totalBytesWritten, progress: 70 + Math.round((index + (progress.totalBytesExpectedToWrite > 0 ? progress.totalBytesWritten / progress.totalBytesExpectedToWrite : 0)) / urls.length * 25) });
           });
           activeTasks.set(`${owner}:${job.id}`, task);
@@ -104,6 +106,7 @@ async function runDownloads(owner: string) {
             await task.cancelAsync();
           }
           if (!file.exists || file.size <= 0) throw new Error("Downloaded media is missing or empty. Download it again.");
+          if (expectedBytes > 0 && file.size < expectedBytes) throw new Error("Media download was interrupted. Tap Retry.");
           mediaBytes += file.size;
           data.media[url] = file.uri;
           if (!valid()) break;
@@ -112,13 +115,28 @@ async function runDownloads(owner: string) {
           update(owner, job.id, { progress: 70 + Math.round((index + 1) / urls.length * 25) });
         }
         if (!valid()) { removePackage(owner, job.id); continue; }
+        // Strip remote references before persisting a text-only package. Older packages
+        // still use the same filtering when opened.
+        if (!job.includeMedia) {
+          if (data.story) data.story = { ...data.story, content: replaceMedia(data.story.content, {}) };
+          data.lessons = data.lessons.map(lesson => ({
+            ...lesson, exercises: lesson.exercises.map(exercise => ({ ...exercise, content: replaceMedia(exercise.content, {}) })),
+          }));
+        }
         const bytes = savePackage(owner, job.id, data) + mediaBytes;
         const used = downloadSnapshot(owner).filter(e => e.id !== job.id).reduce((sum, e) => sum + e.bytes, 0);
         if (used + bytes > STORAGE_LIMIT) throw new Error("The 200 MB local library limit was reached. Remove a download first.");
         update(owner, job.id, { status: "completed", progress: 100, bytes });
       } catch (cause) {
-        removePackage(owner, job.id);
-        if (valid()) update(owner, job.id, { status: "failed", progress: 0, bytes: 0, error: cause instanceof Error ? cause.message : "Could not download this content." });
+        let error = cause instanceof Error ? cause.message : "Could not download this content.";
+        const retainedBytes = downloadSnapshot(owner).find(entry => entry.id === job.id)?.bytes ?? 0;
+        let bytes = 0;
+        try { removePackage(owner, job.id); }
+        catch (cleanupError) {
+          bytes = retainedBytes;
+          if (cleanupError instanceof Error) error += " " + cleanupError.message;
+        }
+        if (valid()) update(owner, job.id, { status: "failed", progress: 0, bytes, error });
       }
     }
   } finally { running.delete(owner); }

@@ -244,7 +244,19 @@ export async function checkAssignedBackend({ call, accounts, db, restart }) {
   assert.equal((await req(a, "GET", "/home")).selection.pathId, other.id);
   assert.equal((await req(b, "GET", "/home")).selection.pathId, first.id);
 
+  const progressStory = stories[0].id;
+  const progressPath = `/stories/${progressStory}/progress`;
+  await req(a, "PUT", progressPath, { position: 1, completed: false });
   db = await restart();
+  assert.equal((await req(a, "GET", progressPath)).progress.position, 1);
+  assert.equal((await req(b, "GET", progressPath)).progress, null);
+  const storedProgress = () => db.query(
+    'SELECT "userId", position, completed FROM reading_progress WHERE "storyId"=$1 AND "userId" IN ($2,$3)',
+    [progressStory, a.user.id, b.user.id]
+  );
+  assert.deepEqual((await storedProgress()).rows, [{ userId: a.user.id, position: 1, completed: false }]);
+  await req(a, "DELETE", progressPath);
+  assert.equal((await storedProgress()).rowCount, 0);
   for (const [account, path] of [[a, other], [b, first]]) {
     const login = await req(null, "POST", "/auth/login", { email: account.email, password: "AcceptanceOnly42!" });
     const { enrollments } = await req(login, "GET", "/enrollments");

@@ -1,7 +1,7 @@
 import { LearningText } from "../../components/LearningText";
 import { PreferenceModal as Modal } from "../../components/PreferenceModal";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Image, StyleSheet, View, type ScrollViewInstance } from "react-native";
+import { Image, StyleSheet, useWindowDimensions, View, type ScrollViewInstance } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { useAuth } from "../auth/AuthContext";
 import { LessonAudioPrompt } from "../learning/player/components/LessonAudioPrompt";
@@ -13,11 +13,13 @@ import { DictionaryPanel } from "./DictionaryPanel";
 import { isConnectionError, offlineStory } from "./downloads";
 import { readDraft, writeDraft } from "./offline.storage";
 import type { Bookmark, ReadingProgress } from "./practice.types";
-import { ActionState, Button, Card, Choice, Editor, Empty, Field, font, GardenSubtitle, LinkCard, PracticePage, ResourceState, Section, confirmAction, s, useAction, useResource } from "./practice-ui";
+import { ActionState, Button, Card, Choice, Editor, Empty, Field, font, GardenSubtitle, LinkCard, PracticePage, ResourceState, Section, confirmAction, garden, s, useAction, useResource } from "./practice-ui";
 import type { EditorSpec } from "./practice-ui";
 import { LocalizedPressable as Pressable, LocalizedText as Text } from "../i18n/i18n";
 
 export function StoryLibraryScreen() {
+  const { width, fontScale } = useWindowDimensions();
+  const stacked = width / Math.max(1, fontScale) < 320;
   const resource = useResource(practiceApi.stories);
   const stories = resource.data ?? [];
   const featured = stories[0];
@@ -35,13 +37,13 @@ export function StoryLibraryScreen() {
         <Text style={storyStyles.featuredDescription}>A short {featured.kind} to practice your English.</Text>
         <Text style={storyStyles.featuredMeta}>OPEN STORY · ENGLISH</Text>
       </Pressable>
-      <Text style={storyStyles.sectionTitle}>SHORT READS FOR YOUR DAY</Text>
-      <View style={storyStyles.shortReads}>
-        {shortReads.map((story, index) => <Pressable key={story.id} accessibilityRole="button" accessibilityLabel={`Read ${story.title}`} onPress={() => openStory(story.id)} style={[storyStyles.shortRead, index % 2 === 0 ? storyStyles.shortReadBlue : storyStyles.shortReadMint]}>
+      {shortReads.length > 0 && <Text style={storyStyles.sectionTitle}>SHORT READS FOR YOUR DAY</Text>}
+      <View style={[storyStyles.shortReads, stacked && { flexDirection: "column" }]}>
+        {shortReads.map((story, index) => <Pressable key={story.id} accessibilityRole="button" accessibilityLabel={`Read ${story.title}`} onPress={() => openStory(story.id)} style={[storyStyles.shortRead, stacked && { flex: 0 }, index % 2 === 0 ? storyStyles.shortReadBlue : storyStyles.shortReadMint]}>
           <Text style={storyStyles.shortReadTitle} translate={false}>{story.title}</Text>
           <Text style={storyStyles.shortReadMeta}>{story.kind.toUpperCase()} · READ</Text>
         </Pressable>)}
-        {shortReads.length === 1 && <View style={storyStyles.shortReadPlaceholder} />}
+        {!stacked && shortReads.length === 1 && <View style={storyStyles.shortReadPlaceholder} />}
       </View>
       {stories.length > 3 && <View style={storyStyles.moreStories}>
         <Section>MORE STORIES</Section>
@@ -66,6 +68,7 @@ const storyStyles = StyleSheet.create({
   shortReadTitle: { color: "#236c19", fontFamily: font.bold, fontSize: 15, lineHeight: 22 },
   shortReadMeta: { color: "#65766c", fontFamily: font.bold, fontSize: 12, lineHeight: 18, marginTop: 6 },
   shortReadPlaceholder: { flex: 1 },
+  path: { borderLeftWidth: 2, borderLeftColor: garden.mint, paddingLeft: 12, marginTop: 10 },
   moreStories: { marginTop: 24 },
 });
 
@@ -117,6 +120,7 @@ function Reader({ id, forceOffline }: { id: string; forceOffline: boolean }) {
     })();
     return () => { alive = false; };
   }, [resource.data, user?.id, id]);
+  const pendingVersionConflict = !!pending && (pending.contentVersion === undefined || pending.contentVersion !== resource.data?.story.contentVersion);
   const save = (next: number, completed = false) => void action.run(async () => {
     stop();
     if (!user) { setPosition(next); return; }
@@ -130,7 +134,7 @@ function Reader({ id, forceOffline }: { id: string; forceOffline: boolean }) {
   const sync = () => void action.run(async () => {
     if (!user || !pending) return;
     const current = await practiceApi.story(id);
-    if (pending.contentVersion !== current.contentVersion) throw new Error("The saved position belongs to another story version. Use the server position to continue.");
+    if (pending.contentVersion === undefined || pending.contentVersion !== current.contentVersion) throw new Error("The saved position belongs to another story version. Use the server position to continue.");
     if (pending.reset) await practiceApi.resetReading(id, token ?? undefined); else await practiceApi.saveReading(id, pending.position, pending.completed, token ?? undefined);
     writeDraft(user.id, `reading-${id}`, { ...pending, dirty: false }); setPending(null);
   }, "Reading progress synchronized.");
@@ -151,7 +155,12 @@ function Reader({ id, forceOffline }: { id: string; forceOffline: boolean }) {
     }
     setPosition(0);
   }, "Reading position reset."));
-  return <PracticePage title={resource.data?.story.title ?? "Your story"} translateTitle={!resource.data?.story.title} scrollRef={scrollRef}>
+  const readerTitle = mode === "path" ? "Reading path" : mode === "comprehension" ? "Comprehension tree" : resource.data?.story.title;
+  const readerAction = mode === "comprehension"
+    ? { label: "Open my shelf", onPress: () => router.push("/practice/bookmarks") }
+    : { label: mode === "path" ? "Answer a question" : "Check understanding", onPress: () => { stop(); setMode("comprehension"); } };
+  return <PracticePage title={readerTitle ?? "Your story"} translateTitle={mode === "path" || mode === "comprehension" || !resource.data?.story.title}
+    action={resource.data ? readerAction : undefined} scrollRef={scrollRef}>
     <ResourceState resource={resource} />
     {resource.error && <Button label="Open offline downloads" onPress={() => router.push("/practice/downloads")} />}
     {resource.data && <>
@@ -159,7 +168,7 @@ function Reader({ id, forceOffline }: { id: string; forceOffline: boolean }) {
       {resource.data.offline && <Button label="Reopen online" onPress={() => forceOffline ? router.replace({ pathname: "/stories/[storyId]", params: { storyId: id } }) : void resource.refresh()} />}
       {speechError && <Text style={s.error}>{speechError}</Text>}
       {progressError ? <Text style={s.error}>{progressError}</Text> : null}
-      {pending && <Card><Text style={s.caption}>Reading position is saved on this device and pending sync.</Text><Button label="Sync saved position" disabled={action.busy} onPress={() => confirmAction("Replace server progress?", "Syncing applies this device’s position or reset over the current server progress.", sync)} />
+      {pending && <Card>{pendingVersionConflict && <Text style={s.error}>The saved position belongs to another story version. Use the server position to continue.</Text>}<Text style={s.caption}>Reading position is saved on this device and pending sync.</Text><Button label="Sync saved position" disabled={action.busy || pendingVersionConflict} onPress={() => confirmAction("Replace server progress?", "Syncing applies this device’s position or reset over the current server progress.", sync)} />
         <Button label="Use server position" disabled={action.busy} onPress={() => void action.run(async () => {
           if (!user) return;
           const server = await practiceApi.reading(id, token ?? undefined);
@@ -170,11 +179,13 @@ function Reader({ id, forceOffline }: { id: string; forceOffline: boolean }) {
       {mode === "path" && <Card>
         <Section>YOUR READING PATH</Section>
         <Text style={s.cardTitle} translate={false}>{resource.data.story.title}</Text>
-        <Text style={s.caption}>Before reading</Text>
-        <Text style={s.body} translate={false}>{content.paragraphs[0]?.text}</Text>
+        <View style={storyStyles.path}>
+        <View style={s.linkCard}><Text style={s.cardTitle}>Before reading</Text>
+          <Text style={s.body} translate={false}>{content.paragraphs[0]?.text}</Text></View>
         <LinkCard title="Read together" detail="Follow the story" onPress={() => setMode(resource.data?.story.kind === "dialogue" ? "dialogue" : "article")} />
         <LinkCard title="Check meaning" detail={String(content.questions.length)} onPress={() => setMode("comprehension")} />
         <Field label="Reflect · What did you learn?" value={reflection} onChange={setReflection} multiline maxLength={1000} />
+        </View>
         {user && <Button label="Save reflection on this device" disabled={action.busy} onPress={() => void action.run(async () => {
           writeDraft(user.id, `reflection-${id}-${resource.data?.story.contentVersion ?? 0}`, reflection);
         }, "Reflection saved on this device.")} />}
@@ -189,7 +200,7 @@ function Reader({ id, forceOffline }: { id: string; forceOffline: boolean }) {
           {paragraph.audioUrl && <LessonAudioPrompt content={paragraph} prompt={paragraph.text} />}
           <Button label={isSpeaking && i === position ? "Stop reading aloud" : "Read aloud"} onPress={() => { setPosition(i); if (isSpeaking && i === position) stop(); else speak(paragraph.text); }} />
         </View>)}
-        <View style={s.wrap}><Button label="Previous" disabled={!progressReady || action.busy || position === 0} onPress={() => save(position - 1)} /><Button label="Next / save position" disabled={!progressReady || action.busy || position >= content.paragraphs.length - 1} onPress={() => save(position + 1)} /><Button label="Mark read" disabled={!progressReady || action.busy || !content.paragraphs.length} onPress={() => save(Math.max(0, content.paragraphs.length - 1), true)} /></View>
+        <View style={s.wrap}><Button label="Previous" disabled={!progressReady || pendingVersionConflict || action.busy || position === 0} onPress={() => save(position - 1)} /><Button label="Next / save position" disabled={!progressReady || pendingVersionConflict || action.busy || position >= content.paragraphs.length - 1} onPress={() => save(position + 1)} /><Button label="Mark read" disabled={!progressReady || pendingVersionConflict || action.busy || !content.paragraphs.length} onPress={() => save(Math.max(0, content.paragraphs.length - 1), true)} /></View>
       </>}
       {mode === "comprehension" && <>
         <GardenSubtitle>Choose an answer and find evidence.</GardenSubtitle>
@@ -200,7 +211,7 @@ function Reader({ id, forceOffline }: { id: string; forceOffline: boolean }) {
         {content.challenge && <Button primary label={resource.data.offline ? "Connect to open the graded challenge" : "Open graded challenge in lesson player"} disabled={resource.data.offline} onPress={() => { stop(); router.push({ pathname: "/lesson/[lessonId]", params: { ...content.challenge! } }); }} />}
       </>}
       {user && <><ResourceState resource={marks} /><Button label={bookmark ? "Remove story bookmark" : "Save story bookmark"} disabled={action.busy || marks.loading || Boolean(marks.error) || resource.data.offline} onPress={() => void action.run(async () => { if (bookmark) await practiceApi.removeBookmark(bookmark.id); else await practiceApi.bookmark("story", id); await marks.refresh(); }, "Bookmarks updated.")} /></>}
-      <Button label="Reset reading position" disabled={action.busy || !progressReady} danger onPress={reset} />
+      <Button label="Reset reading position" disabled={action.busy || !progressReady || pendingVersionConflict} danger onPress={reset} />
       <ActionState action={action} />
     </>}
     {word !== null && <Modal visible animationType="slide" onRequestClose={() => setWord(null)}><PracticePage title="A word in context" onBack={() => setWord(null)}><Button label="Back to reading" onPress={() => setWord(null)} />{resource.data?.offline ? <Empty text="Connect to look up this word or change bookmarks." /> : <DictionaryPanel initialWord={word} />}</PracticePage></Modal>}

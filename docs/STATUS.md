@@ -6,7 +6,9 @@ The reader uses the published story ID, content version, question, option and pa
 
 Downloaded text opens without remote media. The queue validates package identity, local media and measured storage at startup. Interrupted jobs offer retry. The completion view uses the actual finished item. Offline answers award no XP. This change consumes the existing backend contract and introduces no migration.
 
-Workspace typechecks, backend build, 91 unit tests and Android JS bundle export passed. On disposable PostgreSQL, the Practice mobile service passed 59 HTTP checks including correct and incorrect comprehension and stale story versions. The full seed suite passed 323 HTTP checks plus its fixture and persistence assertions. Native filesystem and transfer unit tests use test doubles. Physical-device bundled APK, airplane-mode cold start, interrupted playback, native permissions, logout/reconnect and Figma overlay acceptance remain pending.
+The comprehension tree now renders answer branches from the current story, with a single-column layout at large text sizes. The reader footer opens the current story’s comprehension or its bookmark shelf. Changing account remounts the downloads view. Text-only packages strip remote media fields before writing. Truncated transfers and permission failures offer retry. Unversioned or stale pending progress requires resolving the conflict before another position can replace it.
+
+The issue branch passed workspace typechecks, backend build, 93 unit tests and Android JS export. On disposable PostgreSQL the Practice mobile service passed 59 HTTP checks. The full seed suite passed 327 HTTP checks, including a reading progress write, backend restart, account isolation and SQL verification before and after reset. See the [frame references and native acceptance record](qa/issue-74/README.md). Physical phone tests, app captures, overlay review and merge remain pending.
 
 ## 2026-12-06 — Issue #68 course catalog and path selection
 

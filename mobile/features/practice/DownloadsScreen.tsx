@@ -1,6 +1,6 @@
 import { PreferenceModal as Modal } from "../../components/PreferenceModal";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Switch, View } from "react-native";
+import { Image, Switch, View } from "react-native";
 import { useRouter } from "expo-router";
 import { useAuth } from "../auth/AuthContext";
 import { getCourse, getCourses } from "../learning/learning.service";
@@ -25,9 +25,12 @@ export function useDownloads(owner: string) {
   return { entries, error, loading };
 }
 export function DownloadsScreen() {
+  const { user } = useAuth();
+  return user ? <AccountDownloads key={user.id} owner={user.id} /> : null;
+}
+function AccountDownloads({ owner }: { owner: string }) {
   const router = useRouter();
-  const { user, settings } = useAuth();
-  const owner = user!.id;
+  const { settings } = useAuth();
   const local = useDownloads(owner), action = useAction(), catalog = useResource(loadCatalog);
   const [courseId, setCourseId] = useState(""), [includeMedia, setIncludeMedia] = useState(!settings?.lowBandwidth);
   const course = useResource(useCallback(() => courseId ? getCourse(courseId) : Promise.resolve(null), [courseId]));
@@ -75,10 +78,12 @@ export function DownloadsScreen() {
     {courseId && <><ResourceState resource={course} />{course.data?.units.map(unit => <Card key={unit.id}><Button label={`Download unit: ${unit.title}`} onPress={() => queue("unit", unit.id, unit.title)} translateLabel={false} />{unit.lessons.map(lesson => <Button key={lesson.id} label={`↓ ${lesson.title}`} onPress={() => queue("lesson", lesson.id, lesson.title)} translateLabel={false} />)}</Card>)}</>}
     {catalog.data?.stories.map(story => <Button key={story.id} label={`Download story: ${story.title}`} onPress={() => queue("story", story.id, story.title)} translateLabel={false} />)}
     {ready && <Modal visible onRequestClose={() => setReadyId(null)}>
-      <PracticePage title="Ready to learn anywhere" onBack={() => setReadyId(null)}>
+      <PracticePage title="Ready to learn anywhere" onBack={() => setReadyId(null)}
+        action={{ label: "Back to practice", onPress: () => { setReadyId(null); router.dismissTo("/(tabs)/practice"); } }}>
+        <Image accessible={false} source={require("../../assets/fluora-flo-sprout.png")} resizeMode="contain" style={{ alignSelf: "center", width: 128, height: 122 }} />
         <Text style={s.cardTitle} translate={false}>{ready.title}</Text>
         <Text style={s.caption}>Saved on this device</Text>
-        <Text style={s.body}>{ready.bytes} B</Text>
+        <Card><Text style={s.cardTitle}>{ready.bytes} B</Text><Text style={s.caption}>Downloaded size</Text></Card>
         <Button primary label="Open offline" onPress={() => { setReadyId(null); open(ready); }} />
         <Button label="Back to downloads" onPress={() => setReadyId(null)} />
       </PracticePage>

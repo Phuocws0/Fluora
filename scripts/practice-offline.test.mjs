@@ -40,7 +40,7 @@ test("grading uses source indices even when a stored row or choice cannot be dis
   assert.deepEqual(reading.questions[0].optionIndices, [1, 2]);
 });
 
-async function offlineRuntime({ holdMedia = false, mediaStatus = 200, mediaBody = "local-audio-data" } = {}) {
+async function offlineRuntime({ holdMedia = false, mediaStatus = 200, mediaBody = "local-audio-data", expectedMediaBytes, denyPackageWrite } = {}) {
   const files = new Map(), directories = new Set();
   const transfers = [];
   const path = (...segments) => segments.map(p => typeof p === "string" ? p : p.uri).join("/").replace(/\/{2,}/g, "/");
@@ -63,7 +63,9 @@ async function offlineRuntime({ holdMedia = false, mediaStatus = 200, mediaBody 
       await new Promise(resolve => setImmediate(resolve));
       this.writeSync(value);
     }
-    writeSync(value) { assert.ok(this.exists, "create a file before writing"); files.set(this.uri, value); }
+    writeSync(value) {
+      if (this.uri.endsWith("/content.json") && denyPackageWrite?.()) throw new Error("Storage permission denied.");
+      assert.ok(this.exists, "create a file before writing"); files.set(this.uri, value); }
     async text() { if (!this.exists) throw new Error("missing file"); return files.get(this.uri); }
     delete() { files.delete(this.uri); }
   }
@@ -75,7 +77,7 @@ async function offlineRuntime({ holdMedia = false, mediaStatus = 200, mediaBody 
       async downloadAsync() {
         const destination = new File(uri);
         destination.create(); destination.writeSync(mediaBody);
-        onProgress({ totalBytesWritten: destination.size, totalBytesExpectedToWrite: destination.size });
+        onProgress({ totalBytesWritten: destination.size, totalBytesExpectedToWrite: expectedMediaBytes ?? destination.size });
         return holdMedia ? new Promise(resolve => { finish = resolve; }) : { uri, status: mediaStatus };
       },
     };
@@ -158,6 +160,7 @@ test("text-only downloads report written bytes and omit uncached media", async (
   const content = files.get("/documents/fluora-offline/alice/lesson-one/content.json");
   assert.ok(content, "a completed download is already written");
   assert.equal(entry.bytes, Buffer.byteLength(content));
+  assert.equal(JSON.parse(content).lessons[0].exercises[0].content.audioUrl, undefined);
   storage.saveManifest("alice", [{ ...entry, bytes: 0 }]);
   assert.equal((await storage.loadManifest("alice"))[0].bytes, entry.bytes);
   const lesson = await api.offlineLesson("alice", "one");
@@ -265,4 +268,29 @@ test("cold manifest reconciliation marks missing files as retryable before showi
   assert.equal(entry.status, "failed");
   assert.equal(entry.bytes, 0);
   assert.match(entry.error, /missing/);
+});
+
+test("a truncated media response is removed and can be retried text-only", async () => {
+  const { api, files, transfers } = await offlineRuntime({ expectedMediaBytes: 999 });
+  await api.addDownload("alice", "lesson", "one", "Lesson", true);
+  await until(api, "alice", entries => entries[0]?.status === "failed");
+  assert.match(api.downloadSnapshot("alice")[0].error, /interrupted/);
+  assert.ok(![...files.keys()].some(key => key.includes("lesson-one/")));
+  await api.addDownload("alice", "lesson", "one", "Lesson", false);
+  await until(api, "alice", entries => entries[0]?.status === "completed");
+  assert.equal(transfers.length, 1);
+  assert.equal((await api.offlineLesson("alice", "one")).exercises[0].content.audioUrl, undefined);
+});
+
+test("denied package writes remain retryable after access is restored", async () => {
+  let denied = true;
+  const { api, files } = await offlineRuntime({ denyPackageWrite: () => denied });
+  await api.addDownload("alice", "story", "one", "Story", false);
+  await until(api, "alice", entries => entries[0]?.status === "failed");
+  assert.match(api.downloadSnapshot("alice")[0].error, /permission denied/);
+  assert.ok(![...files.keys()].some(key => key.includes("story-one/")));
+  denied = false;
+  await api.retryDownload("alice", "story-one");
+  await until(api, "alice", entries => entries[0]?.status === "completed");
+  assert.equal((await api.offlineStory("alice", "one")).id, "one");
 });
