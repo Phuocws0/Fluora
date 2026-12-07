@@ -182,6 +182,8 @@ Integrity rules:
 
 ## Modeling guidance
 
+Issue #71 adds migration `20261207000000_practice_retry_intents`: nullable `review_outcomes.clientMutationId` (UUID) and original outcome `nextReviewAt`, unique per item/mutation; plus `vocabulary_import_intents` with owner, destination set, mutation UUID, validated request digest and original card UUIDs. Import intents are unique per owner/mutation and cascade with the account/set. UUID arrays preserve retry identity after deliberate card deletion; retry never resurrects cards. PostgreSQL transaction advisory locks serialize concurrent imports for an owner and concurrent ratings for an item. Existing outcomes, cards and schedules are not rewritten; seeded/ordinary data remains intact. These operational intents are omitted from personal export.
+
 PR #89 integration retains all identity/consent, League/delivery and Tutor revision/source models from main while adding enrollments and practice/writing records. Export v4 intentionally includes those owned records and excludes sessions/auth tokens and operational Tutor send intents. Story seed updates increment the existing content-version column only when the published definition changes, so old offline answers cannot silently use a new assessment key. Re-seeding does not reset ordinary users or existing selected paths, edited writing versions, preferences or passwords.
 
 - Keep the model proportional to the local demo; combine small settings values where appropriate.

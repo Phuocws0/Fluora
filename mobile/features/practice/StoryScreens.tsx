@@ -187,7 +187,19 @@ export function BookmarkShelfScreen() {
   const visible = resource.data?.filter(mark => filter === "all" || mark.targetType === filter) ?? [];
   return <PracticePage title="Your reading shelf"><GardenSubtitle>Saved stories and words, with your own notes and tags.</GardenSubtitle><Choice value={filter} options={[{ id: "all", label: "All" }, { id: "story", label: "Stories" }, { id: "word", label: "Words" }]} onChange={setFilter} /><ResourceState resource={resource} /><ActionState action={action} />
     {resource.data && !visible.length && <Empty text="Save a story or a dictionary word to see it here." />}
-    {visible.map(mark => <Card key={mark.id}><LinkCard title={mark.targetType === "story" ? stories.data?.find(story => story.id === mark.targetId)?.title ?? "Saved story" : mark.targetId} detail={mark.note ?? mark.tag ?? mark.targetType} onPress={() => mark.targetType === "story" ? router.push({ pathname: "/stories/[storyId]", params: { storyId: mark.targetId } }) : setWord(mark.targetId)} translateTitle={mark.targetType === "story" && !stories.data?.some(story => story.id === mark.targetId)} translateDetail={false} /><View style={s.wrap}><Button label="Edit note / tag" onPress={() => edit(mark)} /><Button label="Remove" danger disabled={action.busy} onPress={() => confirmAction("Remove bookmark?", "The original story or dictionary word is unchanged.", () => void action.run(async () => { await practiceApi.removeBookmark(mark.id); await resource.refresh(); }, "Bookmark removed."))} /></View></Card>)}
+    <ResourceState resource={stories} />
+    <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 12 }}>
+    {visible.map((mark, index) => <View key={mark.id} style={{ flexGrow: 1, flexBasis: "46%", minWidth: 140, marginVertical: 8 }}>
+      <Pressable accessibilityRole="button" accessibilityLabel={mark.targetType === "word" ? mark.targetId : stories.data?.find(story => story.id === mark.targetId)?.title ?? "Saved story"} onPress={() => mark.targetType === "story" ? router.push({ pathname: "/stories/[storyId]", params: { storyId: mark.targetId } }) : setWord(mark.targetId)} style={{ minHeight: 155, padding: 16, paddingLeft: 24, borderRadius: 12, borderLeftWidth: 8, borderLeftColor: "#C2DAB7", backgroundColor: ["#EAF8DE", "#EAF4FF", "#F5E8D5"][index % 3], justifyContent: "center" }}>
+        <Text style={s.caption}>{mark.targetType === "story" ? "SAVED STORY" : "SAVED WORD"}</Text>
+        <Text style={s.cardTitle} translate={false}>{mark.targetType === "word" ? mark.targetId : stories.data?.find(story => story.id === mark.targetId)?.title ?? "Saved story"}</Text>
+        {mark.targetType === "story" && <Text style={s.caption}>{mark.readingProgress?.completed ? "Read" : mark.readingProgress ? `Saved at paragraph ${mark.readingProgress.position + 1}` : "Not started"}</Text>}
+      </Pressable>
+      {!!mark.tag && <Text style={s.label} translate={false}>{mark.tag}</Text>}
+      {!!mark.note && <Text style={s.caption} translate={false}>{mark.note}</Text>}
+      <View style={s.wrap}><Button label="Edit note / tag" onPress={() => edit(mark)} /><Button label="Remove" danger disabled={action.busy} onPress={() => confirmAction("Remove bookmark?", "The original story or dictionary word is unchanged.", () => void action.run(async () => { await practiceApi.removeBookmark(mark.id); await resource.refresh(); }, "Bookmark removed."))} /></View>
+    </View>)}
+    </View>
     <Editor spec={editor} close={() => setEditor(null)} />
     {word && <Modal visible onRequestClose={() => setWord(null)}><PracticePage title="Saved word" onBack={() => setWord(null)}><Button label="Close" onPress={() => setWord(null)} /><DictionaryPanel initialWord={word} /></PracticePage></Modal>}
   </PracticePage>;

@@ -1,5 +1,13 @@
 # Current Status
 
+## 2026-12-07 — #71 implementation candidate (native acceptance pending)
+
+- Added an actual UTC Today/+1/+3/+7/later review timeline, due/recall filters, outcome counts and explicit self-assessment definitions. Flashcards freeze their session deck, require a reveal before rating, preserve a failed rating for retry, confirm exit, and report actual session results. Deck-only sessions remain explicitly unsaved; copied review items retain independent text/schedules.
+- Collections expose real counts/search and word/topic rows. Bookmark books open their exact story/word, retain separate editable tags/notes, and show owned saved reading positions without invented reading percentages. Import retains the native picker/mapping/validation/selected rows/destination flow; selection order is normalized and the 1 MB limit now measures UTF-8 bytes, including pasted Unicode.
+- Added optional owner-scoped durable import and recall mutation UUIDs, with additive migration `20261207000000_practice_retry_intents`. Concurrent retries replay original results without extra cards/outcomes or rescheduling; reusing a UUID with changed input conflicts. Replaying an import does not recreate deleted cards. A new explicit import after success can create another copy. Operational intent records are excluded from personal export.
+- Verified: backend/mobile TypeScript, backend build, Prisma validation, 96 unit checks, 355 real HTTP checks in a disposable PostgreSQL 17.11 database (including concurrent retries, ownership, independent copies, real recall and backend restart), repeated seed preservation, and Android bundle export (1560 modules). The presenter database is untouched.
+- Pending: native file-provider interactions, 390×844 and 360dp/large-text Figma/app captures, supporting-state evidence, and PR/main review. #70's local commit remains separate; GitHub connector writes currently return 403 despite the user's push permission. No issue is closed based on automated checks alone.
+
 ## Issue #75 · Community screens and verification, 2026-12-07
 
 Daily quests and achievements open directly from League. The reward confirmation displays the successful claim’s gem amount and resulting balance. The achievement detail uses the selected badge’s progress and unlock date. The friend-request confirmation follows the returned request ID and shows an unavailable state if the request disappears. Group discovery adapts its columns to width and font scale. Room messages identify the signed-in author; room/poll and plan/whiteboard views can be selected independently. Notifications expose the API’s unread filter with cursor pagination.
@@ -202,3 +210,8 @@ See [issue #75 acceptance evidence and native inventory](qa/issue-75-community-f
 
 ## 2026-12-07 — #70 audit fixes
 Insights deep links now select the requested section and dismissed filter, including when query parameters change. Added disposable PostgreSQL checks for two-account planner/evidence CRUD and restart persistence, readonly goal descriptions, and controlled-clock Vietnam midnight/Monday versus UTC XP/calendar/streak/quests. Navigation regression passed; expanded disposable suite passed425 HTTP checks (plus95 mobile-service and83 demo checks). Device testing remains skipped as requested; visual sign-off is not claimed.
+
+## 2026-12-07 — #71 restore navigation fix
+Review's restore-dismissed CTA now opens Insights directly in misconceptions with the Dismissed filter, using the #70 deep-link handling. The destination and filter are covered by the Insights navigation regression.
+
+The review session restores an unresolved rating when its card is reopened. The device retains one mutation ID and rating per account and card until the server confirms the outcome. A reopened card offers that rating for retry before it accepts a new answer.

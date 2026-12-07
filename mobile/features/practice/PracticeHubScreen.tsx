@@ -50,7 +50,7 @@ function Hub() {
     </Pressable>
 
     <Section>YOUR LEARNING TOOLS</Section>
-    <LinkCard title="My vocabulary" detail="Manage decks and cards · import or export" onPress={() => section("vocabulary")} />
+    <LinkCard title="My vocabulary" detail="Manage decks and cards · import vocabulary" onPress={() => section("vocabulary")} />
     <LinkCard title="Offline downloads" detail="Save lessons for practice on this device" onPress={() => section("downloads")} />
     <LinkCard title="Bookmark shelf" onPress={() => section("bookmarks")} />
     <LinkCard title="Learning calendar" detail="Your recorded activity over the last 13 weeks" onPress={() => router.push("/learning/calendar")} />

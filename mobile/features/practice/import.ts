@@ -2,8 +2,13 @@ import type { ImportRow } from "./practice.types";
 
 /** Small RFC-style CSV parser: quoted fields, escaped quotes and CRLF/newlines. */
 export function parseImport(text: string): ImportRow[] {
+  let bytes = 0;
+  for (const character of text) {
+    const code = character.codePointAt(0)!;
+    bytes += code <= 0x7f ? 1 : code <= 0x7ff ? 2 : code <= 0xffff ? 3 : 4;
+    if (bytes > 1024 * 1024) throw new Error("Import text must be no larger than 1 MB.");
+  }
   const input = text.replace(/^\uFEFF/, "").trim();
-  if (input.length > 1024 * 1024) throw new Error("Import text must be no larger than 1 MB.");
   if (!input) throw new Error("Choose a file or paste CSV/JSON first.");
   if (input.startsWith("[")) {
     const value: unknown = JSON.parse(input);

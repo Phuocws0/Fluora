@@ -101,7 +101,7 @@ export async function downloadExport(userId: string, id: string) {
         readingProgress: { orderBy: { createdAt: "asc" } },
         reviewItems: {
           orderBy: { createdAt: "asc" },
-          include: { outcomes: { orderBy: { createdAt: "asc" } } },
+            include: { outcomes: { orderBy: { createdAt: "asc" }, select: { id: true, itemId: true, correct: true, createdAt: true } } },
         },
         answers: { orderBy: { createdAt: "asc" } },
         lessonCompletions: { orderBy: { completedAt: "asc" } },
