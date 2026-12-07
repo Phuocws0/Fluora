@@ -27,12 +27,16 @@ import {
 } from "../i18n/i18n";
 import { ReviewSchedulePanel } from "./ReviewSchedulePanel";
 import { recallState, reviewWindow } from "./review-schedule";
-import { practiceMutation } from "./mutation-intent";
+import { pendingReviewRating, saveReviewRating } from "./mutation-intent";
 import { useAuth } from "../auth/AuthContext";
 
 export function ReviewScreen() {
   const { language } = useAppLanguage();
   const { user, token } = useAuth();
+  const restoreRating = useCallback((itemId: string) => {
+    if (!user) return Promise.reject(new Error("Sign in to save recall."));
+    return pendingReviewRating(user.id, itemId);
+  }, [user?.id]);
   const [now, setNow] = useState(() => new Date());
   const [recall, setRecall] = useState("all");
   useEffect(() => {
@@ -199,13 +203,15 @@ export function ReviewScreen() {
       <Editor spec={editor} close={() => setEditor(null)} />
       {studying && (
         <Flashcards
+          key={user?.id}
           cards={visible}
+          restoreRating={restoreRating}
           onRate={async (id, correct) => {
             if (!user || !token) throw new Error("Sign in to save recall.");
-            await practiceMutation(
+            await saveReviewRating(
               user.id,
-              `review-${id}`,
-              [id, correct],
+              id,
+              correct,
               (key) => practiceApi.answerReview(id, correct, key, token),
             );
           }}
