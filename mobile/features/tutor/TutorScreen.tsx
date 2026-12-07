@@ -1,4 +1,4 @@
-import { useFocusEffect } from "expo-router";
+import { useFocusEffect, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { BackHandler, Image, Keyboard, ScrollView, StyleSheet, Switch, View, type ScrollViewInstance } from "react-native";
 import { tutorApi } from "./tutor.service";
@@ -33,6 +33,8 @@ import { font, garden, GardenSubtitle, Page } from "../profile/garden-ui";
 import { LocalizedPressable as Pressable, LocalizedText as Text, LocalizedTextInput as TextInput } from "../i18n/i18n";
 
 export default function TutorScreen() {
+  const { answerId } = useLocalSearchParams<{ answerId?: string }>();
+  const requestedContext: LearningContext = answerId && /^[0-9a-f-]{36}$/i.test(answerId) ? { kind: "mistake", answerId } : { kind: "question" };
   const { isAuthenticated } = useAuth();
   const [mode, setMode] = useState<"api" | "preview" | null>(null);
   const startTutor = () => setMode(isAuthenticated ? "api" : "preview");
@@ -41,7 +43,8 @@ export default function TutorScreen() {
       <SessionGate onCancel={() => setMode(null)}>
         {(user) => (
           <TutorWorkspace
-            key={user.id}
+            key={user.id + (answerId ?? "")}
+            initialContext={requestedContext}
             service={tutorApi}
             preview={false}
             exit={() => setMode(null)}
@@ -90,10 +93,12 @@ function TutorWorkspace({
   service,
   preview,
   exit,
+  initialContext = { kind: "question" },
 }: {
   service: TutorService;
   preview: boolean;
   exit: () => void;
+  initialContext?: LearningContext;
 }) {
   const chatScrollRef = useRef<ScrollViewInstance | null>(null);
   const messageFieldFocused = useRef(false);
@@ -101,7 +106,7 @@ function TutorWorkspace({
   const [active, setActive] = useState<ChatDetail | null>(null);
   const [message, setMessage] = useState("");
   const [topic, setTopic] = useState("");
-  const [learningContext, setLearningContext] = useState<LearningContext>({ kind: "question" });
+  const [learningContext, setLearningContext] = useState<LearningContext>(initialContext);
   const [chatPages, setChatPages] = useState(1);
   const [notePages, setNotePages] = useState(1);
   const [editor, setEditor] = useState<EditorSpec | null>(null);
@@ -166,7 +171,7 @@ function TutorWorkspace({
       setActive(await service.chat(chat.id));
       setMessage("");
       setTopic("");
-      setLearningContext({ kind: "question" });
+      setLearningContext(scenarioId ? { kind: "question" } : initialContext);
       setHintSteps({});
       setLiveHints({});
       setTab("chat");

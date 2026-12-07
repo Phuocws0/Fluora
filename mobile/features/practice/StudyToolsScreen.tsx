@@ -17,7 +17,8 @@ export function StudyToolsCatalog() {
     <Section>YOUR LEARNING RECORDS</Section>
     <LinkCard title="Dictionary" onPress={() => router.push({ pathname: "/practice/[section]", params: { section: "dictionary" } })} />
     <LinkCard title="Personal error notebook" detail="Review mistakes derived from your answers" onPress={() => router.push({ pathname: "/practice/[section]", params: { section: "review" } })} />
-    <LinkCard title="Learning calendar" detail="Your weekly planner" onPress={() => router.push("/planner")} />
+    <LinkCard title="Learning calendar" detail="Recorded learning activity" onPress={() => router.push("/learning/calendar")} />
+    <LinkCard title="Weekly planner" detail="Planned study sessions" onPress={() => router.push("/planner")} />
     <LinkCard title="Spaced review schedule" onPress={() => router.push({ pathname: "/practice/[section]", params: { section: "review" } })} />
   </PracticePage>;
 }

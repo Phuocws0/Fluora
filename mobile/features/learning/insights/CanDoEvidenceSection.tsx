@@ -2,7 +2,7 @@ import { LearningText as Text } from "../../../components/LearningText";
 import { LearningTextInput as TextInput } from "../../../components/LearningText";
 import { PreferenceModal as Modal } from "../../../components/PreferenceModal";
 import { Ionicons } from "@expo/vector-icons";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, StyleSheet, View } from "react-native";
 import { ContentState } from "../../../components/ContentState";
 import {
@@ -15,6 +15,7 @@ import type { CanDoGoal, EvidenceInput, LearningEvidence } from "../../../types/
 import { LocalizedAlert as Alert, LocalizedPressable as Pressable } from "../../i18n/i18n";
 
 export function CanDoEvidenceSection() {
+  const saveLock = useRef(false);
   const [goals, setGoals] = useState<CanDoGoal[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -67,6 +68,7 @@ export function CanDoEvidenceSection() {
   };
 
   const handleSave = async () => {
+    if (saveLock.current) return;
     if (!formKind.trim()) {
       setFormError("Evidence kind is required.");
       return;
@@ -76,6 +78,7 @@ export function CanDoEvidenceSection() {
       return;
     }
 
+    saveLock.current = true;
     setSaving(true);
     setFormError(null);
     try {
@@ -95,6 +98,7 @@ export function CanDoEvidenceSection() {
     } catch (cause) {
       setFormError(cause instanceof Error ? cause.message : "Could not save evidence sample.");
     } finally {
+      saveLock.current = false;
       setSaving(false);
     }
   };
@@ -147,15 +151,18 @@ export function CanDoEvidenceSection() {
   return (
     <View style={styles.container}>
       <Text style={styles.subtitle}>
-        Attach verified learning samples (voice notes, written answers, quiz results) to demonstrate mastery of CEFR communicative can-do goals.
+        Attach a learning sample to each personal goal. Goal descriptions are curated; only your evidence can be changed.
       </Text>
 
+      <View style={{ backgroundColor: "#eaf8de", padding: 16, borderRadius: 16, gap: 8 }}><Text>{goals.filter(goal => goal.evidence.length > 0).length} / {goals.length} goals demonstrated</Text><Text>Evidence, not only points.</Text></View>
       <View style={styles.goalsList}>
+        {!goals.length && <ContentState title="No goals published" message="Curated learning goals will appear here when available." />}
         {goals.map((goal) => {
           const sampleCount = goal.evidence.length;
           return (
             <View key={goal.id} style={styles.goalCard}>
               <View style={styles.goalHeader}>
+                <Text accessibilityLabel={sampleCount ? "Evidence attached" : "No evidence attached"} style={{ color: "#236c19", backgroundColor: "#eaf8de", padding: 10, borderRadius: 12 }}>{sampleCount ? "✓" : "○"}</Text>
                 <View style={styles.badgeRow}>
                   <Text style={styles.codeBadge}>{goal.slug}</Text>
                   <Text style={styles.levelSkill}>

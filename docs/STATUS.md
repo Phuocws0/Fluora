@@ -7,6 +7,14 @@ Daily quests and achievements open directly from League. The reward confirmation
 Typechecks, backend build, 94 unit tests and Android JS export passed. Two authenticated HTTP clients exercised the community flows against disposable PostgreSQL with Mailpit, including concurrent claims/redemptions, live updates, permissions and persistence after backend restart (212 HTTP checks). See the [QA matrix](qa/issue-75-community-followup.md) for 19 primary Figma frames and 25 supporting references. Phone captures at 390×844 and 360dp with large text, overlays and two-device UI sign-off are pending.
 
 
+## 2026-12-07 — #70 implementation candidate (native acceptance pending)
+
+- Added API-derived four-axis radar and confidence matrix with explicit missing-data/source labels, plus a separate 91-day UTC activity calendar. Planner remains intended activity, with a weekly slot grid and validated calendar dates; multiple sessions remain available in the list.
+- Can-Do shows evidence-derived completion, retains owner-scoped evidence CRUD and curated goal descriptions. Errors expose recorded occurrence dates, skill filtering, a mistake/rule view and links to the exact lesson or owned answer context in Flo. The additive misconception DTO exposes lesson ID/latest owned incorrect answer ID; no migration is needed. Mission stamps use actual mission completions. Account changes remount private insights/planner/passport state.
+- Reused Garden navigation/tokens and existing APIs. Added Expo-compatible react-native-svg 15.16 for the dynamic radar. Fixed a pre-existing extra JSX closing tag in the text-size picker that prevented parsing the application.
+- Verified: mobile/backend TypeScript, backend build, Prisma validation, 90 unit checks, 323 HTTP checks against disposable PostgreSQL 17.11 including repeated seeds/ownership/restart and all existing assigned-backend contracts, and Android bundle export. The presenter database is untouched.
+- Pending: native Figma/app captures, supporting-state disposition, physical-device interactions and independent review/PR/main integration. Automated results are not native/visual PASS. #71–#73 continue sequentially in the same candidate.
+
 ## 2026-12-06 — Issue #68 course catalog and path selection
 
 - Added `/courses` and `/learning-paths/[pathId]`. Catalog, course/unit views, lesson search, comparison, and Home now use data from the learning API. Learners can select a course or path, and Home reads the available selection and displays a fallback when it becomes unavailable.
@@ -21,11 +29,13 @@ Typechecks, backend build, 94 unit tests and Android JS export passed. Two authe
 
 ## Issue #85 — merged-main QA checkpoint
 
+2026-12-07: `main` at `3335878` passed typecheck, Prisma validation, backend build, 86 unit tests, Android/iOS exports and 1,575 HTTP checks across eight disposable PostgreSQL suites. The Tutor and Community smoke scripts now pin UTC for their SQL fixtures. The standalone main APK opened all five tabs without Metro and restored a downloaded story after an airplane-mode cold start on the Android 15 emulator. The manifest records scoped passes for eight primary and 14 supporting catalog cases in #68. The remaining 311 cases and the physical Samsung release run are pending. Open feature dependencies are #69–#77. An Android 15 emulator reproduced the legacy reading progress upgrade regression in PR #109. It is tracked as #111 and blocks #85. Epic #65 closes after #85 is signed off. [Current QA checkpoint](qa/2026-12-06-issue-85-main-verification.md#integrated-qa-checkpoint-2026-12-07) · [Reader defect #111](https://github.com/Phuocws0/Fluora/issues/111)
+
 2026-12-06: On `main` at `438ec87`, workspace typecheck, Prisma validation, backend build, 84 unit tests, and Expo Android/iOS bundle exports passed. Fresh and two upgrade database runs plus the Demo, Practice, Identity, Community and Tutor suites recorded 1,512 successful HTTP checks. The [QA report](qa/2026-12-06-issue-85-main-verification.md) records the tested commit, evidence, and remaining release gates.
 
 The standalone Android build exposed a navigation crash after display changes (#96) and completed downloads showing 0 KB (#97). The corrective APK uses Expo Router context for Downloads and counts bytes after writing. The emulator retest passed the display-change sequence, showed 6.8 KB for both the existing and fresh download, and opened cached practice from Profile after an airplane-mode cold start.
 
-#85 and its parent #65 are waiting on #68–#77, review and merge of the corrective changes, physical Samsung acceptance, and review of the complete 333-case matrix on one release candidate.
+At that checkpoint, #85 and its parent #65 were waiting on #68–#77, review and merge of the corrective changes, physical Samsung acceptance, and review of the complete 333-case matrix on one release candidate.
 
 ## Issue #67 — scoped native acceptance passed
 
@@ -189,3 +199,6 @@ Review follow-up (P1/P2): corrected the 264-2213 mapping — the scoped comparis
 Shop retries can resolve the original purchase after a lost response spent the last gems. The retry carries the original key and session; a stale retry cannot start a new purchase. Friend search refreshes relationship labels from the API. Group search identifies its name filter. League details expose the server's promotion-zone flag; whiteboard bounds account for measured note height. Added checks for two-account post/comment and review permissions, independent notification settings, DB-sourced vote and contribution counts, and replay at zero balance.
 
 See [issue #75 acceptance evidence and native inventory](qa/issue-75-community-followup.md). Typecheck, backend build, Android export, 92 unit/render checks and the disposable PostgreSQL/Mailpit suite passed. Native two-client acceptance and the 19 primary/25 supporting visual comparisons at both sizes remain pending.
+
+## 2026-12-07 — #70 audit fixes
+Insights deep links now select the requested section and dismissed filter, including when query parameters change. Added disposable PostgreSQL checks for two-account planner/evidence CRUD and restart persistence, readonly goal descriptions, and controlled-clock Vietnam midnight/Monday versus UTC XP/calendar/streak/quests. Navigation regression passed; expanded disposable suite passed425 HTTP checks (plus95 mobile-service and83 demo checks). Device testing remains skipped as requested; visual sign-off is not claimed.

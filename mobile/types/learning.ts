@@ -223,12 +223,15 @@ export type MissionCompletionResult = {
 };
 
 export type MisconceptionItem = {
+  latestAnswerId: string | null;
+  lastSeenAt: string | null;
   id: string;
   exerciseId: string;
   prompt: string;
   type: string;
   explanation: string | null;
   lesson: {
+    id: string;
     title: string;
     skill: string;
   };
