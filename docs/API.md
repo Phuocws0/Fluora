@@ -1,5 +1,12 @@
 # API Contract
 
+### Practice collections retry and recall additions (#71)
+
+- `POST /vocabulary/import` accepts optional UUID `clientMutationId`. It is scoped to the authenticated owner. Retry with the same destination and validated ordered rows returns the original `importedCount` and surviving original cards with `replayed: true`; it never recreates deleted cards. A changed payload using the same UUID returns409. Omitted UUID preserves the existing create-on-each-request behavior. A fresh explicit UUID intentionally imports another copy.
+- `POST /practice/review-items/:id/answers` accepts optional UUID `clientMutationId`, scoped to the owned review item. Same-key/same-correct replay returns its original result and `nextReviewAt`; same-key/changed-correct returns409. Replays neither append another outcome nor alter the current schedule. Legacy callers without a key remain supported.
+- Review-list entries add `recall: { attempts, lastCorrect, lastReviewedAt, rememberedStreak }` from saved outcomes, with null last values for unreviewed items and a streak capped at3. UI filters define learned as last remembered, mastered as the last three remembered; these are self-assessment labels, not scored proficiency. The timeline partitions UTC dates into overdue/today, +1, days2–3, days4–7 and later; only `nextReviewAt <= now` is due now.
+- Bookmark-list entries add nullable owned `readingProgress` (`storyId`, `position`, `completed`). Word bookmarks have null progress. Card CRUD does not synchronize independent review copies. Personal export v4 keeps its existing review-outcome fields and excludes operational retry UUIDs/hashes.
+
 This document records implemented auth/account/settings/placement, content, learning-activity, practice/vocabulary/reading, community, League, rewards, and Flo Tutor APIs, plus the planned learner-facing API for Page 09 and the 17 Page 10 concepts promoted into scope by the product owner. Endpoint status follows the current source on the branch being reviewed. The API includes a practical CRUD baseline for learner-owned and group-managed data, including controls omitted from draft frames. It does not add admin content-management APIs.
 
 Use REST/JSON under `/api`. Authenticated calls use `Authorization: Bearer <token>`; register, login, Google sign-in, email verification, and password recovery are public. Keep errors consistent:

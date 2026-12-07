@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { checkAssignedBackend } from "./assigned-backend-checks.mjs";
+import { checkPracticeCollections } from "./practice-collections-checks.mjs";
 import { randomUUID } from "node:crypto";
 import { readFileSync, existsSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -237,6 +238,7 @@ try {
     assert.equal((await call(accounts.new, "POST", `/api/lessons/${lesson.id}/complete`, {})).xpEarned, 0);
   }
   assert.equal((await call(accounts.new, "GET", "/api/home")).progress.completedLessons, 12);
+  const verifyPracticeRestart = await checkPracticeCollections({ call, db });
   await checkAssignedBackend({ call, accounts, db, restart: async () => {
     server.kill("SIGTERM"); await once(server, "exit");
     if (process.env.FLUORA_TEST_POSTGRES_CONTAINER) {
@@ -269,6 +271,7 @@ try {
     for (let i = 0; i < 100; i++) { try { if ((await fetch(`${base}/health`)).ok) return db; } catch {} await sleep(100); }
     throw new Error("Backend did not restart.");
   } });
+  await verifyPracticeRestart();
   if (process.env.FLUORA_TEST_CONSUMERS === "1") {
     console.log(run(["--experimental-vm-modules", "scripts/practice-api-smoke.mjs"], "Practice mobile service regression", { FLUORA_API_URL: base }).trim());
     console.log(run(["scripts/demo-api-smoke.mjs"], "Demo HTTP consumer regression", { FLUORA_API_URL: base }).trim());

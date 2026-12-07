@@ -241,7 +241,9 @@ export function answerReviewItem(request: Request, response: Response) {
   if (!itemId) return;
   const body = object(request.body);
   if (typeof body?.correct !== "boolean") { error(response, 400, "VALIDATION_ERROR", "A correct boolean is required."); return; }
-  return run(response, () => service.answerReviewItem(userId(response), itemId, body.correct as boolean), 201);
+  const mutationId = body.clientMutationId === undefined ? undefined : id(body.clientMutationId, response);
+  if (mutationId === null) return;
+  return run(response, () => service.answerReviewItem(userId(response), itemId, body.correct as boolean, mutationId), 201);
 }
 
 function importPreview(value: unknown) {
@@ -287,5 +289,7 @@ export function importCards(request: Request, response: Response) {
   if (!setId) return;
   const preview = importPreview(body);
   if (!preview || preview.errors.length > 0) { error(response, 400, "VALIDATION_ERROR", "Import rows must pass preview validation."); return; }
-  return run(response, () => service.importCards(userId(response), setId, preview.validRows), 201);
+  const mutationId = body?.clientMutationId === undefined ? undefined : id(body.clientMutationId, response);
+  if (mutationId === null) return;
+  return run(response, () => service.importCards(userId(response), setId, preview.validRows, mutationId), 201);
 }

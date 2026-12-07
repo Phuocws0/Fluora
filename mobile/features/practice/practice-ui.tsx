@@ -1,4 +1,4 @@
-import type { ReactNode, RefObject } from "react";
+import { Fragment, type ReactNode, type RefObject } from "react";
 import { ActivityIndicator, ScrollView, StyleSheet, View, type ScrollViewInstance } from "react-native";
 import { useRouter } from "expo-router";
 import { useAuth } from "../auth/AuthContext";
@@ -13,10 +13,10 @@ export function PracticePage({ title, children, tab = false, action, scrollRef, 
 }
 export function PracticeGate({ children }: { children: ReactNode }) {
   const router = useRouter();
-  const { isLoading, isAuthenticated } = useAuth();
+  const { isLoading, isAuthenticated, user } = useAuth();
   if (isLoading) return <ActivityIndicator style={{ flex: 1 }} color={garden.forest} />;
   if (!isAuthenticated) return <PracticePage title="Your practice space"><Text style={s.body}>Sign in to manage your vocabulary, review and downloads.</Text><GardenButton label="Sign in" onPress={() => router.push("/(auth)/login")} /></PracticePage>;
-  return <>{children}</>;
+  return <Fragment key={user?.id}>{children}</Fragment>;
 }
 export function Section({ children }: { children: ReactNode }) { return <Text style={s.section}>{children}</Text>; }
 export function Field({ label, value, onChange, multiline, maxLength, editable = true }: { label: string; value: string; onChange: (text: string) => void; multiline?: boolean; maxLength?: number; editable?: boolean }) {

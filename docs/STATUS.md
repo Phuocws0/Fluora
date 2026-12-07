@@ -1,5 +1,13 @@
 # Current Status
 
+## 2026-12-07 — #71 implementation candidate (native acceptance pending)
+
+- Added an actual UTC Today/+1/+3/+7/later review timeline, due/recall filters, outcome counts and explicit self-assessment definitions. Flashcards freeze their session deck, require a reveal before rating, preserve a failed rating for retry, confirm exit, and report actual session results. Deck-only sessions remain explicitly unsaved; copied review items retain independent text/schedules.
+- Collections expose real counts/search and word/topic rows. Bookmark books open their exact story/word, retain separate editable tags/notes, and show owned saved reading positions without invented reading percentages. Import retains the native picker/mapping/validation/selected rows/destination flow; selection order is normalized and the 1 MB limit now measures UTF-8 bytes, including pasted Unicode.
+- Added optional owner-scoped durable import and recall mutation UUIDs, with additive migration `20261207000000_practice_retry_intents`. Concurrent retries replay original results without extra cards/outcomes or rescheduling; reusing a UUID with changed input conflicts. Replaying an import does not recreate deleted cards. A new explicit import after success can create another copy. Operational intent records are excluded from personal export.
+- Verified: backend/mobile TypeScript, backend build, Prisma validation, 96 unit checks, 355 real HTTP checks in a disposable PostgreSQL 17.11 database (including concurrent retries, ownership, independent copies, real recall and backend restart), repeated seed preservation, and Android bundle export (1560 modules). The presenter database is untouched.
+- Pending: native file-provider interactions, 390×844 and 360dp/large-text Figma/app captures, supporting-state evidence, and PR/main review. #70's local commit remains separate; GitHub connector writes currently return 403 despite the user's push permission. No issue is closed based on automated checks alone.
+
 ## 2026-12-07 — #70 implementation candidate (native acceptance pending)
 
 - Added API-derived four-axis radar and confidence matrix with explicit missing-data/source labels, plus a separate 91-day UTC activity calendar. Planner remains intended activity, with a weekly slot grid and validated calendar dates; multiple sessions remain available in the list.
