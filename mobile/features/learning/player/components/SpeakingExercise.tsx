@@ -21,6 +21,7 @@ type Props = {
   disabled?: boolean;
   requireRecording?: boolean;
   modelLanguage?: string;
+  modelAudio?: Pick<ReturnType<typeof useSpeechPrompt>, "speak" | "stop" | "isSpeaking">;
   onRecordingReady?: (uri: string | null) => void;
   onRecordingBusy?: (busy: boolean) => void;
 };
@@ -42,13 +43,15 @@ export function SpeakingExercise({
   disabled = false,
   requireRecording = false,
   modelLanguage = "en",
+  modelAudio,
   onRecordingReady,
   onRecordingBusy,
 }: Props) {
   const suggestedPhrase = parseSuggestedPhrase(content);
   const targetPhrase = suggestedPhrase || prompt;
 
-  const { speak, stop: stopSpeech, isSpeaking } = useSpeechPrompt();
+  const deviceSpeech = useSpeechPrompt();
+  const { speak, stop: stopSpeech, isSpeaking } = modelAudio ?? deviceSpeech;
   const {
     isRecording,
     recordingUri,

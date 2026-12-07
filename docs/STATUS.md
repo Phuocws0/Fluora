@@ -216,3 +216,6 @@ Insights deep links now select the requested section and dismissed filter, inclu
 ## 2026-12-07 — #71 restore navigation fix
 Review's restore-dismissed CTA now opens Insights directly in misconceptions with the Dismissed filter, using the #70 deep-link handling. The destination and filter are covered by the Insights navigation regression.
 
+
+## 2026-12-07 — #72 reference playback capability fix
+Replaced study-tool live TTS references with checked-in synthesized en-US PCM recordings (Microsoft Zira Desktop), versioned as tool content2/bundle1. Listening and pronunciation models now use expo-audio native transport. Listening exposes real time/duration, pause/resume, seek via the PCM-measured waveform, pitch-corrected speed, actual sentence-break recordings and acoustically processed clarity variants. Speaking retains real device recording and independent model playback. Unknown references fail visibly. Native lifetime tests prevent delayed playback after blur; waveform/duration/hashes are recomputed from every file. Mobile/backend typechecks and119 unit checks pass. Device testing remains skipped at the user's direction; no screenshot parity/native acceptance is claimed.

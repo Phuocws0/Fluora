@@ -1,12 +1,12 @@
 export type ListeningContent = {
-  audio: { source: "device_tts"; language: string; rates: number[] };
+  audio: { source: "bundled_pcm"; language: string; rates: number[] };
   transcript: string;
   gapPrompt: string;
   pairs: Array<{ word: string; phoneme: string }>;
   conversation: Array<{ speaker: string; text: string }>;
 };
 export type PronunciationContent = {
-  audio: { source: "device_tts"; language: string };
+  audio: { source: "bundled_pcm"; language: string };
   phrase: string;
   phonemes: Array<{ sound: string; word: string; guidance: string }>;
   rhythm: Array<{ text: string; stressed: boolean }>;
@@ -27,15 +27,15 @@ function list(value: unknown): unknown[] {
   return value;
 }
 function deviceVoice(value: unknown): {
-  source: "device_tts";
+  source: "bundled_pcm";
   language: string;
 } {
   const audio = record(value);
-  if (audio.source !== "device_tts")
+  if (audio.source !== "bundled_pcm" || audio.bundleVersion !== 1 || audio.language !== "en-US")
     throw new Error(
-      "This audio source is not supported by the device-voice player.",
+      "This audio source is not supported by the reference-audio player.",
     );
-  return { source: "device_tts", language: text(audio.language) };
+  return { source: "bundled_pcm", language: text(audio.language) };
 }
 export function listeningContent(value: unknown): ListeningContent {
   const content = record(value);
