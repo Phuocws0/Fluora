@@ -212,3 +212,7 @@ Review follow-up (P1/P2): corrected the 264-2213 mapping — the scoped comparis
 
 ## 2026-12-07 — #70 audit fixes
 Insights deep links now select the requested section and dismissed filter, including when query parameters change. Added disposable PostgreSQL checks for two-account planner/evidence CRUD and restart persistence, readonly goal descriptions, and controlled-clock Vietnam midnight/Monday versus UTC XP/calendar/streak/quests. Navigation regression passed; expanded disposable suite passed425 HTTP checks (plus95 mobile-service and83 demo checks). Device testing remains skipped as requested; visual sign-off is not claimed.
+
+## 2026-12-07 — #71 restore navigation fix
+Review's restore-dismissed CTA now opens Insights directly in misconceptions with the Dismissed filter, using the #70 deep-link handling. The destination and filter are covered by the Insights navigation regression.
+
