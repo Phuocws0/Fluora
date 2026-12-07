@@ -22,11 +22,13 @@
 
 ## Issue #85 — merged-main QA checkpoint
 
+2026-12-07: `main` at `3335878` passed typecheck, Prisma validation, backend build, 86 unit tests, Android/iOS exports and 1,575 HTTP checks across eight disposable PostgreSQL suites. The Tutor and Community smoke scripts now pin UTC for their SQL fixtures. The standalone main APK opened all five tabs without Metro and restored a downloaded story after an airplane-mode cold start on the Android 15 emulator. The manifest records scoped passes for eight primary and 14 supporting catalog cases in #68. The remaining 311 cases and the physical Samsung release run are pending. Open feature dependencies are #69–#77. An Android 15 emulator reproduced the legacy reading progress upgrade regression in PR #109. It is tracked as #111 and blocks #85. Epic #65 closes after #85 is signed off. [Current QA checkpoint](qa/2026-12-06-issue-85-main-verification.md#integrated-qa-checkpoint-2026-12-07) · [Reader defect #111](https://github.com/Phuocws0/Fluora/issues/111)
+
 2026-12-06: On `main` at `438ec87`, workspace typecheck, Prisma validation, backend build, 84 unit tests, and Expo Android/iOS bundle exports passed. Fresh and two upgrade database runs plus the Demo, Practice, Identity, Community and Tutor suites recorded 1,512 successful HTTP checks. The [QA report](qa/2026-12-06-issue-85-main-verification.md) records the tested commit, evidence, and remaining release gates.
 
 The standalone Android build exposed a navigation crash after display changes (#96) and completed downloads showing 0 KB (#97). The corrective APK uses Expo Router context for Downloads and counts bytes after writing. The emulator retest passed the display-change sequence, showed 6.8 KB for both the existing and fresh download, and opened cached practice from Profile after an airplane-mode cold start.
 
-#85 and its parent #65 are waiting on #68–#77, review and merge of the corrective changes, physical Samsung acceptance, and review of the complete 333-case matrix on one release candidate.
+At that checkpoint, #85 and its parent #65 were waiting on #68–#77, review and merge of the corrective changes, physical Samsung acceptance, and review of the complete 333-case matrix on one release candidate.
 
 ## Issue #67 — scoped native acceptance passed
 
