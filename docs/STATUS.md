@@ -199,3 +199,5 @@ Insights deep links now select the requested section and dismissed filter, inclu
 ## 2026-12-07 — #71 restore navigation fix
 Review's restore-dismissed CTA now opens Insights directly in misconceptions with the Dismissed filter, using the #70 deep-link handling. The destination and filter are covered by the Insights navigation regression.
 
+The review session restores an unresolved rating when its card is reopened. The device retains one mutation ID and rating per account and card until the server confirms the outcome. A reopened card offers that rating for retry before it accepts a new answer.
+

@@ -118,3 +118,26 @@ test("two screens cannot send the same practice operation concurrently", async (
   finish("done");
   assert.equal(await first, "done");
 });
+
+test("reopening a recall card restores its pending rating and retries the original outcome", async () => {
+  const store = new Map();
+  const outcomes = new Map();
+  const first = await load(store);
+  await assert.rejects(first.saveReviewRating("A", "card", false, async (key) => {
+    outcomes.set(key, false);
+    throw Error("response lost after commit");
+  }), /response lost/);
+
+  const reopened = await load(store);
+  assert.equal(await reopened.pendingReviewRating("A", "card"), false);
+  assert.equal(await reopened.pendingReviewRating("A", "other-card"), null);
+  assert.equal(await reopened.pendingReviewRating("B", "card"), null);
+  await assert.rejects(reopened.saveReviewRating("A", "card", true, () =>
+    assert.fail("the pending rating cannot be changed"),
+  ), /pending recall result/);
+  await reopened.saveReviewRating("A", "card", false, async (key) => {
+    assert.equal(outcomes.get(key), false);
+  });
+  assert.equal(outcomes.size, 1);
+  assert.equal(await reopened.pendingReviewRating("A", "card"), null);
+});
