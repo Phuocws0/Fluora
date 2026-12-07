@@ -1,4 +1,5 @@
-import { redeemWithRetry } from "./reward-intents";
+import { getAccessToken } from "../../services/session";
+import { pendingRedemption, redeemWithRetry } from "./reward-intents";
 import { useLiveResource } from "./useLiveResource";
 import { useLocalSearchParams } from "expo-router";
 import { useCallback } from "react";
@@ -28,25 +29,36 @@ export default function RewardsScreen() {
   const wideTileHeight = 96 * Math.max(1, fontScale);
   const r = useLiveResource(
     useCallback(async () => {
+      const sessionToken = await getAccessToken();
       const [shop, history, wallet] = await Promise.all([
         community.rewards(),
         community.redemptions(),
         community.wallet(),
       ]);
-      return { ...shop, ...history, wallet };
+      const pendingKeys = new Map<string, string>();
+      await Promise.all(shop.rewards.map(async reward => {
+        const key = await pendingRedemption(wallet.ownerId, reward.id);
+        if (key) pendingKeys.set(reward.id, key);
+      }));
+      return { ...shop, ...history, wallet, pendingKeys, sessionToken };
     }, []),
   );
   const a = useAction();
   const primaryReward = r.data?.rewards[0];
   const redemptions = r.data?.redemptions.filter(item => !redemptionId || item.id === redemptionId) ?? [];
+  const retryKey = (reward: Reward) => r.data?.pendingKeys.get(reward.id);
+  const unavailable = (reward: Reward) => a.busy || (!reward.affordable && !retryKey(reward));
   const redeem = (reward: Reward) => confirmAction(
-    "Redeem reward?",
-    `Spend ${reward.costGems} gems on ${reward.name}?`,
+    retryKey(reward) ? "Retry redemption?" : "Redeem reward?",
+    retryKey(reward) ? "Check the result of your previous redemption?" : `Spend ${reward.costGems} gems on ${reward.name}?`,
     () => void a.run(async () => {
       const ownerId = r.data?.wallet.ownerId;
       if (!ownerId) throw new Error("Please refresh your wallet before redeeming.");
-      await redeemWithRetry(ownerId, reward.id, key => community.redeem(reward.id, key));
-      await r.refresh();
+      try {
+        await redeemWithRetry(ownerId, reward.id, key => community.redeem(reward.id, key, r.data?.sessionToken), retryKey(reward));
+      } finally {
+        await r.refresh();
+      }
     }, "Reward redeemed."),
   );
   return (
@@ -55,8 +67,8 @@ export default function RewardsScreen() {
       eyebrow="YOUR PERSONAL SPACE"
       activeTab="League"
       action={!redemptionId && primaryReward ? {
-        label: primaryReward.name.toLowerCase().includes("streak") ? "Get streak protection" : `Get ${primaryReward.name}`,
-        disabled: !primaryReward.affordable || a.busy,
+        label: retryKey(primaryReward) ? "Retry redemption" : primaryReward.name.toLowerCase().includes("streak") ? "Get streak protection" : `Get ${primaryReward.name}`,
+        disabled: unavailable(primaryReward),
         onPress: () => redeem(primaryReward),
       } : undefined}
     >
@@ -72,8 +84,8 @@ export default function RewardsScreen() {
               key={reward.id}
               accessibilityRole="button"
               accessibilityLabel={`${reward.name}, ${reward.costGems} gems`}
-              accessibilityState={{ disabled: !reward.affordable || a.busy }}
-              disabled={!reward.affordable || a.busy}
+              accessibilityState={{ disabled: unavailable(reward) }}
+              disabled={unavailable(reward)}
               onPress={() => redeem(reward)}
               style={[
                 styles.rewardTile,
@@ -90,14 +102,15 @@ export default function RewardsScreen() {
             >
               <Text numberOfLines={stacked ? undefined : 2} style={styles.rewardName}>{reward.name}</Text>
               <Text style={styles.rewardCost}>{reward.costGems} gems</Text>
+              {retryKey(reward) ? <Text style={styles.rewardCost}>Retry redemption</Text> : !reward.affordable && <Text style={styles.rewardCost}>More gems needed</Text>}
               {index === 0 && !stacked && <Ionicons name="shield-checkmark" size={72} color={garden.forest} style={styles.rewardIcon} />}
             </Pressable>)}
             {!r.data.rewards.length && <View style={stacked ? undefined : styles.noRewards}><Empty text="New rewards will appear here." /></View>}
           </View>
           {r.data.rewards.slice(4).map(reward => <Card key={reward.id}>
             <Heading>{reward.name}</Heading><Copy>{reward.description}</Copy>
-            <Copy>{reward.costGems} gems · {reward.fulfillment}</Copy>
-            <Button label={reward.affordable ? "Redeem" : "More gems needed"} disabled={!reward.affordable || a.busy} onPress={() => redeem(reward)} />
+            <Copy>{reward.costGems} gems · {reward.fulfillment === "instant" ? "Available immediately" : "Fulfilled later"}</Copy>
+            <Button label={retryKey(reward) ? "Retry redemption" : reward.affordable ? "Redeem" : "More gems needed"} disabled={unavailable(reward)} onPress={() => redeem(reward)} />
           </Card>)}
           </>}
           <Button label="Refresh" disabled={a.busy || r.loading} onPress={() => void r.refresh()} />
@@ -108,7 +121,7 @@ export default function RewardsScreen() {
               <Copy>
                 {item.reward.name} · {item.costGems} gems
               </Copy>
-              <Copy>{item.status}</Copy>
+              <Copy>{item.status === "pending" ? "Awaiting fulfillment" : item.status === "fulfilled" ? "Fulfilled" : item.status === "cancelled" ? "Cancelled and refunded" : "Status unavailable"}</Copy>
               {item.cancellable && (
                 <Button
                   label="Cancel & refund"
@@ -135,7 +148,7 @@ export default function RewardsScreen() {
             <View key={t.id} style={ui.row}>
               <Copy>
                 {t.amount > 0 ? "+" : ""}
-                {t.amount} · {t.reason} ·{" "}
+                {t.amount} · {t.reason === "quest_reward" ? "Quest reward" : t.reason === "refund" ? "Refund" : t.reason === "redemption" ? "Reward redeemed" : "Wallet activity"} ·{" "}
                 {formatUiDate(t.createdAt, language, { dateStyle: "medium" })}
               </Copy>
             </View>

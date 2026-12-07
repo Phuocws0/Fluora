@@ -8,6 +8,13 @@
 - Verified: backend/mobile TypeScript, backend build, Prisma validation, 96 unit checks, 355 real HTTP checks in a disposable PostgreSQL 17.11 database (including concurrent retries, ownership, independent copies, real recall and backend restart), repeated seed preservation, and Android bundle export (1560 modules). The presenter database is untouched.
 - Pending: native file-provider interactions, 390×844 and 360dp/large-text Figma/app captures, supporting-state evidence, and PR/main review. #70's local commit remains separate; GitHub connector writes currently return 403 despite the user's push permission. No issue is closed based on automated checks alone.
 
+## Issue #75 · Community screens and verification, 2026-12-07
+
+Daily quests and achievements open directly from League. The reward confirmation displays the successful claim’s gem amount and resulting balance. The achievement detail uses the selected badge’s progress and unlock date. The friend-request confirmation follows the returned request ID and shows an unavailable state if the request disappears. Group discovery adapts its columns to width and font scale. Room messages identify the signed-in author; room/poll and plan/whiteboard views can be selected independently. Notifications expose the API’s unread filter with cursor pagination.
+
+Typechecks, backend build, 94 unit tests and Android JS export passed. Two authenticated HTTP clients exercised the community flows against disposable PostgreSQL with Mailpit, including concurrent claims/redemptions, live updates, permissions and persistence after backend restart (212 HTTP checks). See the [QA matrix](qa/issue-75-community-followup.md) for 19 primary Figma frames and 25 supporting references. Phone captures at 390×844 and 360dp with large text, overlays and two-device UI sign-off are pending.
+
+
 ## 2026-12-07 — #70 implementation candidate (native acceptance pending)
 
 - Added API-derived four-axis radar and confidence matrix with explicit missing-data/source labels, plus a separate 91-day UTC activity calendar. Planner remains intended activity, with a weekly slot grid and validated calendar dates; multiple sessions remain available in the list.
@@ -30,11 +37,13 @@
 
 ## Issue #85 — merged-main QA checkpoint
 
+2026-12-07: `main` at `3335878` passed typecheck, Prisma validation, backend build, 86 unit tests, Android/iOS exports and 1,575 HTTP checks across eight disposable PostgreSQL suites. The Tutor and Community smoke scripts now pin UTC for their SQL fixtures. The standalone main APK opened all five tabs without Metro and restored a downloaded story after an airplane-mode cold start on the Android 15 emulator. The manifest records scoped passes for eight primary and 14 supporting catalog cases in #68. The remaining 311 cases and the physical Samsung release run are pending. Open feature dependencies are #69–#77. An Android 15 emulator reproduced the legacy reading progress upgrade regression in PR #109. It is tracked as #111 and blocks #85. Epic #65 closes after #85 is signed off. [Current QA checkpoint](qa/2026-12-06-issue-85-main-verification.md#integrated-qa-checkpoint-2026-12-07) · [Reader defect #111](https://github.com/Phuocws0/Fluora/issues/111)
+
 2026-12-06: On `main` at `438ec87`, workspace typecheck, Prisma validation, backend build, 84 unit tests, and Expo Android/iOS bundle exports passed. Fresh and two upgrade database runs plus the Demo, Practice, Identity, Community and Tutor suites recorded 1,512 successful HTTP checks. The [QA report](qa/2026-12-06-issue-85-main-verification.md) records the tested commit, evidence, and remaining release gates.
 
 The standalone Android build exposed a navigation crash after display changes (#96) and completed downloads showing 0 KB (#97). The corrective APK uses Expo Router context for Downloads and counts bytes after writing. The emulator retest passed the display-change sequence, showed 6.8 KB for both the existing and fresh download, and opened cached practice from Profile after an airplane-mode cold start.
 
-#85 and its parent #65 are waiting on #68–#77, review and merge of the corrective changes, physical Samsung acceptance, and review of the complete 333-case matrix on one release candidate.
+At that checkpoint, #85 and its parent #65 were waiting on #68–#77, review and merge of the corrective changes, physical Samsung acceptance, and review of the complete 333-case matrix on one release candidate.
 
 ## Issue #67 — scoped native acceptance passed
 
@@ -192,6 +201,12 @@ Native sign-off remains pending: capture all 19 Figma/app pairs at 390×844 and 
 Base b3cf2d5, UI commit 77c45f7, plus a UTF-8 apostrophe fix in the frame 82 subtitle. Updated frame 80 spacing, frame 82 mascot/cards, placement question header/result CTA, and daily rhythm labels/footer. The user approved the CTA-only daily rhythm footer during incomplete onboarding. Added UI evidence for signup/signin loading, sign-in error, reset success, pre-signup frame 79 and returning Home/restart preferences at 360dp/130% on the source-matched 5fd9be4 APK. New candidate comparisons cover frames 80/82, placement intro/question/result and daily rhythm; a 90.9s fresh-account video runs from registration through placement to Home. Typecheck, backend build, 84 unit tests and 151 Identity HTTP checks passed on the final tree.
 
 Review follow-up (P1/P2): corrected the 264-2213 mapping — the scoped comparison now pairs the Figma **Learning promise** node with the real step 7 **Learning Promise & Companion** capture instead of a step-6 **Build Your Study Habit** image; step 6 is labelled as an app-only Study reminder step (not 264-2213). Step 7 remains an intentional adaptation of Page 10 concept `105 · Learning promise` and is listed as an open divergence for reviewer sign-off, not approved parity. Added a fresh-account 360 dp / font scale 1.3 pass covering frame 80 (EN/VI/keyboard), frame 82 (EN/VI), placement intro/question/correct/result, daily rhythm (EN/VI/scrolled), step 6 and step 7 (EN/VI/companion/keyboard). Findings: fixed CTA footer overlays the tail of scrollable content on daily rhythm (VI), step 6 and step 7, all reachable by scroll; step 7's keyboard hides Continue until dismissed; frame 82 `Find my level` stays English in the Vietnamese UI. No unreachable controls or horizontal overflow. Remaining: PR review/sign-off of the recorded non-blocking visual differences and merge. See [QA evidence](qa/issue-67-auth-onboarding.md).
+
+### Issue #75 community follow-up on main 3335878
+
+Shop retries can resolve the original purchase after a lost response spent the last gems. The retry carries the original key and session; a stale retry cannot start a new purchase. Friend search refreshes relationship labels from the API. Group search identifies its name filter. League details expose the server's promotion-zone flag; whiteboard bounds account for measured note height. Added checks for two-account post/comment and review permissions, independent notification settings, DB-sourced vote and contribution counts, and replay at zero balance.
+
+See [issue #75 acceptance evidence and native inventory](qa/issue-75-community-followup.md). Typecheck, backend build, Android export, 92 unit/render checks and the disposable PostgreSQL/Mailpit suite passed. Native two-client acceptance and the 19 primary/25 supporting visual comparisons at both sizes remain pending.
 
 ## 2026-12-07 — #70 audit fixes
 Insights deep links now select the requested section and dismissed filter, including when query parameters change. Added disposable PostgreSQL checks for two-account planner/evidence CRUD and restart persistence, readonly goal descriptions, and controlled-clock Vietnam midnight/Monday versus UTC XP/calendar/streak/quests. Navigation regression passed; expanded disposable suite passed425 HTTP checks (plus95 mobile-service and83 demo checks). Device testing remains skipped as requested; visual sign-off is not claimed.

@@ -2,12 +2,12 @@ import { useLivePages } from "./useLiveResource";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { router } from "expo-router";
 import { View } from "react-native";
+import { useAuth } from "../auth/AuthContext";
 import { postFeed } from "./community.service";
 import type { Post } from "./community.types";
 import {
   ActionState,
   Button,
-  Card,
   Copy,
   Editor,
   Empty,
@@ -32,6 +32,7 @@ export function PostFeed({
   writable?: boolean;
   editable?: boolean;
 }) {
+  const { user } = useAuth();
   const { language } = useAppLanguage();
   const service = useMemo(
     () => postFeed(kind, parentId, postId),
@@ -93,7 +94,7 @@ export function PostFeed({
           />
         </>
       ) : (
-        <Copy>Join the open room before sending messages.</Copy>
+        <Copy>{editable ? "Join the open room before sending messages." : "This room is closed."}</Copy>
       ))}
       {r.data && !r.loading && (
         <>
@@ -101,7 +102,11 @@ export function PostFeed({
             <Empty text="Be the first to start a conversation." />
           )}
           {items.map((p) => (
-            <Card key={p.id}>
+            <View key={p.id} style={kind === "messages" ? {
+              alignSelf: p.author.id === user?.id ? "flex-end" : "flex-start",
+              maxWidth: "92%", borderRadius: 16, padding: 12, marginVertical: 4,
+              backgroundColor: p.author.id === user?.id ? "#eaf8de" : "#eaf4ff",
+            } : ui.card}>
               <Copy>
                 {p.author.displayName ?? "Learner"} ·{" "}
                 {formatUiDate(p.createdAt, language, { dateStyle: "medium", timeStyle: "short" })}
@@ -175,7 +180,7 @@ export function PostFeed({
                   />
                 )}
               </View>
-            </Card>
+            </View>
           ))}
           {cursor && (
             <Button
