@@ -16,6 +16,8 @@ const require = createRequire(new URL("../backend/package.json", import.meta.url
 const { Client } = require("pg");
 const original = new URL(process.env.DATABASE_URL);
 assert(["localhost", "127.0.0.1"].includes(original.hostname), "Only local disposable PostgreSQL is supported");
+// Prisma timestamp columns and the SQL expiry fixture both represent UTC.
+original.searchParams.set("options", "-c timezone=UTC");
 const database = `fluora_tutor_test_${process.pid}_${Date.now()}`;
 const target = new URL(original); target.pathname = `/${database}`;
 const env = { ...process.env, DATABASE_URL: target.href, NODE_ENV: "test", NOTIFICATION_JOBS_ENABLED: "false", LLM_API_KEY: "synthetic-test-key", LLM_MODEL: "synthetic-test-model" };

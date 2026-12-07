@@ -57,7 +57,7 @@ export default function PeerReviewScreen() {
             />
             <Button
               label="Next suggested sample"
-              disabled={a.busy}
+              disabled={a.busy || r.loading || !r.data?.remaining}
               onPress={() => {
                 if (submissionId) setSubmissionId(undefined);
                 else void r.refresh();
@@ -68,7 +68,7 @@ export default function PeerReviewScreen() {
           <TextInput
             accessibilityLabel="Review feedback"
             placeholder="Give constructive feedback…"
-            style={ui.input}
+            style={[ui.input, { minHeight: 96, textAlignVertical: "top" }]}
             multiline
             value={body}
             maxLength={1000}

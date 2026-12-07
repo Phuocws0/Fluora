@@ -119,7 +119,7 @@ export function SpeechControls({
               accessibilityLabel="Pause between sentences"
               value={pauses}
               onValueChange={(value) => {
-                speech.stop();
+                speech.setSentencePauses(value);
                 setPauses(value);
               }}
             />

@@ -1,9 +1,9 @@
 import { useLiveResource } from "./useLiveResource";
 import { useCallback, useState } from "react";
 import { router, useLocalSearchParams } from "expo-router";
-import { View } from "react-native";
+import { Image, View } from "react-native";
 import { community } from "./community.service";
-import type { Person, Relationship } from "./community.types";
+import type { Relationship } from "./community.types";
 import {
   ActionState,
   Button,
@@ -18,32 +18,34 @@ import {
   useAction,
 } from "../shared/feature-ui";
 import { LocalizedTextInput as TextInput } from "../i18n/i18n";
+async function sendFriendRequest(userId: string) {
+  const { request } = await community.request(userId);
+  router.push({ pathname: "/community/friends/find", params: { requestId: request.id, sent: "1" } });
+}
+
+const relationshipLabel: Record<Relationship, string> = {
+  self: "Your profile", friends: "Friends", outgoing: "Request sent", incoming: "Request received",
+  declined: "Request declined", none: "Not connected",
+};
 export default function FriendsScreen() {
-  const { requestId } = useLocalSearchParams<{ requestId?: string }>();
+  const { requestId, sent } = useLocalSearchParams<{ requestId?: string; sent?: string }>();
   const [query, setQuery] = useState("");
-  const [users, setUsers] = useState<
-    (Person & { relationship: Relationship })[] | null
-  >(null);
-  const r = useLiveResource(
-    useCallback(
-      async () => ({
-        ...(await community.friends()),
-        ...(await community.requests()),
-      }),
-      [],
-    ),
-  );
+  const [search, setSearch] = useState("");
+  const r = useLiveResource(useCallback(async () => {
+    const [friends, requests, matches] = await Promise.all([
+      community.friends(), community.requests(), search ? community.searchUsers(search) : null,
+    ]);
+    return { ...friends, ...requests, users: matches?.users, search };
+  }, [search]));
   const a = useAction();
-  const refresh = async () => {
-    await r.refresh();
-    if (users !== null && query.trim().length >= 2)
-      setUsers((await community.searchUsers(query.trim())).users);
-  };
+  const refresh = r.refresh;
+  const users = !requestId && search && r.data?.search === query.trim() ? r.data.users : null;
   const requests = r.data?.requests.filter(item => !requestId || item.id === requestId) ?? [];
   const profile = (userId: string) =>
     router.push({ pathname: "/community/users/[userId]", params: { userId } });
+  const sentRequest = sent === "1" && requestId && requests.some(item => item.direction === "outgoing" && item.status === "pending");
   return (
-    <Page activeTab="League" title="Friends" back>
+    <Page activeTab="League" title={sentRequest ? "Friend request sent" : requestId ? "Friend requests" : "Find friends"} back>
       {!requestId && <>
       <Copy>Find someone to grow with.</Copy>
       <TextInput
@@ -53,7 +55,7 @@ export default function FriendsScreen() {
         maxLength={50}
         onChangeText={(text) => {
           setQuery(text);
-          setUsers(null);
+          setSearch("");
         }}
         style={ui.input}
       />
@@ -61,13 +63,7 @@ export default function FriendsScreen() {
         <Button
           label="Search"
           disabled={a.busy || query.trim().length < 2}
-          onPress={() =>
-            void a.run(
-              async () =>
-                setUsers((await community.searchUsers(query.trim())).users),
-              "",
-            )
-          }
+          onPress={() => query.trim() === search ? void refresh() : setSearch(query.trim())}
         />
         <Button
           label="Refresh"
@@ -85,8 +81,9 @@ export default function FriendsScreen() {
           {users.map((u) => (
             <Card key={u.id}>
               <Copy translate={false}>
-                {u.displayName ?? "Learner"} · {u.relationship}
+                {u.displayName ?? "Learner"}
               </Copy>
+              <Copy>{relationshipLabel[u.relationship]}</Copy>
               <View style={ui.row}>
                 <Button label="Profile" onPress={() => profile(u.id)} />
                 {u.relationship === "none" && (
@@ -95,7 +92,7 @@ export default function FriendsScreen() {
                     disabled={a.busy}
                     onPress={() =>
                       void a.run(async () => {
-                        await community.request(u.id);
+                        await sendFriendRequest(u.id);
                         await refresh();
                       }, "Friend request sent.")
                     }
@@ -108,6 +105,7 @@ export default function FriendsScreen() {
       )}
       {r.data && (
         <>
+          {sentRequest && <Image accessible={false} source={require("../../assets/fluora-flo-sprout.png")} resizeMode="contain" style={{ alignSelf: "center", width: 128, height: 122 }} />}
           <Heading>Friend requests</Heading>
           {!requests.length && (
             <Empty text={requestId ? "This request is no longer available." : "No pending friend requests."} />
@@ -115,9 +113,9 @@ export default function FriendsScreen() {
           {requests.map((item) => (
             <Card key={item.id}>
               <Copy translate={false}>
-                {item.user.displayName ?? "Learner"} · {item.direction} ·{" "}
-                {item.status}
+                {item.user.displayName ?? "Learner"}
               </Copy>
+              <Copy>{item.status === "declined" ? "Request declined" : item.direction === "incoming" ? "Request received" : "Request sent"}</Copy>
               <View style={ui.row}>
                 <Button label="Profile" onPress={() => profile(item.user.id)} />
                 {item.direction === "incoming" && item.status === "pending" ? (
@@ -164,6 +162,7 @@ export default function FriendsScreen() {
               </View>
             </Card>
           ))}
+          {!requestId && <>
           <Heading>Your friends</Heading>
           {!r.data.friends.length && (
             <Empty text="Your next study partner is a search away." />
@@ -200,6 +199,7 @@ export default function FriendsScreen() {
               </View>
             </Card>
           ))}
+          </>}
         </>
       )}
     </Page>
@@ -217,7 +217,7 @@ export function FriendProfileScreen({ userId }: { userId: string }) {
         <>
           <Heading translate={!u.displayName}>{u.displayName ?? "Learner"}</Heading>
           <Copy translate={!u.bio}>{u.bio ?? "No bio yet."}</Copy>
-          <Copy>Connection: {u.relationship}</Copy>
+          <Copy>{relationshipLabel[u.relationship]}</Copy>
           <Card>
             {u.progress && <Copy translate={false}>CEFR: {u.progress.startingLevel ?? "—"}</Copy>}
             <Copy>
@@ -232,7 +232,7 @@ export function FriendProfileScreen({ userId }: { userId: string }) {
               disabled={a.busy}
               onPress={() =>
                 void a.run(async () => {
-                  await community.request(u.id);
+                  await sendFriendRequest(u.id);
                   await r.refresh();
                 }, "Friend request sent.")
               }

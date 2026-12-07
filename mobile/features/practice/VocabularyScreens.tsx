@@ -1,5 +1,5 @@
 import { PreferenceModal as Modal } from "../../components/PreferenceModal";
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { useSpeechPrompt } from "../learning/audio/useSpeechPrompt";
@@ -32,6 +32,7 @@ export function Flashcards({
   cards,
   close,
   onRate,
+  restoreRating,
 }: {
   cards: Array<{
     id: string;
@@ -41,6 +42,7 @@ export function Flashcards({
   }>;
   close: () => void;
   onRate?: (id: string, correct: boolean) => Promise<void>;
+  restoreRating?: (id: string) => Promise<boolean | null>;
 }) {
   const [sessionCards] = useState(() => [...cards]);
   const [results, setResults] = useState<boolean[]>([]);
@@ -50,6 +52,29 @@ export function Flashcards({
   const action = useAction();
   const { speak, stop } = useSpeechPrompt();
   const card = sessionCards[index];
+  const cardId = card?.id;
+  const [restoreAttempt, setRestoreAttempt] = useState(0);
+  const [restoredRating, setRestoredRating] = useState<{
+    cardId: string;
+    attempt: number;
+    error: string | null;
+  } | null>(null);
+  useEffect(() => {
+    if (!cardId || !restoreRating) return;
+    let active = true;
+    void restoreRating(cardId).then((correct) => {
+      if (!active) return;
+      pendingRating.current = correct;
+      setRestoredRating({ cardId, attempt: restoreAttempt, error: null });
+    }).catch((cause: unknown) => {
+      if (!active) return;
+      setRestoredRating({ cardId, attempt: restoreAttempt, error: cause instanceof Error ? cause.message : "The pending recall result could not be restored." });
+    });
+    return () => { active = false; };
+  }, [cardId, restoreRating, restoreAttempt]);
+  const restored = restoredRating?.cardId === cardId && restoredRating?.attempt === restoreAttempt;
+  const restoreError = restored ? restoredRating?.error : null;
+  const ratingReady = !restoreRating || (restored && !restoreError);
   const exit = () => {
     if (action.busy) return;
     const done = () => {
@@ -67,6 +92,7 @@ export function Flashcards({
     else done();
   };
   const next = async (correct: boolean) => {
+    if (!ratingReady || action.busy) return;
     if (pendingRating.current !== null && pendingRating.current !== correct)
       return;
     pendingRating.current = correct;
@@ -169,16 +195,22 @@ export function Flashcards({
             {flipped && (
               <View style={s.wrap}>
                 <Button
-                  label="Practice again"
-                  disabled={action.busy || pendingRating.current === true}
+                  label={pendingRating.current === false ? "Retry: Practice again" : "Practice again"}
+                  disabled={!ratingReady || action.busy || pendingRating.current === true}
                   onPress={() => void next(false)}
                 />
                 <Button
-                  label="I remembered"
-                  disabled={action.busy || pendingRating.current === false}
+                  label={pendingRating.current === true ? "Retry: I remembered" : "I remembered"}
+                  disabled={!ratingReady || action.busy || pendingRating.current === false}
                   onPress={() => void next(true)}
                 />
               </View>
+            )}
+            {restoreError && (
+              <>
+                <Text style={s.error}>{restoreError}</Text>
+                <Button label="Retry" onPress={() => setRestoreAttempt((value) => value + 1)} />
+              </>
             )}
             {onRate && (
               <Text style={s.caption}>
