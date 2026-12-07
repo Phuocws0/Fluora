@@ -85,8 +85,11 @@ export async function createSession(userId: string, toolId: string, contentVersi
   const data = readBody(input, ["mode", "text", "word", "tense", "subject", "answer", "groups", "items", "start", "end", "destination", "score"]);
   return { session: await prisma.practiceSession.create({ data: { userId, toolId, contentVersion, input: data as Prisma.InputJsonObject, result } }) };
 }
-export async function listSessions(userId: string) {
-  return { sessions: await prisma.practiceSession.findMany({ where: { userId }, orderBy: [{ createdAt: "desc" }, { id: "desc" }], take: 100 }) };
+export async function listSessions(userId: string, toolId?: string, mode?: string, rawVersion?: string) {
+  const filtered = toolId !== undefined || mode !== undefined || rawVersion !== undefined;
+  if (filtered && (!toolId || !isToolId(toolId) || !mode || !(TOOL_CONTENT[toolId].modes as readonly string[]).includes(mode) || !rawVersion || !/^[1-9]\d{0,5}$/.test(rawVersion) || Number(rawVersion) > 100000))
+    throw validationError("Provide a valid toolId, mode and contentVersion together.");
+  return { sessions: await prisma.practiceSession.findMany({ where: { userId, ...(filtered ? {toolId, contentVersion: Number(rawVersion), input: {path: ["mode"], equals: mode}} : {}) }, orderBy: [{ createdAt: "desc" }, { id: "desc" }], take: 100 }) };
 }
 export async function getSession(userId: string, id: string) {
   const session = await prisma.practiceSession.findFirst({ where: { id, userId } });

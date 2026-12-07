@@ -1,10 +1,12 @@
 import type { Request, Response } from "express";
 import { currentUserId } from "../../http/auth.js";
-import { readBody, readInt, readOptionalText, readText, readUuidParam } from "../../http/validation.js";
+import { readBody, readInt, readOptionalText, readQueryText, readText, readUuidParam } from "../../http/validation.js";
 import * as service from "./sessions.service.js";
 
 const id = (request: Request) => readUuidParam(request.params.draftId, "draftId");
-export async function sessions(_request: Request, response: Response) { response.json(await service.listSessions(currentUserId(response))); }
+export async function sessions(request: Request, response: Response) {
+  response.json(await service.listSessions(currentUserId(response), readQueryText(request.query, "toolId", {max: 30}), readQueryText(request.query, "mode", {max: 30}), readQueryText(request.query, "contentVersion", {max: 6})));
+}
 export async function session(request: Request, response: Response) { response.json(await service.getSession(currentUserId(response), readUuidParam(request.params.sessionId, "sessionId"))); }
 export async function createSession(request: Request, response: Response) {
   const body = readBody(request.body, ["toolId", "contentVersion", "input"]);

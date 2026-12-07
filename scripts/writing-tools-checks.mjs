@@ -166,10 +166,23 @@ export async function checkWritingTools({ call, db }) {
     .find((row) => row.id === draft.id)
     .versions.find((row) => row.version === 1);
   assert.deepEqual(exportedV1.selfAssessment.rubric, rubric);
+  const wordTool = (await req(a, "GET", "/study-tools/word-map")).tool;
+  const restoreSession = (await req(a, "POST", "/practice/sessions", {toolId: "word-map", contentVersion: wordTool.contentVersion, input: {mode: "family"}}, 201)).session;
+  await db.query('UPDATE practice_sessions SET "createdAt"=$1 WHERE id=$2', ["2020-01-01T00:00:00Z", restoreSession.id]);
+  const listening = (await req(a, "GET", "/study-tools/listening")).tool;
+  for (let index = 0; index < 101; index++)
+    await req(a, "POST", "/practice/sessions", {toolId: "listening", contentVersion: listening.contentVersion, input: {mode: "pairs", word: "ship", answer: "ship"}}, 201);
+  assert(!(await req(a, "GET", "/practice/sessions")).sessions.some(row => row.id === restoreSession.id));
+  const restoreQuery = `/practice/sessions?toolId=word-map&mode=family&contentVersion=${wordTool.contentVersion}`;
+  assert.equal((await req(a, "GET", restoreQuery)).sessions[0].id, restoreSession.id);
+  assert.equal((await req(b, "GET", restoreQuery)).sessions.length, 0);
+  for (const query of ["toolId=word-map", "toolId=word-map&mode=missing&contentVersion=1", "toolId=word-map&mode=family&contentVersion=2.5", "toolId=word-map&mode=family&contentVersion=1&contentVersion=2"])
+    await req(a, "GET", `/practice/sessions?${query}`, undefined, 400);
   console.log(
     "Writing version binding, companion assessment, create retry, concurrent review, dictionary and export ownership checks passed.",
   );
   return async () => {
+    assert.equal((await req(a, "GET", restoreQuery)).sessions[0].id, restoreSession.id);
     const after = (await req(a, "GET", `/writing-drafts/${draft.id}`)).draft;
     assert.equal(after.version, 2);
     assert.deepEqual(after.versions[0].review, guided);

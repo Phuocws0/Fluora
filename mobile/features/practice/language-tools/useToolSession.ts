@@ -10,8 +10,8 @@ export function useToolSession(tool: Tool, mode: string) {
     [session, setSession] = useState<ToolSession | null>(null);
   const history = useResource(
     useCallback(
-      async () => (token ? practiceApi.toolSessions(token) : []),
-      [token],
+      async () => (token && tool.contentVersion ? practiceApi.toolSessions(token, {toolId: tool.id, mode, contentVersion: tool.contentVersion}) : []),
+      [token, tool.id, tool.contentVersion, mode],
     ),
   );
   const latest = history.data?.find(

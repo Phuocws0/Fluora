@@ -6,7 +6,7 @@ export const practiceApi = {
   tools: async () => (await getJson<{ tools: Tool[] }>("/study-tools")).tools,
   tool: async (id: string) => (await getJson<{ tool: Tool }>(`/study-tools/${encodeURIComponent(id)}`)).tool,
   saveToolSession: (toolId: string, contentVersion: number, input: Record<string, unknown>, token: string | null) => postJson<{ session: ToolSession }>("/practice/sessions", { toolId, contentVersion, input }, undefined, token),
-  toolSessions: async (token: string) => (await getJson<{ sessions: ToolSession[] }>("/practice/sessions", token)).sessions,
+  toolSessions: async (token: string, filter?: {toolId: string; mode: string; contentVersion: number}) => (await getJson<{ sessions: ToolSession[] }>(`/practice/sessions${filter ? `?toolId=${encodeURIComponent(filter.toolId)}&mode=${encodeURIComponent(filter.mode)}&contentVersion=${filter.contentVersion}` : ""}`, token)).sessions,
   writingDrafts: async (token: string) => (await getJson<{ drafts: WritingDraft[] }>("/writing-drafts", token)).drafts,
   writingDraft: async (id: string, token: string) => (await getJson<{ draft: WritingDraft }>(`/writing-drafts/${id}`, token)).draft,
   createWritingDraft: async (title: string, text: string, token: string, clientDraftId?: string) => (await postJson<{ draft: WritingDraft }>("/writing-drafts", { title, text, clientDraftId }, undefined, token)).draft,

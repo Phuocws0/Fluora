@@ -116,6 +116,9 @@ try {
     const current = await a.tool(toolId);
     const saved = (await a.saveToolSession(toolId, current.contentVersion, input, users[0].token)).session;
     assert((await a.toolSessions(users[0].token)).some(row => row.id === saved.id));
+    const filtered = await a.toolSessions(users[0].token, {toolId, mode: input.mode, contentVersion: current.contentVersion});
+    assert.equal(filtered[0].id, saved.id);
+    assert(filtered.every(row => row.toolId === toolId && row.input.mode === input.mode && row.contentVersion === current.contentVersion));
     if (saved.result.correct !== undefined) assert.equal(saved.result.correct, true);
     if (toolId === "cafe") assert.equal(saved.result.total, 7);
     if (toolId === "transit") assert.equal(saved.result.arrival.name, "Station");

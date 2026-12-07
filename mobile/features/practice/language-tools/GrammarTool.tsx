@@ -74,7 +74,7 @@ function GrammarMode({
               onPress: () =>
                 router.push({
                   pathname: "/learning/insights",
-                  params: { section: "errors" },
+                  params: { section: "misconceptions" },
                 }),
             }
       }
