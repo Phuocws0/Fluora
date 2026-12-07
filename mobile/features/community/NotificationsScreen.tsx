@@ -1,7 +1,7 @@
 import { useLivePages } from "./useLiveResource";
 import { router } from "expo-router";
 import { noticeTarget } from "./community-display";
-import { useCallback } from "react";
+import { useCallback, useState } from "react";
 import { View } from "react-native";
 import { community } from "./community.service";
 import {
@@ -21,7 +21,8 @@ import { formatUiDate, useAppLanguage } from "../i18n/i18n";
 const deliveryLabels: Record<string,string> = { pending: "Waiting to send", sending: "Sending", accepted_by_smtp: "In the local demo mailbox", failed: "Could not send", unknown: "Check the local demo mailbox", cancelled: "Email switched off" };
 export default function NotificationsScreen() {
   const { language } = useAppLanguage();
-  const r = useLivePages(useCallback(async (cursor?: string | null) => { const [page,delivery] = await Promise.all([community.notices(cursor),community.deliveryStatus()]); return { ...page, delivery, items: page.notifications }; }, []));
+  const [unreadOnly, setUnreadOnly] = useState(false);
+  const r = useLivePages(useCallback(async (cursor?: string | null) => { const [page,delivery] = await Promise.all([community.notices(cursor, unreadOnly),community.deliveryStatus()]); return { ...page, delivery, items: page.notifications }; }, [unreadOnly]));
   const a = useAction();
   const cursor = r.data?.nextBefore ?? null;
   const items = r.data?.items ?? [];
@@ -32,10 +33,10 @@ export default function NotificationsScreen() {
       {r.data && (
         <>
           <Heading>{r.data.unreadCount} unread</Heading>
-          <Card><Heading>Weekly email</Heading>
-            <Copy>{!r.data.delivery.enabled ? "Weekly email is switched off." : r.data.delivery.configured ? "Weekly summaries go to the local demo mailbox." : "The local demo mailbox is not configured."}</Copy>
-            {r.data.delivery.deliveries.slice(0,3).map(mail => <View key={mail.id}><Copy translate={false}>{formatUiDate(mail.periodStart,language)}</Copy><Copy>{deliveryLabels[mail.status] ?? "Check the local demo mailbox"}</Copy></View>)}
-          </Card>
+          <View style={ui.row}>
+            <Button label="Unread" disabled={unreadOnly} onPress={() => setUnreadOnly(true)} />
+            <Button label="All" disabled={!unreadOnly} onPress={() => setUnreadOnly(false)} />
+          </View>
           <View style={ui.row}>
             <Button
               label="Refresh"
@@ -52,7 +53,7 @@ export default function NotificationsScreen() {
                 })
               }
             />
-            <Button
+            {!unreadOnly && <Button
               label="Clear all"
               danger
               disabled={a.busy || !items.length}
@@ -67,19 +68,20 @@ export default function NotificationsScreen() {
                     }),
                 )
               }
-            />
+            />}
           </View>
-          {!items.length && <Empty text="You're all caught up." />}
+          {!items.length && <Empty text={unreadOnly ? "No unread notifications." : "You're all caught up."} />}
           {items.map((n) => {
             const target = noticeTarget(n);
             return (
-            <Card key={n.id}>
+            <View key={n.id} style={{ borderLeftWidth: 2, borderLeftColor: n.read ? "#dce6d8" : "#58a700", paddingLeft: 12, paddingBottom: 12 }}>
+              <Copy>{formatUiDate(n.createdAt, language, { dateStyle: "medium", timeStyle: "short" })}</Copy>
+              <Card>
               <Heading>
                 {n.read ? "" : "● "}
                 {n.title}
               </Heading>
               <Copy>{n.body}</Copy>
-              <Copy>{formatUiDate(n.createdAt, language, { dateStyle: "medium", timeStyle: "short" })}</Copy>
               <View style={ui.row}>
                 {target && <Button label="Open details" onPress={() => {
                   switch (target.kind) {
@@ -116,7 +118,7 @@ export default function NotificationsScreen() {
                   }
                 />
               </View>
-            </Card>
+            </Card></View>
           );})}
           {cursor && (
             <Button
@@ -129,6 +131,10 @@ export default function NotificationsScreen() {
               }
             />
           )}
+          <Card><Heading>Weekly email</Heading>
+            <Copy>{!r.data.delivery.enabled ? "Weekly email is switched off." : r.data.delivery.configured ? "Weekly summaries go to the local demo mailbox." : "The local demo mailbox is not configured."}</Copy>
+            {r.data.delivery.deliveries.slice(0,3).map(mail => <View key={mail.id}><Copy translate={false}>{formatUiDate(mail.periodStart,language)}</Copy><Copy>{deliveryLabels[mail.status] ?? "Check the local demo mailbox"}</Copy></View>)}
+          </Card>
         </>
       )}
     </Page>

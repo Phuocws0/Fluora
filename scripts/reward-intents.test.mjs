@@ -47,3 +47,35 @@ test("two screens cannot submit the same pending redemption twice", async () => 
   finish("first charge");
   assert.equal(await first, "first charge");
 });
+
+test("retrying a lost final-balance response uses the original key exactly once", async () => {
+  const store = new Map();
+  const client = await load(store);
+  const charged = new Set();
+  let balance = 1;
+  const submit = async key => {
+    if (!charged.has(key)) {
+      assert.equal(balance, 1);
+      balance--;
+      charged.add(key);
+      throw new Error("response lost");
+    }
+    return "already charged";
+  };
+  await assert.rejects(client.redeemWithRetry("A", "last", submit));
+  const restarted = await load(store);
+  const key = await restarted.pendingRedemption("A", "last");
+  assert.ok(key);
+  assert.equal(await restarted.redeemWithRetry("A", "last", submit, key), "already charged");
+  await assert.rejects(client.redeemWithRetry("A", "last", submit, key), /changed/);
+  assert.equal(charged.size, 1);
+  assert.equal(balance, 0);
+});
+
+test("definitive insufficient funds releases the rejected intent", async () => {
+  const client = await load(new Map());
+  await assert.rejects(client.redeemWithRetry("A", "reward", async () => {
+    throw Object.assign(new Error("insufficient"), { code: "INSUFFICIENT_GEMS" });
+  }), /insufficient/);
+  assert.equal(await client.pendingRedemption("A", "reward"), null);
+});
