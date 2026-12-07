@@ -3,11 +3,13 @@ import { LearningTextInput as TextInput } from "../../../components/LearningText
 import { PreferenceModal as Modal } from "../../../components/PreferenceModal";
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { ActivityIndicator, ScrollView, StyleSheet, View } from "react-native";
 import { useFocusEffect } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { ContentState } from "../../../components/ContentState";
+import { PlannerWeekGrid } from "./PlannerWeekGrid";
+import { validPlannerDate } from "./planner-data";
 import { useAuth } from "../../auth/AuthContext";
 import {
   createPlannerEntry,
@@ -24,6 +26,11 @@ function getTodayString(): string {
 }
 
 export function StudyPlannerScreen() {
+  const { user } = useAuth();
+  return <PlannerForAccount key={user?.id ?? "guest"} />;
+}
+function PlannerForAccount() {
+  const saveLock = useRef(false);
   const router = useRouter();
   const { isAuthenticated } = useAuth();
   const [entries, setEntries] = useState<PlannerEntry[]>([]);
@@ -80,8 +87,9 @@ export function StudyPlannerScreen() {
   };
 
   const handleSave = async () => {
+    if (saveLock.current) return;
     const durationNum = Number(formDuration);
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(formDate)) {
+    if (!validPlannerDate(formDate)) {
       setFormError("Date must be formatted as YYYY-MM-DD.");
       return;
     }
@@ -94,6 +102,7 @@ export function StudyPlannerScreen() {
       return;
     }
 
+    saveLock.current = true;
     setSaving(true);
     setFormError(null);
     try {
@@ -114,6 +123,7 @@ export function StudyPlannerScreen() {
     } catch (cause) {
       setFormError(cause instanceof Error ? cause.message : "Failed to save planned session.");
     } finally {
+      saveLock.current = false;
       setSaving(false);
     }
   };
@@ -179,6 +189,10 @@ export function StudyPlannerScreen() {
       </View>
 
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+        {!loading && !error && <PlannerWeekGrid entries={entries} today={getTodayString()} choose={(date, time, entry) => {
+          if (entry) openEditModal(entry);
+          else { openAddModal(); setFormDate(date); setFormTime(time); }
+        }} />}
         {/* Weekly Summary Card */}
         <View style={styles.summaryCard}>
           <Text style={styles.summaryEyebrow}>PLANNED TIME</Text>
