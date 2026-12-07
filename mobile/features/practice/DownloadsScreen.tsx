@@ -5,8 +5,8 @@ import { useRouter } from "expo-router";
 import { useAuth } from "../auth/AuthContext";
 import { getCourse, getCourses } from "../learning/learning.service";
 import { practiceApi } from "./practice.service";
-import { addDownload, cancelDownload, downloadError, downloadSnapshot, eraseDownloads, initializeDownloads, retryDownload, subscribeDownloads } from "./downloads";
-import { readPackage, STORAGE_LIMIT } from "./offline.storage";
+import { addDownload, cancelDownload, downloadError, downloadSnapshot, eraseDownloads, openDownload, initializeDownloads, retryDownload, subscribeDownloads } from "./downloads";
+import { STORAGE_LIMIT } from "./offline.storage";
 import type { DownloadEntry, DownloadKind, OfflinePackage } from "./offline.storage";
 import { ActionState, Button, Card, Empty, GardenSubtitle, PracticePage, ResourceState, Section, confirmAction, garden, s, useAction, useResource } from "./practice-ui";
 import { LocalizedText as Text } from "../i18n/i18n";
@@ -36,7 +36,7 @@ export function DownloadsScreen() {
   const firstCourse = catalog.data?.courses[0];
   const queue = (kind: DownloadKind, id: string, title: string) => void action.run(() => addDownload(owner, kind, id, title, includeMedia), "Added to your device queue.");
   const open = (entry: DownloadEntry) => void action.run(async () => {
-    const data = await readPackage(owner, entry.id);
+    const data = await openDownload(owner, entry);
     if (data.story) router.push({ pathname: "/stories/[storyId]", params: { storyId: data.story.id, offline: "1" } });
     else setOpened(data);
   }, "");

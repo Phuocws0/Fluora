@@ -74,13 +74,13 @@ export function StoryReaderScreen() {
 }
 function Reader({ id, forceOffline }: { id: string; forceOffline: boolean }) {
   const scrollRef = useRef<ScrollViewInstance | null>(null), paragraphOffsets = useRef<Record<number, number>>({});
-  const { user } = useAuth(), action = useAction(), { speak, stop, isSpeaking } = useSpeechPrompt();
+  const { user } = useAuth(), action = useAction(), { speak, stop, isSpeaking, speechError } = useSpeechPrompt();
   const [mode, setMode] = useState("article"), [position, setPosition] = useState(0), [progressReady, setProgressReady] = useState(false), [pending, setPending] = useState<LocalProgress | null>(null), [progressError, setProgressError] = useState("");
   const [word, setWord] = useState<string | null>(null), [selections, setSelections] = useState<Record<number, string>>({}), [evidence, setEvidence] = useState<Record<number, string>>({});
   const resource = useResource(useCallback(async () => {
     if (!forceOffline) try { return { story: await practiceApi.story(id), offline: false }; } catch (cause) { if (!isConnectionError(cause)) throw cause; }
     const story = user ? await offlineStory(user.id, id) : null;
-    if (!story) throw new Error("This story is not downloaded. Connect to Fluora or download it first.");
+    if (!story) throw new Error(forceOffline ? "This story is not downloaded. Connect to Fluora or download it first." : "Could not connect to Fluora and no downloaded copy of this story is available. Reconnect and try again.");
     return { story, offline: true };
   }, [id, forceOffline, user?.id]));
   const marks = useResource(useCallback(() => user && resource.data && !resource.data.offline ? practiceApi.bookmarks() : Promise.resolve([] as Bookmark[]), [user?.id, resource.data]));
@@ -145,6 +145,7 @@ function Reader({ id, forceOffline }: { id: string; forceOffline: boolean }) {
     <ResourceState resource={resource} />
     {resource.data && <>
       {resource.data.offline && <Text style={s.caption}>OFFLINE COPY · Reading progress stays on this device until you sync.</Text>}
+      {speechError && <Text style={s.error}>{speechError}</Text>}
       {progressError ? <Text style={s.error}>{progressError}</Text> : null}
       {pending && <Card><Text style={s.caption}>Reading position is saved on this device and pending sync.</Text><Button label="Sync saved position" disabled={action.busy} onPress={sync} /></Card>}
       <Choice value={mode} options={[{ id: "article", label: "Article" }, { id: "dialogue", label: "Dialogue comic" }, { id: "comprehension", label: "Check meaning" }]} onChange={v => { stop(); setMode(v); }} />
@@ -154,7 +155,7 @@ function Reader({ id, forceOffline }: { id: string; forceOffline: boolean }) {
         {content.paragraphs.map((paragraph, i) => <View key={i} onLayout={event => { paragraphOffsets.current[i] = event.nativeEvent.layout.y; if (progressReady && i === position) scrollRef.current?.scrollTo({ y: event.nativeEvent.layout.y, animated: false }); }} style={{ backgroundColor: mode === "dialogue" ? i % 2 ? "#EAF4FF" : "#EAF8DE" : paragraph.quote ? "#EAF8DE" : "white", borderWidth: i === position ? 1 : 0, borderColor: "#58CC02", borderRadius: 18, padding: 16, marginVertical: 7, marginLeft: mode === "dialogue" && i % 2 ? 28 : 0 }}>
           {paragraph.speaker && <Text style={s.label} translate={false}>{paragraph.speaker}</Text>}
           <LearningText style={s.body} translate={false}>{paragraph.text.split(/(\s+)/).map((token, index) => <Text key={index} onPress={token.trim() ? () => setWord(token.replace(/[^\p{L}'-]/gu, "").toLowerCase()) : undefined}>{token}</Text>)}</LearningText>
-          <Button label={isSpeaking && i === position ? "Stop reading aloud" : "Read aloud"} onPress={() => { setPosition(i); if (isSpeaking) stop(); else speak(paragraph.text); }} />
+          <Button label={isSpeaking && i === position ? "Stop reading aloud" : "Read aloud"} onPress={() => { setPosition(i); if (isSpeaking && i === position) stop(); else speak(paragraph.text); }} />
         </View>)}
         <View style={s.wrap}><Button label="Previous" disabled={!progressReady || action.busy || position === 0} onPress={() => save(position - 1)} /><Button label="Next / save position" disabled={!progressReady || action.busy || position >= content.paragraphs.length - 1} onPress={() => save(position + 1)} /><Button label="Mark read" disabled={!progressReady || action.busy || !content.paragraphs.length} onPress={() => save(Math.max(0, content.paragraphs.length - 1), true)} /></View>
       </>}
@@ -170,7 +171,7 @@ function Reader({ id, forceOffline }: { id: string; forceOffline: boolean }) {
           });
         }} />{selections[i] && <><Text style={s.label}>Find the sentence that proves your choice</Text><Choice value={evidence[i] ?? ""} options={content.paragraphs.map((p, index) => ({ id: String(index), label: p.text, translate: false }))} onChange={v => setEvidence(e => ({ ...e, [i]: v }))} />{evidence[i] !== undefined && <Text style={s.caption}>You linked “{selections[i]}” to paragraph {Number(evidence[i]) + 1}. Reread it to check your reasoning.</Text>}</>}</Card>)}
         {!content.questions.length && <Empty text="No comprehension prompts are published for this story." />}
-        {content.challenge && <Button primary label={resource.data.offline ? "Connect to open the graded challenge" : "Open graded challenge in lesson player"} disabled={resource.data.offline} onPress={() => { stop(); router.push({ pathname: "/lesson/[lessonId]", params: { lessonId: content.challenge!.lessonId } }); }} />}
+        {content.challenge && <Button primary label={resource.data.offline ? "Connect to open the graded challenge" : "Open graded challenge in lesson player"} disabled={resource.data.offline} onPress={() => { stop(); router.push({ pathname: "/lesson/[lessonId]", params: { ...content.challenge! } }); }} />}
       </>}
       {user && <><ResourceState resource={marks} /><Button label={bookmark ? "Remove story bookmark" : "Save story bookmark"} disabled={action.busy || marks.loading || Boolean(marks.error) || resource.data.offline} onPress={() => void action.run(async () => { if (bookmark) await practiceApi.removeBookmark(bookmark.id); else await practiceApi.bookmark("story", id); await marks.refresh(); }, "Bookmarks updated.")} /></>}
       <Button label="Reset reading position" disabled={action.busy || !progressReady} danger onPress={reset} />

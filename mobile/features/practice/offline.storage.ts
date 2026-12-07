@@ -34,7 +34,16 @@ export async function readPackage(owner: string, id: string): Promise<OfflinePac
   const file = new File(ownerDir(owner), safe(id), "content.json");
   if (!file.exists) throw new Error("Download files are missing. Remove this item and download it again.");
   const data = JSON.parse(await file.text()) as OfflinePackage;
-  if (data.version !== 1 || data.owner !== owner || !Array.isArray(data.lessons)) throw new Error("This download is incompatible. Download it again.");
+  if (!data || data.version !== 1 || data.owner !== owner || !Array.isArray(data.lessons) || !data.media || typeof data.media !== "object" || Array.isArray(data.media)) throw new Error("This download is incompatible. Download it again.");
+  const target = data.story ? `story-${data.story.id}` : data.course ? `course-${data.course.id}` : data.unit ? `unit-${data.unit.id}` : data.lessons.length === 1 ? `lesson-${data.lessons[0]?.id}` : null;
+  if (target !== id) throw new Error("Download content does not match this item. Download it again.");
+  const folder = new Directory(ownerDir(owner), safe(id));
+  for (const uri of Object.values(data.media)) {
+    const name = typeof uri === "string" && uri.split("/").pop();
+    if (!name || !/^media-\d+\.[a-zA-Z0-9]{1,5}$/.test(name)) throw new Error("Invalid downloaded media. Download it again.");
+    const media = new File(folder, name);
+    if (media.uri !== uri || !media.exists || media.size <= 0) throw new Error("Downloaded media is missing or empty. Download it again.");
+  }
   return data;
 }
 export function removePackage(owner: string, id: string) { const dir = new Directory(ownerDir(owner), safe(id)); if (dir.exists) dir.delete(); }
