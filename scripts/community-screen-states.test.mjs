@@ -8,6 +8,7 @@ import React from "react";
 import * as jsx from "react/jsx-runtime";
 import { renderToStaticMarkup } from "react-dom/server";
 import ts from "typescript";
+import * as display from "../mobile/features/community/community-display.ts";
 
 const block = ({ children }) => React.createElement("div", null, children);
 const button = ({ children, label, disabled }) => React.createElement("button", { disabled }, label ?? children);
@@ -18,16 +19,17 @@ async function renderScreen(file, component, data, params = {}) {
   }}).outputText;
   const resource = () => ({ data, loading: false, error: null });
   const ui = { Card: block, Page: block, Copy: block, Heading: block, Button: button,
-    ActionState: () => null, ResourceState: () => null, Editor: () => null,
+    SessionGate: ({ children }) => children(), ActionState: () => null, ResourceState: () => null, Editor: () => null,
     Empty: ({ text }) => React.createElement("div", null, text), ui: { row: {} },
     useResource: resource, useAction: () => ({ busy: false }) };
   const modules = {
     react: React, "react/jsx-runtime": jsx, "expo-router": { useLocalSearchParams: () => params },
-    "react-native": { View: block, StyleSheet: { create: x => x }, useWindowDimensions: () => ({ width: 360, fontScale: 1.3 }) },
-    "@expo/vector-icons": { Ionicons: () => null }, "./useLiveResource": { useLiveResource: resource },
+    "react-native": { Image: () => null, View: block, StyleSheet: { create: x => x }, useWindowDimensions: () => ({ width: 360, fontScale: 1.3 }) },
+    "@expo/vector-icons": { Ionicons: () => null }, "./useLiveResource": { useLiveResource: resource, useLivePages: resource },
     "../shared/feature-ui": ui, "../profile/garden-ui": { Page: block, GardenSubtitle: block, font: {}, garden: {} },
     "../i18n/i18n": { LocalizedText: block, LocalizedPressable: button, LocalizedTextInput: () => null, useAppLanguage: () => ({language:"en"}) },
-    "./community.service": { postFeed: () => ({}) }, "./reward-intents": {}, "../../services/session": {},
+    "./community-display": display, "../../components/PreferenceModal": { PreferenceModal: block },
+    "../../assets/fluora-flo-sprout.png": "mascot", "./community.service": { postFeed: () => ({}) }, "./reward-intents": {}, "../../services/session": {},
   };
   const exports = {};
   vm.runInNewContext(code, { exports, require(name) {
@@ -79,4 +81,26 @@ test("peer review separates the prompt, learner response and another author's fe
   assert.match(html, /Writing prompt.*Describe the meeting.*Learner response.*We met at noon.*Your feedback.*Clear opening/s);
   assert.match(html, /<button disabled="">Next suggested sample<\/button>/);
   assert.doesNotMatch(html, /<button>(Edit|Delete)<\/button>/);
+});
+
+test("quest notice opens only its target and a removed target has no claim control", async () => {
+  const data = { league:{period:{endsAt:"2026-12-13"},serverNow:"2026-12-07"}, entries:[],
+    quests:[{id:"q",title:"Review five words",progress:5,target:5,rewardGems:3,status:"claimable"}] };
+  const selected = await renderScreen("LeagueScreen", "default", data, {questId:"q"});
+  assert.match(selected, /Review five words/);
+  assert.match(selected, /<button>Claim reward<\/button>/);
+  const missing = await renderScreen("LeagueScreen", "default", data, {questId:"removed"});
+  assert.match(missing, /This quest is no longer available/);
+  assert.doesNotMatch(missing, /Review five words|Claim reward/);
+});
+
+test("a sent-request link remains scoped to the acknowledged outgoing request", async () => {
+  const learner = { id:"u",displayName:"Casey" };
+  const data = { friends:[{id:"other",displayName:"Unrelated friend"}], requests:[{id:"r",direction:"outgoing",status:"pending",user:learner}] };
+  const sent = await renderScreen("FriendsScreen", "default", data, {requestId:"r",sent:"1"});
+  assert.match(sent, /Casey/);
+  assert.doesNotMatch(sent, />accept<|>decline<|Unrelated friend/i);
+  const removed = await renderScreen("FriendsScreen", "default", data, {requestId:"removed",sent:"1"});
+  assert.match(removed, /This request is no longer available/);
+  assert.doesNotMatch(removed, /Casey/);
 });

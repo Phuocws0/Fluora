@@ -37,6 +37,7 @@ export default function BoardScreen({ groupId }: { groupId: string }) {
     ),
   );
   const a = useAction();
+  const [showNotes, setShowNotes] = useState(false);
   const [editor, setEditor] = useState<EditorSpec | null>(null);
   useEffect(() => { if (r.error && !r.data) setEditor(null); }, [r.error, r.data]);
   const [noteHeights, setNoteHeights] = useState<Record<string, number>>({});
@@ -118,7 +119,7 @@ export default function BoardScreen({ groupId }: { groupId: string }) {
       },
     });
   return (
-    <Page title="Group plan & whiteboard" back>
+    <Page title={showNotes ? "Shared whiteboard" : "Group plan"} activeTab="League" back>
       <ResourceState resource={r} />
       <ActionState action={a} />
       <View style={ui.row}>
@@ -128,15 +129,15 @@ export default function BoardScreen({ groupId }: { groupId: string }) {
           onPress={() => void r.refresh()}
         />
         {r.data && <>
-          <Button label="Add task" onPress={() => taskEditor()} />
-          <Button label="Add note" onPress={() => noteEditor()} />
+          <Button label={showNotes ? "Group plan" : "Open shared board"} onPress={() => { setMoving(null); setShowNotes(!showNotes); }} />
+          {showNotes ? <Button label="Add note" onPress={() => noteEditor()} /> : <Button label="Add task" onPress={() => taskEditor()} />}
         </>}
       </View>
       {r.data && (
         <>
-          <ScrollView horizontal nestedScrollEnabled contentContainerStyle={{ gap: 12, alignItems: "flex-start" }}>
+          {!showNotes ? <ScrollView horizontal nestedScrollEnabled contentContainerStyle={{ gap: 12, alignItems: "flex-start" }}>
           {(["todo", "doing", "done"] as const).map((lane) => (
-            <View key={lane} style={{ width: 268, padding: 12, backgroundColor: "#eff5eb", borderRadius: 16 }}>
+            <View key={lane} style={{ width: 268, padding: 12, backgroundColor: lane === "done" ? "#eaf8de" : lane === "doing" ? "#eaf4ff" : "#f5f8f4", borderRadius: 16 }}>
               <Heading>{laneLabels[lane]}</Heading>
               {!r.data?.tasks.some((t) => t.lane === lane) && (
                 <Empty text="No tasks in this lane." />
@@ -205,8 +206,7 @@ export default function BoardScreen({ groupId }: { groupId: string }) {
                 ))}
             </View>
           ))}
-          </ScrollView>
-          <Heading>Shared whiteboard</Heading>
+          </ScrollView> : <>
           <Copy>
             Scroll the board. Use Edit / move to change your note's text,
             position or color.
@@ -285,6 +285,7 @@ export default function BoardScreen({ groupId }: { groupId: string }) {
               </View>
             </Card>
           ))}
+          </>}
         </>
       )}
       <Editor spec={editor} close={() => setEditor(null)} />

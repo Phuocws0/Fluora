@@ -1,5 +1,12 @@
 # Current Status
 
+## Issue #75 · Community screens and verification, 2026-12-07
+
+Daily quests and achievements open directly from League. The reward confirmation displays the successful claim’s gem amount and resulting balance. The achievement detail uses the selected badge’s progress and unlock date. The friend-request confirmation follows the returned request ID and shows an unavailable state if the request disappears. Group discovery adapts its columns to width and font scale. Room messages identify the signed-in author; room/poll and plan/whiteboard views can be selected independently. Notifications expose the API’s unread filter with cursor pagination.
+
+Typechecks, backend build, 94 unit tests and Android JS export passed. Two authenticated HTTP clients exercised the community flows against disposable PostgreSQL with Mailpit, including concurrent claims/redemptions, live updates, permissions and persistence after backend restart (212 HTTP checks). See the [QA matrix](qa/issue-75-community-followup.md) for 19 primary Figma frames and 25 supporting references. Phone captures at 390×844 and 360dp with large text, overlays and two-device UI sign-off are pending.
+
+
 ## 2026-12-06 — Issue #68 course catalog and path selection
 
 - Added `/courses` and `/learning-paths/[pathId]`. Catalog, course/unit views, lesson search, comparison, and Home now use data from the learning API. Learners can select a course or path, and Home reads the available selection and displays a fallback when it becomes unavailable.

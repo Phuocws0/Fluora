@@ -25,6 +25,8 @@ const local = existsSync(join(root, ".env")) ? parse(readFileSync(join(root, ".e
 const original = new URL(process.env.DATABASE_URL || local.DATABASE_URL || "postgresql://localhost:5432/fluora");
 assert(["localhost", "127.0.0.1"].includes(original.hostname), "This acceptance test creates a disposable DB and only runs against a local PostgreSQL server.");
 
+// The schema uses UTC timestamp columns, including PostgreSQL-generated defaults.
+original.searchParams.set("options", "-c timezone=UTC");
 const database = `fluora_community_test_${process.pid}_${Date.now()}`;
 const target = new URL(original);
 target.pathname = `/${database}`;
@@ -177,7 +179,7 @@ try {
   await db.query('INSERT INTO league_states ("userId","tierKey") VALUES ($1,\'seedling\'),($2,\'sprout\')',[fixtureShowcase,ordinaryPeer]);
   await db.query('INSERT INTO league_cohorts (id,"periodStart","tierKey",sequence) VALUES ($1,$2,\'seedling\',1000),($3,$4,\'sprout\',1)',[oldCohort,priorMonday.toISOString(),sharedCohort,monday.toISOString()]);
   await db.query('INSERT INTO league_memberships (id,"userId","cohortId","periodStart") VALUES ($1,$2,$3,$4),($5,$6,$7,$8)',[randomUUID(),fixtureShowcase,oldCohort,priorMonday.toISOString(),randomUUID(),ordinaryPeer,sharedCohort,monday.toISOString()]);
-  runNode([join(root,"node_modules/tsx/dist/cli.mjs"),"backend/src/db/seed.ts"],"first seed");
+  runNode(["--import","tsx","backend/src/db/seed.ts"],"first seed");
   assert.equal((await db.query('SELECT "cohortId" FROM league_memberships WHERE "userId"=$1',[ordinaryPeer])).rows[0].cohortId,sharedCohort);
   assert.equal((await db.query('SELECT count(*)::int n FROM league_memberships WHERE "cohortId"=$1',[sharedCohort])).rows[0].n,30);
   await migrationsUpgradeProbe();
@@ -191,7 +193,7 @@ try {
   const countTables=["User","group_memberships","league_memberships","wallet_transactions","user_answers","vocabulary_cards"];
   const counts=async()=>{ const result={}; for(const t of countTables) result[t]=(await db.query(`SELECT count(*)::int n FROM "${t}"`)).rows[0].n; return result; };
   const before=await counts();
-  runNode([join(root,"node_modules/tsx/dist/cli.mjs"),"backend/src/db/seed.ts"],"second seed");
+  runNode(["--import","tsx","backend/src/db/seed.ts"],"second seed");
   assert.deepEqual(await counts(),before,"reseed must not duplicate fixtures");
   assert.equal((await db.query('SELECT front FROM vocabulary_cards WHERE id=$1',[firstCard])).rows[0].front,"Preserve a presenter edit");
   assert.equal((await db.query('SELECT "passwordHash" FROM "User" WHERE id=$1',[a.id])).rows[0].passwordHash,oldHash);
@@ -234,6 +236,16 @@ try {
     const incoming = (await call(c.token, "POST", "/friend-requests", {userId:b.id}, 201)).request;
     const inbox = await call(b.token, "GET", "/notifications");
     assert.equal(inbox.notifications.some(n => n.type === "friend_request_received" && n.data.requestId === incoming.id), enabled);
+    if (enabled) {
+      const notice = inbox.notifications.find(n => n.data.requestId === incoming.id);
+      const unread = () => call(b.token, "GET", "/notifications?unread=true");
+      assert((await unread()).notifications.some(n => n.id === notice.id));
+      await call(b.token, "PATCH", `/notifications/${notice.id}`, { read: true });
+      const filtered = await unread();
+      assert(filtered.notifications.every(n => !n.read));
+      assert(!filtered.notifications.some(n => n.id === notice.id));
+      assert((await call(b.token, "GET", "/notifications")).notifications.some(n => n.id === notice.id && n.read));
+    }
     const requests = await call(b.token, "GET", "/friend-requests");
     assert(requests.requests.some(row => row.id === incoming.id && row.direction === "incoming"));
     await call(c.token, "DELETE", "/friend-requests/" + incoming.id);

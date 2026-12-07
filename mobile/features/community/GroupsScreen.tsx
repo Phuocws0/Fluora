@@ -1,12 +1,11 @@
 import { useLiveResource } from "./useLiveResource";
 import { useCallback, useState } from "react";
 import { router } from "expo-router";
-import { View } from "react-native";
+import { useWindowDimensions, View } from "react-native";
 import { community } from "./community.service";
 import {
   ActionState,
   Button,
-  Card,
   Copy,
   Editor,
   Empty,
@@ -19,6 +18,8 @@ import {
 } from "../shared/feature-ui";
 import { LocalizedTextInput as TextInput } from "../i18n/i18n";
 export default function GroupsScreen() {
+  const { width, fontScale } = useWindowDimensions();
+  const columns = width / Math.max(1, fontScale) >= 350;
   const [query, setQuery] = useState("");
   const [search, setSearch] = useState("");
   const [mine, setMine] = useState(false);
@@ -88,8 +89,9 @@ export default function GroupsScreen() {
           {!r.data.groups.length && (
             <Empty text="No matching groups. Create one to get started." />
           )}
-          {r.data.groups.map((g) => (
-            <Card key={g.id}>
+          <View style={{ flexDirection: columns ? "row" : "column", flexWrap: "wrap", gap: 10 }}>
+          {r.data.groups.map((g, i) => (
+            <View key={g.id} style={{ width: columns ? "48%" : "100%", borderRadius: 16, padding: 14, backgroundColor: i % 2 ? "#eaf4ff" : "#eaf8de" }}>
               <Heading translate={false}>{g.name}</Heading>
               <Copy translate={false}>{g.goal}</Copy>
               <Copy>
@@ -119,8 +121,9 @@ export default function GroupsScreen() {
                   />
                 )}
               </View>
-            </Card>
+            </View>
           ))}
+          </View>
         </>
       )}
       <Editor spec={editor} close={() => setEditor(null)} />
