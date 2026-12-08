@@ -41,7 +41,7 @@ export const community = {
   achievement: (achievementId: string) =>
     getJson<{ achievement: Achievement }>(`/achievements/${id(achievementId)}`),
   rewards: () => getJson<{ balance: number; rewards: Reward[] }>("/rewards"),
-  redeem: (rewardId: string, clientMutationId: string, sessionToken?: string | null) => postJson(`/rewards/${id(rewardId)}/redeem`, { clientMutationId }, undefined, sessionToken),
+  redeem: (rewardId: string, clientMutationId: string, sessionToken?: string | null) => postJson<{ redemption: Redemption; balance: number; replayed: boolean }>(`/rewards/${id(rewardId)}/redeem`, { clientMutationId }, undefined, sessionToken),
   redemptions: () => getJson<{ redemptions: Redemption[] }>("/redemptions"),
   cancelRedemption: (redemptionId: string) =>
     deleteJson(`/redemptions/${id(redemptionId)}`),

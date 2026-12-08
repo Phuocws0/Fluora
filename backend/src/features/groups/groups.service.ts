@@ -1,3 +1,5 @@
+import { randomUUID } from "node:crypto";
+import { notify } from "../community/notifications.service.js";
 import { prisma } from "../../db/prisma.js";
 import { isUniqueViolation } from "../../db/prisma-errors.js";
 import type { Prisma } from "../../generated/prisma/client.js";
@@ -111,6 +113,11 @@ export async function updateGroup(userId: string, groupId: string, input: GroupU
     if (ownerId && ownerId !== userId) {
       const target = await tx.groupMembership.findUnique({ where: { groupId_userId: { groupId, userId: ownerId } } });
       if (!target) throw new HttpError(400, "NOT_A_MEMBER", "The new owner must already be a member.");
+      await notify({
+        userId: ownerId, type: "group_ownership_transferred", title: "Group ownership transferred",
+        body: "You became the owner of a study group.", data: { groupId },
+        dedupeKey: `group-owner:${randomUUID()}`,
+      }, tx);
       await tx.groupMembership.update({ where: { id: target.id }, data: { role: "owner" } });
       await tx.groupMembership.update({ where: { groupId_userId: { groupId, userId } }, data: { role: "member" } });
     }

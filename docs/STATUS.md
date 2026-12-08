@@ -213,7 +213,7 @@ The League screen exposes Friends, Groups, Rewards, Notifications and Peer Revie
 
 Verified in the issue branch: mobile/backend typecheck, backend build, Android bundle export and 61 unit tests. The existing community acceptance suite executed 171 HTTP checks with PostgreSQL 17 and a real local Mailpit, including concurrent changes and backend restart. In the test environment the seed used the same TypeScript module via node --import tsx because the tsx CLI's IPC socket was unavailable. Docker-container restarts were not exercised.
 
-Native sign-off remains pending: capture all 19 Figma/app pairs at 390×844 and 360dp/large type, compare the supporting states, and repeat the cross-client flows on two devices. The baseline API supplies request/profile/quest/redemption references. It does not currently produce a group notification with a specified target contract.
+Native sign-off remains pending: capture all 19 Figma/app pairs at 390×844 and 360dp/large type, compare the supporting states, and repeat the cross-client flows on two devices. The baseline API supplies request/profile/quest/redemption references. The December 8 follow-up adds the group ownership transfer notification.
 
 ## Issue #67 post-merge acceptance follow-up
 
@@ -246,3 +246,7 @@ Grammar now opens the misconceptions section. Session restore requests tool/mode
 ### Issue #75 integration on 2026-12-08
 
 Reward tiles announce the price in the active language and expose the pending redemption retry to screen readers. The tile stays actionable when the original purchase used the remaining gems. Native and visual acceptance remains pending.
+
+### Issue #75 requirement review on December 8
+
+The League overview, group challenge, peer review and reward confirmation now connect to their downstream screens. Group ownership changes create an actionable notice for the new owner. The reward preview distinguishes a new charge from an unresolved purchase. Board tasks expose their actions on selection, and tap-to-place covers the board coordinate range. See the [requirement-by-requirement review and verification results](qa/issue-75-community-followup.md#december-8-implementation-review). Native device comparisons and final visual acceptance remain open.

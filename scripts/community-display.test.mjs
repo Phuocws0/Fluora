@@ -12,6 +12,7 @@ test("notifications resolve the concrete entity identified by the producer", () 
   for (const [type, data, kind, id] of [
     ["friend_request_received", { requestId: "request", userId: "sender" }, "request", "request"],
     ["friend_request_accepted", { userId: "friend" }, "profile", "friend"],
+    ["group_ownership_transferred", { groupId: "garden" }, "group", "garden"],
     ["friend_activity", { actorId: "learner" }, "profile", "learner"],
     ["reward_earned", { questId: "quest" }, "quest", "quest"],
     ["reward_redeemed", { redemptionId: "order", rewardId: "product" }, "redemption", "order"],

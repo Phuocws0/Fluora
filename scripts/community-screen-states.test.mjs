@@ -104,3 +104,22 @@ test("a sent-request link remains scoped to the acknowledged outgoing request", 
   assert.match(removed, /This request is no longer available/);
   assert.doesNotMatch(removed, /Casey/);
 });
+
+test("redemption preview uses the current price and balance, and does not subtract twice on retry", async () => {
+  const data = { rewards: [{ id: "r", name: "Freeze", description: "One day", affordable: true, costGems: 7 }],
+    balance: 23, redemptions: [], pendingKeys: new Map(), wallet: { transactions: [] } };
+  const preview = await renderScreen("RewardsScreen", "default", data, { rewardId: "r" });
+  assert.match(preview, /Balance after redemption.*16 gems/s);
+  data.pendingKeys.set("r", "pending");
+  const retry = await renderScreen("RewardsScreen", "default", data, { rewardId: "r" });
+  assert.match(retry, /Check the result of your previous redemption/);
+  assert.doesNotMatch(retry, /Balance after redemption/);
+  const missing = await renderScreen("RewardsScreen", "default", data, { rewardId: "removed" });
+  assert.match(missing, /This reward is no longer available/);
+});
+
+test("group plan continuation is available when peer review was opened from a room", async () => {
+  const data = { remaining: 0, submission: null };
+  assert.match(await renderScreen("PeerReviewScreen", "default", data, { groupId: "g" }), /Group plan/);
+  assert.doesNotMatch(await renderScreen("PeerReviewScreen", "default", data), /Group plan/);
+});
