@@ -1,12 +1,12 @@
 import { PreferenceModal as Modal } from "../../components/PreferenceModal";
 import { useCallback, useEffect, useState } from "react";
-import { Switch, View } from "react-native";
-import { useRouter } from "expo-router";
+import { Image, Switch, View } from "react-native";
+import { useFocusEffect, useRouter } from "expo-router";
 import { useAuth } from "../auth/AuthContext";
 import { getCourse, getCourses } from "../learning/learning.service";
 import { practiceApi } from "./practice.service";
-import { addDownload, cancelDownload, downloadError, downloadSnapshot, eraseDownloads, initializeDownloads, retryDownload, subscribeDownloads } from "./downloads";
-import { readPackage, STORAGE_LIMIT } from "./offline.storage";
+import { addDownload, cancelDownload, downloadError, downloadSnapshot, eraseDownloads, openDownload, initializeDownloads, retryDownload, subscribeDownloads } from "./downloads";
+import { STORAGE_LIMIT } from "./offline.storage";
 import type { DownloadEntry, DownloadKind, OfflinePackage } from "./offline.storage";
 import { ActionState, Button, Card, Empty, GardenSubtitle, PracticePage, ResourceState, Section, confirmAction, garden, s, useAction, useResource } from "./practice-ui";
 import { LocalizedText as Text } from "../i18n/i18n";
@@ -31,14 +31,28 @@ export function DownloadsScreen() {
   const local = useDownloads(owner), action = useAction(), catalog = useResource(loadCatalog);
   const [courseId, setCourseId] = useState(""), [includeMedia, setIncludeMedia] = useState(!settings?.lowBandwidth);
   const course = useResource(useCallback(() => courseId ? getCourse(courseId) : Promise.resolve(null), [courseId]));
+  const [details, setDetails] = useState<DownloadEntry | null>(null);
   const [opened, setOpened] = useState<OfflinePackage | null>(null);
+  const [watchId, setWatchId] = useState<string | null>(null);
+  const watched = local.entries.find(entry => entry.id === watchId);
+  useFocusEffect(useCallback(() => {
+    if (!watched || watched.status !== "completed") return;
+    let current = true;
+    void openDownload(owner, watched).then(data => {
+      if (current) { setDetails(watched); setOpened(data); setWatchId(null); }
+    }).catch(() => { if (current) setWatchId(null); }); // The queue row displays the validation error and Retry.
+    return () => { current = false; };
+  }, [owner, watched]));
   const used = local.entries.filter(e => e.status === "completed").reduce((sum, e) => sum + e.bytes, 0);
   const firstCourse = catalog.data?.courses[0];
-  const queue = (kind: DownloadKind, id: string, title: string) => void action.run(() => addDownload(owner, kind, id, title, includeMedia), "Added to your device queue.");
+  const queue = (kind: DownloadKind, id: string, title: string) => void action.run(async () => {
+    await addDownload(owner, kind, id, title, includeMedia);
+    setWatchId(`${kind}-${id}`);
+  }, "Added to your device queue.");
   const open = (entry: DownloadEntry) => void action.run(async () => {
-    const data = await readPackage(owner, entry.id);
-    if (data.story) router.push({ pathname: "/stories/[storyId]", params: { storyId: data.story.id, offline: "1" } });
-    else setOpened(data);
+    const data = await openDownload(owner, entry);
+    setDetails(entry);
+    setOpened(data);
   }, "");
   return <PracticePage title="Take your classroom with you" action={firstCourse ? { label: "Download course", onPress: () => queue("course", firstCourse.id, firstCourse.title), disabled: action.busy } : undefined}>
     <GardenSubtitle>Keep learning even with an unreliable connection.</GardenSubtitle>
@@ -65,6 +79,28 @@ export function DownloadsScreen() {
     {catalog.data?.courses.map(c => <Card key={c.id}><Text style={s.cardTitle} translate={false}>{c.title}</Text><View style={s.wrap}><Button label="Download course" disabled={action.busy} onPress={() => queue("course", c.id, c.title)} /><Button label="Choose unit / lesson" onPress={() => setCourseId(courseId === c.id ? "" : c.id)} /></View></Card>)}
     {courseId && <><ResourceState resource={course} />{course.data?.units.map(unit => <Card key={unit.id}><Button label={`Download unit: ${unit.title}`} onPress={() => queue("unit", unit.id, unit.title)} translateLabel={false} />{unit.lessons.map(lesson => <Button key={lesson.id} label={`↓ ${lesson.title}`} onPress={() => queue("lesson", lesson.id, lesson.title)} translateLabel={false} />)}</Card>)}</>}
     {catalog.data?.stories.map(story => <Button key={story.id} label={`Download story: ${story.title}`} onPress={() => queue("story", story.id, story.title)} translateLabel={false} />)}
-    {opened && <Modal visible onRequestClose={() => setOpened(null)}><PracticePage title={opened.course?.title ?? opened.unit?.title ?? "Downloaded lesson"} onBack={() => setOpened(null)} translateTitle={!opened.course && !opened.unit}><Button label="Close" onPress={() => setOpened(null)} />{opened.lessons.map(lesson => <Button key={lesson.id} label={lesson.title} onPress={() => { setOpened(null); router.push({ pathname: "/lesson/[lessonId]", params: { lessonId: lesson.id, offline: "1" } }); }} translateLabel={false} />)}</PracticePage></Modal>}
+    {opened && details && <Modal visible onRequestClose={() => setOpened(null)}>
+      <PracticePage title="Download complete" onBack={() => setOpened(null)}
+        action={{ label: "Back to practice", onPress: () => { setOpened(null); router.replace("/(tabs)/practice"); } }}>
+        <Image accessible={false} source={require("../../assets/fluora-flo-sprout.png")} style={{ alignSelf: "center", width: 104, height: 104 }} resizeMode="contain" />
+        <GardenSubtitle>Ready to learn anywhere</GardenSubtitle>
+        <Text style={s.cardTitle} translate={false}>{details.title}</Text>
+        <Card><Text style={s.label}>Downloaded size</Text><Text style={s.cardTitle}>{details.bytes.toLocaleString()} B</Text></Card>
+        <Card><Text style={s.label}>Available offline</Text><Text style={s.body} translate={false}>
+          {opened.story?.title ?? opened.lessons.map(lesson => lesson.title).join(" · ")}
+        </Text></Card>
+        <Text style={s.caption}>{details.includeMedia ? "With available media" : "Text-first"}</Text>
+        {opened.story && <Button primary label="Read offline" onPress={() => {
+          const storyId = opened.story!.id;
+          setOpened(null);
+          router.push({ pathname: "/stories/[storyId]", params: { storyId, offline: "1" } });
+        }} />}
+        {opened.lessons.map(lesson => <Button key={lesson.id} label={lesson.title} onPress={() => {
+          setOpened(null);
+          router.push({ pathname: "/lesson/[lessonId]", params: { lessonId: lesson.id, offline: "1" } });
+        }} translateLabel={false} />)}
+        <Button label="Close" onPress={() => setOpened(null)} />
+      </PracticePage>
+    </Modal>}
   </PracticePage>;
 }

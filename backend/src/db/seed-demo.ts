@@ -140,7 +140,7 @@ async function seedPracticeAndProfile(user: DemoUser) {
   for (const [index, story] of stories.slice(0, 3).entries()) {
     const paragraphs = (story.content as Prisma.JsonObject).paragraphs;
     const lastPosition = Array.isArray(paragraphs) ? Math.max(0, paragraphs.length - 1) : 0;
-    const data = { userId: user.id, storyId: story.id, position: user.key === "linh" ? Math.min(1, lastPosition) : lastPosition, completed: user.key !== "linh", updatedAt: dateAt(user.key === "an" ? index - 2 : 0, 4) };
+    const data = { userId: user.id, storyId: story.id, contentVersion: story.contentVersion, position: user.key === "linh" ? Math.min(1, lastPosition) : lastPosition, completed: user.key !== "linh", updatedAt: dateAt(user.key === "an" ? index - 2 : 0, 4) };
     await prisma.readingProgress.upsert({ where: { userId_storyId: { userId: user.id, storyId: story.id } }, create: data, update: { updatedAt: data.updatedAt } });
     await prisma.bookmark.upsert({ where: { userId_targetType_targetId: { userId: user.id, targetType: "story", targetId: story.id } }, create: { userId: user.id, targetType: "story", targetId: story.id, note: "Read this again and collect useful expressions.", tag: "practice" }, update: {} });
   }

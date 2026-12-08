@@ -240,6 +240,7 @@ model Bookmark {
 }
 
 model ReadingProgress {
+  contentVersion Int?
   id String @id @default(uuid()) @db.Uuid
   userId String @db.Uuid
   storyId String @db.Uuid

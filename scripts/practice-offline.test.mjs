@@ -4,6 +4,7 @@ import test from "node:test";
 import vm from "node:vm";
 import ts from "typescript";
 import { parseImport } from "../mobile/features/practice/import.ts";
+import { readingCondition, resumePosition } from "../mobile/features/practice/reader-progress.ts";
 import { parseReading } from "../mobile/features/practice/reading.ts";
 
 test("CSV imports preserve quoted commas, quotes, CRLF and multiline fields", () => {
@@ -29,11 +30,12 @@ test("reader parses article, dialogue, quote and challenge content without assum
   assert.equal(parsed.paragraphs[1].speaker, "Mia");
   assert.equal(parsed.paragraphs[2].quote, true);
   assert.deepEqual(parsed.questions[0].options, ["Mia"]);
-  assert.equal(parsed.challenge.lessonId, "lesson-1");
+  assert.deepEqual(parsed.challenge, { lessonId: "lesson-1", exerciseId: "exercise-1" });
+  assert.equal(parseReading({ challenge: { lessonId: "lesson-1" } }).challenge, null);
   assert.equal(parseReading(null).paragraphs.length, 0);
 });
 
-async function offlineRuntime({ holdMedia = false, mediaStatus = 200 } = {}) {
+async function offlineRuntime({ holdMedia = false, mediaStatus = 200, mediaBody = "local-audio-data", writeError } = {}) {
   const files = new Map(), directories = new Set();
   const transfers = [];
   const path = (...segments) => segments.map(p => typeof p === "string" ? p : p.uri).join("/").replace(/\/{2,}/g, "/");
@@ -56,7 +58,7 @@ async function offlineRuntime({ holdMedia = false, mediaStatus = 200 } = {}) {
       await new Promise(resolve => setImmediate(resolve));
       this.writeSync(value);
     }
-    writeSync(value) { assert.ok(this.exists, "create a file before writing"); files.set(this.uri, value); }
+    writeSync(value) { if (writeError && this.uri.endsWith("/content.json")) throw new Error(writeError); assert.ok(this.exists, "create a file before writing"); files.set(this.uri, value); }
     async text() { if (!this.exists) throw new Error("missing file"); return files.get(this.uri); }
     delete() { files.delete(this.uri); }
   }
@@ -67,7 +69,7 @@ async function offlineRuntime({ holdMedia = false, mediaStatus = 200 } = {}) {
       async cancelAsync() { this.cancelled = true; finish?.(undefined); },
       async downloadAsync() {
         const destination = new File(uri);
-        destination.create(); destination.writeSync("local-audio-data");
+        destination.create(); destination.writeSync(mediaBody);
         onProgress({ totalBytesWritten: destination.size, totalBytesExpectedToWrite: destination.size });
         return holdMedia ? new Promise(resolve => { finish = resolve; }) : { uri, status: mediaStatus };
       },
@@ -94,7 +96,7 @@ async function offlineRuntime({ holdMedia = false, mediaStatus = 200 } = {}) {
       const exports = specifier === "expo-file-system" ? { File, Directory, Paths: { document: "/documents" } }
         : specifier === "expo-file-system/legacy" ? { createDownloadResumable }
         : specifier.includes("learning.service") ? learning
-        : specifier.includes("practice.service") ? { practiceApi: { story: async id => ({ id, title: "Story", kind: "article", content: { paragraphs: ["Saved story"] } }) } }
+        : specifier.includes("practice.service") ? { practiceApi: { story: async id => ({ id, title: "Story", kind: "article", contentVersion: 3, content: { paragraphs: [{ text: "Saved story", audioUrl: "https://example.test/story.mp3" }] } }) } }
         : { ApiError };
       return new vm.SyntheticModule(Object.keys(exports), function () { for (const [key, value] of Object.entries(exports)) this.setExport(key, value); }, { context });
     });
@@ -221,4 +223,95 @@ test("offline session snapshots only restore for the matching token and logout r
   await api.clearAccessToken();
   assert.equal(await api.getAccessToken(), null);
   assert.equal(await api.loadSessionSnapshot("token-a"), null);
+});
+
+test("opening a damaged completed story enables retry and never opens a substitute", async () => {
+  const { api, files } = await offlineRuntime();
+  await api.addDownload("alice", "story", "one", "Story", false);
+  await until(api, "alice", entries => entries[0]?.status === "completed");
+  const path = "/documents/fluora-offline/alice/story-one/content.json";
+  const original = JSON.parse(files.get(path));
+  for (const bad of [{ ...original, story: { ...original.story, id: "other" } },
+    { ...original, story: { ...original.story, contentVersion: 4 } }, { ...original, version: 2 }, { ...original, owner: "bob" }, null]) {
+    if (bad) files.set(path, JSON.stringify(bad)); else files.delete(path);
+    await assert.rejects(api.offlineStory("alice", "one"));
+    assert.equal(api.downloadSnapshot("alice")[0].status, "failed");
+    await api.retryDownload("alice", "story-one");
+    await until(api, "alice", entries => entries[0]?.status === "completed");
+    assert.equal((await api.offlineStory("alice", "one")).id, "one");
+  }
+});
+
+test("ready media must exist inside its own package", async () => {
+  const { api, files } = await offlineRuntime();
+  await api.addDownload("alice", "lesson", "one", "Lesson", true);
+  await until(api, "alice", entries => entries[0]?.status === "completed");
+  const entry = api.downloadSnapshot("alice")[0];
+  files.delete("/documents/fluora-offline/alice/lesson-one/media-0.mp3");
+  await assert.rejects(api.openDownload("alice", entry), /media is missing/);
+  assert.equal(api.downloadSnapshot("alice")[0].status, "failed");
+});
+
+test("a successful HTTP response with empty media never marks the package ready", async () => {
+  const { api } = await offlineRuntime({ mediaBody: "" });
+  await api.addDownload("alice", "lesson", "one", "Lesson", true);
+  await until(api, "alice", entries => entries[0]?.status === "failed");
+  assert.equal(api.downloadSnapshot("alice")[0].bytes, 0);
+  assert.equal(await api.offlineLesson("alice", "one"), null);
+});
+
+test("offline reading keeps the story version and last server revision through retry", () => {
+  const draft = { completed: false, position: 2, dirty: true, contentVersion: 3, updatedAt: "2026-01-01T00:00:00.000Z" };
+  assert.deepEqual(readingCondition(draft), { contentVersion: 3, expectedUpdatedAt: draft.updatedAt });
+  assert.equal(resumePosition(draft, 3, 5), 2);
+  assert.equal(resumePosition(draft, 4, 5), 0);
+  assert.throws(() => readingCondition({ ...draft, contentVersion: undefined }), /no story version/);
+});
+
+test("grading uses published indices even with filtered entries or duplicate choices", () => {
+  const parsed = parseReading({ paragraphs: [null, "Evidence"], comprehension: [null,
+    { question: "Which?", options: [123, "Same", "Same"] }] });
+  assert.equal(parsed.paragraphs[0].sourceIndex, 1);
+  assert.equal(parsed.questions[0].sourceIndex, 1);
+  assert.deepEqual(parsed.questions[0].optionIndices, [1, 2]);
+});
+
+test("story packages use local media only and text-only stories never start a transfer", async () => {
+  const { api, transfers } = await offlineRuntime();
+  await api.addDownload("alice", "story", "one", "Story", false);
+  await until(api, "alice", entries => entries[0]?.status === "completed");
+  assert.equal(transfers.length, 0);
+  assert.equal((await api.offlineStory("alice", "one")).content.paragraphs[0].audioUrl, undefined);
+  await api.addDownload("bob", "story", "one", "Story", true);
+  await until(api, "bob", entries => entries[0]?.status === "completed");
+  assert.equal(transfers.length, 1);
+  assert.match((await api.offlineStory("bob", "one")).content.paragraphs[0].audioUrl, /bob\/story-one\/media-0.mp3$/);
+});
+
+test("a package write failure leaves no ready content or partial files", async () => {
+  for (const writeError of ["Storage full", "Permission denied"]) {
+    const { api, files } = await offlineRuntime({ writeError });
+    await api.addDownload("alice", "story", "one", "Story", true);
+    await until(api, "alice", entries => entries[0]?.status === "failed");
+    assert.equal(api.downloadSnapshot("alice")[0].bytes, 0);
+    assert.equal(await api.offlineStory("alice", "one"), null);
+    assert.ok(![...files.keys()].some(key => key.includes("/story-one/")));
+  }
+});
+
+test("a removed package is marked failed when the device library is reopened", async () => {
+  const { api, storage, files } = await offlineRuntime();
+  await api.addDownload("alice", "story", "one", "Story", true);
+  await until(api, "alice", entries => entries[0]?.status === "completed");
+  files.delete("/documents/fluora-offline/alice/story-one/content.json");
+  const [entry] = await storage.loadManifest("alice");
+  assert.equal(entry.status, "failed");
+  assert.equal(entry.progress, 0);
+  assert.match(entry.error, /Retry/);
+});
+
+test("a malformed queue row cannot be opened as another download", async () => {
+  const { storage } = await offlineRuntime();
+  storage.saveManifest("alice", [{ id: "story-one", targetId: "other", kind: "story", status: "completed", bytes: 100, progress: 100 }]);
+  await assert.rejects(storage.loadManifest("alice"), /index is damaged/);
 });

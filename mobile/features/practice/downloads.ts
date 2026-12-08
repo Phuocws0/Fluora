@@ -18,7 +18,10 @@ export async function initializeDownloads(owner: string) {
   if (!initialized.has(owner)) initialized.set(owner, (async () => {
     const entries = await loadManifest(owner);
     // A process restart interrupted these requests; retain them for an explicit retry.
-    publish(owner, entries.map(e => ["queued", "downloading"].includes(e.status) ? { ...e, status: "failed" as const, error: "Download interrupted. Tap Retry.", progress: 0 } : e));
+    for (const entry of entries) {
+      if (entry.status === "downloading" || entry.status === "queued") removePackage(owner, entry.id);
+    }
+    publish(owner, entries.map(e => ["queued", "downloading"].includes(e.status) ? { ...e, status: "failed" as const, error: "Download interrupted. Tap Retry.", progress: 0, bytes: 0 } : e));
   })());
   try { await initialized.get(owner); } catch (cause) { initialized.delete(owner); throw cause; }
 }
@@ -36,7 +39,7 @@ export async function addDownload(owner: string, kind: DownloadKind, targetId: s
 export async function cancelDownload(owner: string, id: string, remove = false) {
   await initializeDownloads(owner);
   if (remove) publish(owner, downloadSnapshot(owner).filter(e => e.id !== id));
-  else update(owner, id, { status: "cancelled", error: null });
+  else update(owner, id, { status: "cancelled", error: null, progress: 0, bytes: 0 });
   await activeTasks.get(`${owner}:${id}`)?.cancelAsync();
   removePackage(owner, id);
 }
@@ -91,7 +94,13 @@ async function runDownloads(owner: string) {
           const file = new File(packageDir(owner, job.id), `media-${index}.${extension}`);
           // The legacy entry point still provides transfer progress and cancellation.
           const task = createDownloadResumable(url, file.uri, {}, progress => {
-            if (valid()) update(owner, job.id, { bytes: mediaBytes + progress.totalBytesWritten, progress: 70 + Math.round((index + (progress.totalBytesExpectedToWrite > 0 ? progress.totalBytesWritten / progress.totalBytesExpectedToWrite : 0)) / urls.length * 25) });
+            if (!valid()) return;
+            const fraction = progress.totalBytesExpectedToWrite > 0 ? Math.min(1, progress.totalBytesWritten / progress.totalBytesExpectedToWrite) : 0;
+            const bytes = mediaBytes + progress.totalBytesWritten;
+            const percent = 70 + Math.round((index + fraction) / urls.length * 25);
+            // A restart retries the transfer. Persist its final size, not every progress event.
+            states.set(owner, downloadSnapshot(owner).map(item => item.id === job.id ? { ...item, bytes, progress: percent } : item));
+            listeners.forEach(fn => fn());
           });
           activeTasks.set(`${owner}:${job.id}`, task);
           try {
@@ -103,6 +112,7 @@ async function runDownloads(owner: string) {
             // Also removes the legacy progress listener after success or failure.
             await task.cancelAsync();
           }
+          if (!file.exists || file.size <= 0) throw new Error("Downloaded media is missing or empty. Download it again.");
           mediaBytes += file.size;
           data.media[url] = file.uri;
           if (!valid()) break;
@@ -114,7 +124,7 @@ async function runDownloads(owner: string) {
         const bytes = savePackage(owner, job.id, data) + mediaBytes;
         const used = downloadSnapshot(owner).filter(e => e.status === "completed").reduce((sum, e) => sum + e.bytes, 0);
         if (used + bytes > STORAGE_LIMIT) throw new Error("The 200 MB local library limit was reached. Remove a download first.");
-        update(owner, job.id, { status: "completed", progress: 100, bytes });
+        update(owner, job.id, { status: "completed", progress: 100, bytes, contentVersion: data.story?.contentVersion });
       } catch (cause) {
         removePackage(owner, job.id);
         if (valid()) update(owner, job.id, { status: "failed", progress: 0, bytes: 0, error: cause instanceof Error ? cause.message : "Could not download this content." });
@@ -122,14 +132,31 @@ async function runDownloads(owner: string) {
     }
   } finally { running.delete(owner); }
 }
+export async function openDownload(owner: string, entry: DownloadEntry) {
+  try {
+    const data = await readPackage(owner, entry.id);
+    if (data.story && (!data.story.content || (entry.contentVersion !== undefined && entry.contentVersion !== data.story.contentVersion))) {
+      throw new Error("This download is incompatible. Download it again.");
+    }
+    if (entry.includeMedia && [...mediaUrls(data)].some(url => !data.media[url])) {
+      throw new Error("Downloaded media is missing or empty. Download it again.");
+    }
+    return data;
+  } catch (cause) {
+    if (downloadSnapshot(owner).some(e => e.id === entry.id && e.revision === entry.revision && e.status === "completed")) {
+      update(owner, entry.id, { status: "failed", progress: 0, error: cause instanceof Error ? cause.message : "Download files are missing." });
+    }
+    throw cause;
+  }
+}
 export async function offlineLesson(owner: string, lessonId: string) {
   await initializeDownloads(owner);
   for (const entry of downloadSnapshot(owner).filter(e => e.status === "completed" && e.kind !== "story")) {
     try {
-      const data = await readPackage(owner, entry.id);
+      const data = await openDownload(owner, entry);
       const lesson = data.lessons.find(l => l.id === lessonId);
       if (lesson) return { ...lesson, exercises: lesson.exercises.map(e => ({ ...e, content: replaceMedia(e.content, data.media) })) };
-    } catch (cause) { update(owner, entry.id, { status: "failed", error: cause instanceof Error ? cause.message : "Download files are missing." }); }
+    } catch { /* Another completed package may contain this lesson. */ }
   }
   return null;
 }
@@ -137,13 +164,8 @@ export async function offlineStory(owner: string, storyId: string) {
   await initializeDownloads(owner);
   const entry = downloadSnapshot(owner).find(e => e.status === "completed" && e.kind === "story" && e.targetId === storyId);
   if (!entry) return null;
-  try {
-    const data = await readPackage(owner, entry.id);
-    return data.story ? { ...data.story, content: replaceMedia(data.story.content, data.media) } : null;
-  } catch (cause) {
-    update(owner, entry.id, { status: "failed", error: cause instanceof Error ? cause.message : "Download files are missing." });
-    throw cause;
-  }
+  const data = await openDownload(owner, entry);
+  return data.story ? { ...data.story, content: replaceMedia(data.story.content, data.media) } : null;
 }
 function replaceMedia(value: unknown, urls: Record<string, string>): unknown {
   if (typeof value === "string") return urls[value] ?? value;

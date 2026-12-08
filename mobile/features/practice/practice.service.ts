@@ -1,5 +1,5 @@
-import { deleteJson, getJson, patchJson, postJson, putJson } from "../../services/api";
-import type { Bookmark, CardInput, Deck, DictionaryEntry, ImportMapping, ImportPreview, ImportRow, PracticeSummary, ReadingProgress, ReviewItem, Story, StorySummary, Tool, ToolSession, WordCard, WritingDraft, WritingReview, WritingVersion } from "./practice.types";
+import { apiBaseUrl, deleteJson, getJson, patchJson, postJson, putJson } from "../../services/api";
+import type { ReadingCondition, ComprehensionResult, Bookmark, CardInput, Deck, DictionaryEntry, ImportMapping, ImportPreview, ImportRow, PracticeSummary, ReadingProgress, ReviewItem, Story, StorySummary, Tool, ToolSession, WordCard, WritingDraft, WritingReview, WritingVersion } from "./practice.types";
 
 export const practiceApi = {
   summary: () => getJson<PracticeSummary>("/practice"),
@@ -30,10 +30,23 @@ export const practiceApi = {
   deleteReview: (id: string) => deleteJson<{ deleted: boolean }>(`/practice/review-items/${id}`),
   answerReview: (id: string, correct: boolean, clientMutationId?: string, token?: string | null) => postJson<{ result: { correct: boolean }; nextReviewAt: string }>(`/practice/review-items/${id}/answers`, { correct, clientMutationId }, undefined, token),
   stories: async () => (await getJson<{ stories: StorySummary[] }>("/stories")).stories,
-  story: async (id: string) => (await getJson<{ story: Story }>(`/stories/${id}`)).story,
+  story: async (id: string) => {
+    const { story } = await getJson<{ story: Story }>(`/stories/${id}`);
+    const content = story.content;
+    if (typeof content !== "object" || !content || !("paragraphs" in content) || !Array.isArray(content.paragraphs)) return story;
+    const paragraphs = content.paragraphs.map(row => {
+      if (typeof row?.audioUrl === "string" && row.audioUrl.startsWith("/media/stories/")) {
+        return { ...row, audioUrl: new URL(row.audioUrl, apiBaseUrl).href };
+      }
+      return row;
+    });
+    return { ...story, content: { ...content, paragraphs } };
+  },
+  checkComprehension: async (id: string, contentVersion: number, questionIndex: number, optionIndex: number, paragraphIndex: number) =>
+    (await postJson<{ session: { result: ComprehensionResult } }>(`/stories/${id}/comprehension`, { contentVersion, questionIndex, optionIndex, paragraphIndex })).session.result,
   reading: async (id: string) => (await getJson<{ progress: ReadingProgress | null }>(`/stories/${id}/progress`)).progress,
-  saveReading: (id: string, position: number, completed: boolean) => putJson<{ progress: ReadingProgress }>(`/stories/${id}/progress`, { position, completed }),
-  resetReading: (id: string) => deleteJson<{ deleted: boolean }>(`/stories/${id}/progress`),
+  saveReading: (id: string, position: number, completed: boolean, condition?: ReadingCondition, token?: string | null) => putJson<{ progress: ReadingProgress }>(`/stories/${id}/progress`, { position, completed, ...condition }, token),
+  resetReading: (id: string, condition?: ReadingCondition, token?: string | null) => deleteJson<{ deleted: boolean }>(`/stories/${id}/progress`, condition, token),
   bookmarks: async (token?: string) => (await getJson<{ bookmarks: Bookmark[] }>("/bookmarks", token)).bookmarks,
   bookmark: (targetType: "story" | "word", targetId: string, token?: string) => postJson<{ bookmark: Bookmark }>("/bookmarks", { targetType, targetId }, undefined, token),
   editBookmark: (id: string, note: string | null, tag: string | null) => patchJson<{ bookmark: Bookmark }>(`/bookmarks/${id}`, { note, tag }),

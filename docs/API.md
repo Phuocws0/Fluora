@@ -237,8 +237,11 @@ Recording Studio captures audio locally on the device. The demo answer may inclu
 | `GET /api/stories` | Implemented | Story library → `{stories:[...]}` | `500` |
 | `GET /api/stories/:storyId` | Implemented | Read a story/article/dialogue and comprehension tree → `{story}` | `404` |
 | `GET /api/stories/:storyId/progress` | Implemented | Read this learner's position for a published story → `{progress}` | `401`, `404` |
-| `PUT /api/stories/:storyId/progress` | Implemented | Create/update position or completion; `{position,completed?}` → `{progress}` | `400`, `401`, `404` |
-| `DELETE /api/stories/:storyId/progress` | Implemented | Reset this learner's reading position → `{deleted:true}` | `401`, `404` |
+| `PUT /api/stories/:storyId/progress` | Implemented | Create/update position or completion with optional version preconditions → `{progress}` | `400`, `401`, `404`, `409` |
+| `DELETE /api/stories/:storyId/progress` | Implemented | Reset this learner's reading position with optional version preconditions → `{deleted:true}` | `400`, `401`, `404`, `409` |
+
+Story details include `contentVersion` and zero-based `gradedQuestions` indices. Answer keys stay on the server. Progress PUT accepts `{position,completed?}`. Version-aware clients include `contentVersion` and `expectedUpdatedAt` together in PUT or DELETE bodies. Use the timestamp from the last GET or null for a new record. A stale version or conflicting position returns 409. Replaying a write that already produced the requested state is safe.
+
 
 Practice, review, vocabulary, bookmark, and reading mutations are scoped to the authenticated learner. Due counts combine due custom review items with recurring mistakes derived from that learner's immutable answer history. Review outcomes append to `review_outcomes`; successful recall schedules the next review in 24 hours and an incorrect recall in 10 minutes. Mistakes can be dismissed/restored without editing their source answers. The current demo dictionary and study-tool responses are intentionally small curated datasets. Story content may include a `challenge` with a seeded `exerciseId`; clients submit its answer through `POST /api/exercises/:exerciseId/answers`, reusing the core learning API instead of adding a story-specific answer route.
 
