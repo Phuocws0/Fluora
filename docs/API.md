@@ -387,11 +387,11 @@ Challenge progress is derived from lesson XP or completed lessons inside the cha
 | `GET /api/study-groups/:groupId/plan/tasks` | Implemented | Members read tasks by lane (`todo`, `doing`, `done`) and order → `{tasks:[{id,title,lane,order,createdBy,createdAt,updatedAt,canEdit,canDelete}]}` | `401`, `403`, `404` |
 | `POST /api/study-groups/:groupId/plan/tasks` | Implemented | Add a task; `{title (1–120),lane?}` → `201 {task}` | `400`, `401`, `403`, `404` |
 | `PATCH /api/study-groups/:groupId/plan/tasks/:taskId` | Implemented | Any member moves a task (`lane`, `order`); renaming needs its creator or the owner → `{task}` | `400`, `401`, `403 AUTHOR_ONLY`, `404` |
-| `DELETE /api/study-groups/:groupId/plan/tasks/:taskId` | Implemented | Creator or owner removes a task → `{deleted:true}` | `400`, `401`, `403`, `404` |
+| `DELETE /api/study-groups/:groupId/plan/tasks/:taskId` | Implemented | Creator or owner removes a task; optional JSON body `{expectedVersion}` → `{deleted:true}` | `400`, `401`, `403`, `404`, `409 STALE_VERSION` |
 | `GET /api/study-groups/:groupId/whiteboard/notes` | Implemented | Members read shared notes → `{notes:[{id,text,x,y,color,author,createdAt,updatedAt,canEdit,canDelete}]}` | `401`, `403`, `404` |
 | `POST /api/study-groups/:groupId/whiteboard/notes` | Implemented | Add a note; `{text (1–280),x?,y? (0–4000),color?:"yellow"\|"green"\|"blue"\|"pink"}` → `201 {note}` | `400`, `401`, `403`, `404` |
 | `PATCH /api/study-groups/:groupId/whiteboard/notes/:noteId` | Implemented | Edit/move own note (`text`, `x`, `y`, `color`) → `{note}` | `400`, `401`, `403 AUTHOR_ONLY`, `404` |
-| `DELETE /api/study-groups/:groupId/whiteboard/notes/:noteId` | Implemented | Author or owner removes a note → `{deleted:true}` | `400`, `401`, `403`, `404` |
+| `DELETE /api/study-groups/:groupId/whiteboard/notes/:noteId` | Implemented | Author or owner removes a note; optional JSON body `{expectedVersion}` → `{deleted:true}` | `400`, `401`, `403`, `404`, `409 STALE_VERSION` |
 
 Group, room, challenge, and poll administration requires the relevant owner/host role. Members may change only their own records; `canEdit`/`canDelete`/`myRole`/`isHost` in responses tell mobile which controls to show. Private groups return `404` to non-members; public groups return `403 NOT_A_MEMBER` for member-only actions. There is no real-time delivery: mobile refreshes room messages and polls by request.
 

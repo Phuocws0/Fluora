@@ -250,3 +250,9 @@ Reward tiles announce the price in the active language and expose the pending re
 ### Issue #75 requirement review on December 8
 
 The League overview, group challenge, peer review and reward confirmation now connect to their downstream screens. Group ownership changes create an actionable notice for the new owner. The reward preview distinguishes a new charge from an unresolved purchase. Board tasks expose their actions on selection, and tap-to-place covers the board coordinate range. See the [requirement-by-requirement review and verification results](qa/issue-75-community-followup.md#december-8-implementation-review). Native device comparisons and final visual acceptance remain open.
+
+### Issue #75 concurrent updates
+
+Manual refresh after a mutation waits for a read started after the mutation. Concurrent callers share that follow-up. Revoked access clears the view and suppresses queued reads. Notification and discussion pagination retain the first copy of an overlapping row and stop at a repeated cursor. Task and whiteboard deletion confirmations submit the displayed version so a concurrent edit survives a stale confirmation.
+
+Verification on this branch passed 139 unit/render tests, 233 real HTTP checks with PostgreSQL and Mailpit, workspace type checks, backend build and Android bundle export. Native visual and two-device acceptance remain open in the issue inventory.

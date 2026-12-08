@@ -93,12 +93,13 @@ export async function updateTask(userId: string, groupId: string, taskId: string
     return { task: toTask(await db.groupPlanTask.findUniqueOrThrow({ where: { id: taskId }, select: taskSelect }),userId,access) };
   });
 }
-export async function deleteTask(userId: string, groupId: string, taskId: string) {
+export async function deleteTask(userId: string, groupId: string, taskId: string, expectedVersion?: number) {
   return withGroupMutation(groupId, async db => {
     const access = await loadGroupForMember(groupId,userId,db);
     const task = await db.groupPlanTask.findFirst({ where: { id: taskId, groupId } });
     if (!task) throw new HttpError(404,"NOT_FOUND","Task not found.");
     if (task.createdById !== userId && !access.isOwner) throw new HttpError(403,"AUTHOR_ONLY","Only the task creator or the group owner can delete it.");
+    assertVersion(task.version, expectedVersion);
     await db.groupPlanTask.delete({ where: { id: taskId } });
     await normalizeLane(db,groupId,task.lane);
     return { deleted: true };
@@ -130,12 +131,13 @@ export async function updateNote(userId: string, groupId: string, noteId: string
     return { note: toNote(updated,userId,access) };
   });
 }
-export async function deleteNote(userId: string, groupId: string, noteId: string) {
+export async function deleteNote(userId: string, groupId: string, noteId: string, expectedVersion?: number) {
   return withGroupMutation(groupId, async db => {
     const access = await loadGroupForMember(groupId,userId,db);
     const note = await db.whiteboardNote.findFirst({ where: { id: noteId, groupId } });
     if (!note) throw new HttpError(404,"NOT_FOUND","Note not found.");
     if (note.authorId !== userId && !access.isOwner) throw new HttpError(403,"AUTHOR_ONLY","Only the author or owner can delete this note.");
+    assertVersion(note.version, expectedVersion);
     await db.whiteboardNote.delete({ where: { id: noteId } });
     return { deleted: true };
   });

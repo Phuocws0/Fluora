@@ -5,6 +5,7 @@ import { AppState } from "react-native";
 import { getAccessToken } from "../../services/session";
 import { ApiError } from "../../services/api";
 import { failure } from "../shared/feature-ui";
+import { readLivePages } from "./live-pages";
 import { createRefreshLoop } from "./refresh-loop";
 
 /** Poll only the focused foreground screen. Old room/account generations cannot populate new UI. */
@@ -41,16 +42,14 @@ export function useLiveResource<T>(load: () => Promise<T>) {
 /** Refresh every loaded page, not just the head, so polling doesn't collapse pagination. */
 export function useLivePages<P extends { items: { id: string }[]; nextBefore: string | null }>(load: (cursor?: string | null) => Promise<P>) {
   const pager = useMemo(() => ({ depth: 1 }),[load]);
-  const resource = useLiveResource(useCallback(async () => {
-    const head = await load();
-    let cursor = head.nextBefore;
-    const items = new Map(head.items.map(item => [item.id,item]));
-    for (let page=1;page<pager.depth && cursor;page++) {
-      const next = await load(cursor);
-      for (const item of next.items) items.set(item.id,item);
-      cursor = next.nextBefore;
-    }
-    return { ...head, items: [...items.values()] as P["items"], nextBefore: cursor };
-  },[load,pager]));
-  return { ...resource, loadMore: async () => { pager.depth++; await resource.refresh(); } };
+  const resource = useLiveResource(useCallback(() => readLivePages(load, pager.depth), [load, pager]));
+  return {
+    ...resource,
+    loadMore: async () => {
+      if (!resource.data?.nextBefore) return;
+      // Multiple taps, or a retry after a failed page, request the same depth.
+      pager.depth = resource.data.pagesRead + 1;
+      await resource.refresh();
+    },
+  };
 }

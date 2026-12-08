@@ -204,8 +204,11 @@ export default function BoardScreen({ groupId }: { groupId: string }) {
                               selected.title,
                               () =>
                                 void a.run(async () => {
-                                  await community.deleteTask(groupId, selected.id);
-                                  await r.refresh();
+                                  try {
+                                    await community.deleteTask(groupId, selected.id, selected.version);
+                                  } finally {
+                                    await r.refresh();
+                                  }
                                 }),
                             )
                           }
@@ -282,8 +285,11 @@ export default function BoardScreen({ groupId }: { groupId: string }) {
                         n.text,
                         () =>
                           void a.run(async () => {
-                            await community.deleteNote(groupId, n.id);
-                            await r.refresh();
+                            try {
+                              await community.deleteNote(groupId, n.id, n.version);
+                            } finally {
+                              await r.refresh();
+                            }
                           }),
                       )
                     }

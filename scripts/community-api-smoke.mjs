@@ -360,6 +360,19 @@ try {
   await call(b.token,"PATCH",`${gp}/whiteboard/notes/${note.id}`,{x:240,y:360,expectedVersion:note.version});
   await call(b.token,"PATCH",`${gp}/whiteboard/notes/${note.id}`,{text:"stale",expectedVersion:note.version},409);
 
+  for (const [path, oldVersion] of [
+    [`${gp}/plan/tasks/${move.id}`, move.version],
+    [`${gp}/whiteboard/notes/${note.id}`, note.version],
+  ]) {
+    const conflict = await call(a.token, "DELETE", path, { expectedVersion: oldVersion }, 409);
+    assert.equal(conflict.error.code, "STALE_VERSION");
+    await call(a.token, "DELETE", path, { expectedVersion: 0 }, 400);
+  }
+  const disposableTask = (await call(a.token, "POST", `${gp}/plan/tasks`, { title: "Remove this task" }, 201)).task;
+  const disposableNote = (await call(a.token, "POST", `${gp}/whiteboard/notes`, { text: "Remove this note" }, 201)).note;
+  await call(b.token, "DELETE", `${gp}/whiteboard/notes/${disposableNote.id}`, { expectedVersion: disposableNote.version + 1 }, 403);
+  await call(a.token, "DELETE", `${gp}/plan/tasks/${disposableTask.id}`, { expectedVersion: disposableTask.version });
+  await call(a.token, "DELETE", `${gp}/whiteboard/notes/${disposableNote.id}`);
   const poll=(await call(a.token,"POST",`${rp}/polls`,{question:"Choose a topic",choices:["Travel","Food"]},201)).poll;
   const votes=await Promise.all([raw(b.token,"POST",`${rp}/polls/${poll.id}/votes`,{choiceId:poll.choices[0].id}),raw(b.token,"POST",`${rp}/polls/${poll.id}/votes`,{choiceId:poll.choices[1].id})]);
   assert.deepEqual(votes.map(r=>r.status).sort(),[201,409]);
