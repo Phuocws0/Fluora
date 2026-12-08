@@ -4,6 +4,9 @@ let selectedLanguage: AppLanguage = "en";
 
 /** UI copy only. Course, exercise, story, and learner-authored content stays as stored. */
 const VI: Record<string, string> = {
+  "Cancel changes": "Hủy thay đổi",
+  "Load lesson audio": "Tải âm thanh bài học",
+  "Photo access was denied. Allow access in device settings or paste a link.": "Quyền truy cập ảnh đã bị từ chối. Hãy cấp quyền trong cài đặt thiết bị hoặc dán liên kết.",
   "Loading downloads…": "Đang tải danh sách tải xuống…",
   "Downloaded content on this device": "Nội dung đã tải trên thiết bị",
   "Storage used by this account’s completed downloads. Network data savings are not measured.": "Dung lượng các mục tài khoản này đã tải xong. Ứng dụng chưa đo lượng dữ liệu mạng tiết kiệm được.",

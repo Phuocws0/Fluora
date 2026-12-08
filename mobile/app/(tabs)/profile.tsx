@@ -4,6 +4,7 @@ import { Image, StyleSheet, View } from "react-native";
 import { ScreenContainer } from "../../components/ScreenContainer";
 import { ResourceState, useResource } from "../../features/shared/feature-ui";
 import { getHomeSummary, getWeeklyLearningAnalytics } from "../../features/learning/activity.service";
+import { COMPANIONS } from "../../features/profile/companions";
 import { profileService } from "../../features/profile/service";
 import { font, GardenButton, ProfileAuthGate } from "../../features/profile/garden-ui";
 import { useAuth } from "../../features/auth/AuthContext";
@@ -23,12 +24,13 @@ function ProfileLink({ title, subtitle, onPress, featured = false, last = false 
 }
 
 function Home() {
-  const { user, offlineSession, refreshSession } = useAuth();
+  const { user, settings, offlineSession, refreshSession } = useAuth();
   const resource = useResource(profileService.profile);
   const progress = useResource(profileService.progress);
   const home = useResource(getHomeSummary);
   const weekly = useResource(getWeeklyLearningAnalytics);
   const learnerName = resource.data?.displayName || user?.displayName || "My profile";
+  const companion = COMPANIONS.find(option => option.id === settings?.floCompanion);
   const weeklyXp = weekly.data?.summary.xp;
   const learningLanguage = home.data?.course?.language;
   const learningLevel = home.data?.course?.level;
@@ -41,7 +43,7 @@ function Home() {
       void resource.refresh().then(connected => {
         if (!connected) return;
         if (offlineSession) void refreshSession();
-        router.navigate("/(tabs)/learn");
+        void Promise.all([home.refresh(), progress.refresh(), weekly.refresh()]);
       });
     }} />;
   }
@@ -57,9 +59,13 @@ function Home() {
     <ResourceState resource={progress} />
     <ResourceState resource={weekly} />
     {resource.data && <>
-      <View style={styles.hero}>
+      <View style={[styles.hero, companion && { backgroundColor: companion.bgColor }]}>
         <Image source={require("../../assets/profile-sprout.png")} style={styles.mascot} resizeMode="contain" accessibilityLabel="Flo, the Fluora garden mascot" />
       </View>
+      {companion && <Pressable accessibilityRole="button" onPress={() => go("goals")} style={{ flexDirection: "row", alignItems: "center", gap: 8, minHeight: 44 }}>
+        <Ionicons name={companion.icon} color={companion.color} size={20} />
+        <Text style={styles.rowTitle}>{companion.name}</Text>
+      </Pressable>}
       <View style={styles.stats}>
         <View style={styles.stat}><Text style={styles.statValue}>{progress.data ? `${progress.data.currentStreak} days` : "—"}</Text><Text style={styles.statLabel}>Current streak</Text></View>
         <View style={styles.stat}><Text style={styles.statValue}>{weeklyXp?.toLocaleString() ?? "—"}</Text><Text style={styles.statLabel}>Weekly XP</Text></View>

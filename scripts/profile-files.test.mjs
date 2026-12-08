@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { screenshotData, shareExport } from "../mobile/features/profile/support-files.ts";
+import { pickerErrorMessage, screenshotData, shareExport } from "../mobile/features/profile/support-files.ts";
 
 test("picker accepts the exact attachment limit, rejects unreadable and oversized images", () => {
   const limit = 5 * 1024 * 1024;
@@ -28,4 +28,10 @@ test("export files are removed after sharing, a partial write, or dismissal with
     assert.equal(file.exists, failure === "delete");
     assert.equal(shared, failure !== "write");
   }
+});
+
+test("denied photo and camera access retain actionable alternatives; launch errors remain distinct", () => {
+  assert.match(pickerErrorMessage("photos", { code: "ERR_MISSING_PERMISSION" }), /Photo access was denied/);
+  assert.match(pickerErrorMessage("camera", { code: "E_UNAUTHORIZED" }), /Camera access was denied/);
+  assert.match(pickerErrorMessage("photos", new Error("picker failed")), /Could not open your photos/);
 });

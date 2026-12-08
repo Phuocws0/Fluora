@@ -15,6 +15,7 @@ import { font, garden, GardenCaption, GardenCard, GardenSubtitle, Page } from ".
 import { formatUiDate, LocalizedAlert as Alert, LocalizedPressable as Pressable, LocalizedSwitch as Switch, LocalizedText as Text, LocalizedTextInput as TextInput, useAppLanguage } from "../i18n/i18n";
 
 import { useFormBack } from "./use-form-back";
+import { COMPANIONS } from "./companions";
 import { breakClock } from "./learning-preferences";
 
 const ink = "#20352B";
@@ -153,6 +154,9 @@ function EditProfile() {
       <GardenCard><Text style={{ color: ink, fontFamily: font.bold, fontSize: 12 }}>Email address</Text><Text style={{ color: garden.muted, fontFamily: font.body, fontSize: 16, marginTop: 4 }} translate={false}>{resource.data.email}</Text></GardenCard>
       <GardenCard tint={garden.blue}><Text style={{ color: green, fontFamily: font.bold, fontSize: 15 }}>ABOUT ME</Text><TextInput style={{ color: garden.muted, fontFamily: font.body, fontSize: 14, minHeight: 70, textAlignVertical: "top", marginTop: 8 }} accessibilityLabel="About me" multiline maxLength={160} value={bio} editable={!action.busy} onChangeText={value => change("bio", value)} placeholder="What are you learning for?" /></GardenCard>
       <GardenCaption>PHOTO LINK</GardenCaption><TextInput ref={photoInput} style={ui.input} accessibilityLabel="Photo URL" maxLength={500} autoCapitalize="none" keyboardType="url" value={avatar} editable={!action.busy} onChangeText={value => change("avatarUrl", value)} placeholder="https://..." />
+      {dirty && <Button label="Cancel changes" disabled={action.busy} onPress={() => {
+        setEdits({}); setValidation(""); action.reset();
+      }} />}
       {!!validation && <Text style={ui.error}>{validation}</Text>}<ActionState action={action} />
     </>}
   </Page>;
@@ -424,11 +428,14 @@ function Preferences({ section }: { section: string }) {
       {section === "goals" && <><Text style={ui.text}>Set your personal learning targets and companion.</Text>
         <Choice title="Daily learning goal" value={String(draft.dailyGoalMinutes ?? "none")} choices={minuteChoices(draft.dailyGoalMinutes, [5, 10, 15, 20, 30, 45, 60])} onChange={v => set("dailyGoalMinutes", v === "none" ? null : Number(v))} />
         <Choice title="Daily time budget" value={String(draft.dailyTimeBudgetMinutes ?? "none")} choices={minuteChoices(draft.dailyTimeBudgetMinutes, [5, 10, 15, 20, 30, 60])} onChange={v => set("dailyTimeBudgetMinutes", v === "none" ? null : Number(v))} />
-        <Choice title="Flo Companion" value={draft.floCompanion ?? "none"} choices={[{ value: "none", label: "None" }, { value: "flo-sprout", label: "Sprout Flo" }, { value: "flo-classic", label: "Classic Flo" }, { value: "flo-mentor", label: "Mentor Flo" }, ...(draft.floCompanion && !["flo-sprout", "flo-classic", "flo-mentor"].includes(draft.floCompanion) ? [{ value: draft.floCompanion, label: `Current: ${draft.floCompanion}` }] : [])]} onChange={v => set("floCompanion", v === "none" ? null : v)} />
+        <Choice title="Flo Companion" value={draft.floCompanion ?? "none"} choices={[{ value: "none", label: "None" }, ...COMPANIONS.map(c => ({ value: c.id, label: c.name })), ...(draft.floCompanion && !COMPANIONS.some(c => c.id === draft.floCompanion) ? [{ value: draft.floCompanion, label: `Current: ${draft.floCompanion}` }] : [])]} onChange={v => set("floCompanion", v === "none" ? null : v)} />
         <Copy>Learning promise</Copy><TextInput style={ui.input} accessibilityLabel="Learning promise" maxLength={200} value={draft.learningPromise ?? ""} onChangeText={v => set("learningPromise", v.trim() ? v : null)} placeholder="E.g. Practice 15 minutes before breakfast" />
       </>}
 
       {section === "wellbeing" && draft.wellbeingTimerMinutes !== null && (!Number.isInteger(draft.wellbeingTimerMinutes) || draft.wellbeingTimerMinutes < 5 || draft.wellbeingTimerMinutes > 180) && <Text style={ui.error}>Choose 5–180 minutes.</Text>}
+      {dirty && <Button label="Cancel changes" disabled={action.busy} onPress={() => {
+        setDraft(saved); setError(""); action.reset();
+      }} />}
       {!!error && <Text style={ui.error}>{error}</Text>}<ActionState action={action} />
     </>}
   </Page>;

@@ -540,6 +540,18 @@ try {
   const job = await call(a.token, "POST", "/users/me/data-exports", {}, 201);
   const exported = await call(a.token, "GET", `/users/me/data-exports/${job.exportId}/download`);
   await call(b.token, "GET", `/users/me/data-exports/${job.exportId}/download`, undefined, 404);
+  for (const field of ["enrollments", "placementAttempts", "answers", "lessonCompletions", "plannerEntries",
+    "learningEvidence", "missionCompletions", "misconceptionStates", "writingDrafts", "practiceSessions",
+    "supportRequests", "vocabularySets", "reviewItems", "bookmarks", "readingProgress", "dataExportRequests",
+    "sentFriendRequests", "receivedFriendRequests", "notifications", "groupMemberships", "groupPosts",
+    "groupComments", "challengeParticipations", "hostedRooms", "roomParticipations", "roomMessages",
+    "pollVotes", "peerReviewComments", "planTasks", "whiteboardNotes", "questClaims", "achievements", "redemptions",
+    "walletTransactions", "leagueMemberships", "weeklySummaryDeliveries", "tutorConversations", "tutorNotes"]) {
+    assert.ok(Array.isArray(exported.user[field]), `export includes the learner's ${field} collection`);
+  }
+  for (const forbidden of ["sessions", "authTokens", "vocabularyImports", "passwordHash", "googleSubject"]) {
+    assert.equal(Object.hasOwn(exported.user, forbidden), false);
+  }
   const serialized = JSON.stringify(exported);
   for (const secret of ["passwordHash", "tokenHash", "googleSubject", a.password, "changed-password-123"]) {
     assert.equal(serialized.includes(secret), false, `export must omit ${secret}`);

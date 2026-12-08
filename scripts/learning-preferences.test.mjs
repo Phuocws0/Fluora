@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { ONBOARDING_LEVELS } from "../mobile/features/onboarding/onboarding-levels.ts";
 import { firstUnfinishedLesson } from "../mobile/features/learning/next-lesson.ts";
-import { lessonTextScale, addStudyTime, breakIsDue, createBreakClock } from "../mobile/features/profile/learning-preferences.ts";
+import { lessonAudioSource, lessonTextScale, addStudyTime, breakIsDue, createBreakClock } from "../mobile/features/profile/learning-preferences.ts";
 import { ADDITIONAL_COURSES } from "../backend/dist/db/demo-content.js";
 import { demoId } from "../backend/dist/db/seed-demo.js";
 
@@ -90,4 +90,14 @@ test("offline usage counts each completed package and excludes partial and stale
     { status: "failed", bytes: 500 }, { status: "downloading", bytes: 200 },
     { status: "cancelled", bytes: 50 }, { status: "queued", bytes: 10 },
   ]), 1000);
+});
+
+test("data saver defers each remote prompt until requested and keeps local media available", () => {
+  const url = "https://example.test/prompt.mp3";
+  assert.equal(lessonAudioSource(url, true, null), null);
+  assert.equal(lessonAudioSource(url, true, url), url);
+  assert.equal(lessonAudioSource(url + "?next", true, url), null);
+  assert.equal(lessonAudioSource(url, false, null), url);
+  assert.equal(lessonAudioSource("file:///lesson.mp3", true, null), "file:///lesson.mp3");
+  assert.equal(lessonAudioSource(null, true, url), null);
 });

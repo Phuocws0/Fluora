@@ -42,3 +42,9 @@ export function createBreakClock() {
 }
 
 export const breakClock = createBreakClock();
+
+/** A bundled or downloaded prompt is already local and costs no network data. */
+export function lessonAudioSource(source: string | null, lowBandwidth: boolean | undefined, requested: string | null) {
+  if (source && lowBandwidth && /^https?:\/\//i.test(source) && source !== requested) return null;
+  return source;
+}

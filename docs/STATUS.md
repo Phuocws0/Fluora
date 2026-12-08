@@ -1,5 +1,9 @@
 # Current Status
 
+## 2026-12-08 — #77 acceptance audit
+
+The profile now reflects the saved Flo style, reloads the profile after reconnecting, and offers explicit cancellation of profile and preference edits. Native route removal is guarded while drafts or operations are pending. Low-bandwidth lessons defer remote audio until requested. Photo permission errors have a localized recovery path, and export and wellbeing modals can scroll at large font sizes. Verification covered 140 unit checks and 529 HTTP checks across identity, community and Tutor on disposable PostgreSQL, with actual local SMTP. See [the 12-screen review and outstanding native checks](qa/issue-77-profile.md).
+
 ## 2026-12-08 — #77 profile, support and low-bandwidth follow-up
 
 - Edit Profile keeps locally edited fields through a refresh and sends only the changed fields on save. Unrelated profile fields can be updated independently from another device.

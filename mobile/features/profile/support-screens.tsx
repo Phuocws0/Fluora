@@ -4,10 +4,10 @@ import * as ImagePicker from "expo-image-picker";
 import * as Sharing from "expo-sharing";
 import { router, useLocalSearchParams } from "expo-router";
 import { useState, useEffect, useRef, useCallback } from "react";
-import { Image, Platform, View } from "react-native";
+import { Image, Platform, ScrollView, View } from "react-native";
 import { ActionState, Button, Card, Copy, Empty, Heading, ResourceState, confirmAction, ui, useAction, useResource } from "../../features/shared/feature-ui";
 import { useFormBack } from "./use-form-back";
-import { screenshotData, shareExport } from "./support-files";
+import { pickerErrorMessage, screenshotData, shareExport } from "./support-files";
 import { profileService } from "./service";
 import { font, garden, GardenCaption, GardenCard, GardenSubtitle, Page } from "./garden-ui";
 import { PreferenceModal } from "../../components/PreferenceModal";
@@ -75,7 +75,7 @@ function Support() {
   }, [selected, sent]);
   const [picking, setPicking] = useState(false);
   const pickerLock = useRef(false);
-  const back = useFormBack(hasDraft && !selected && !sent, action.busy || picking, leave);
+  const back = useFormBack(hasDraft, action.busy || picking, leave);
   const pickScreenshot = async (source: "camera" | "photos") => {
     if (pickerLock.current) return;
     pickerLock.current = true;
@@ -100,7 +100,7 @@ function Support() {
           catch { setValidation("Could not remove the temporary photo. Clear Fluora’s cache in device settings."); }
         }
       }
-    } catch { setValidation(source === "camera" ? "Could not open the camera. Choose a photo or paste a link." : "Could not open your photos. Try again or paste a link."); }
+    } catch (cause) { setValidation(pickerErrorMessage(source, cause)); }
     finally { pickerLock.current = false; setPicking(false); }
   };
   const save = async () => {
@@ -181,7 +181,7 @@ function Exports() {
     <ResourceState resource={resource} /><ActionState action={action} />
     <Button primary label={action.busy ? "Please wait…" : "Request export"} disabled={action.busy} onPress={() => setPreview(true)} />
     <PreferenceModal visible={preview} transparent animationType="fade" onRequestClose={() => setPreview(false)}>
-      <View style={{ flex: 1, justifyContent: "center", backgroundColor: "#0006", padding: 20 }}><GardenCard>
+      <ScrollView contentContainerStyle={{ flexGrow: 1, justifyContent: "center", backgroundColor: "#0006", padding: 20 }}><GardenCard>
         <Heading>Preview data export</Heading><Copy>Your JSON copy includes your profile, preferences, learning activity, community, tutor and support records.</Copy>
         <Copy>Anyone you share the file with can read its contents.</Copy>
         <Button label="Cancel" onPress={() => setPreview(false)} />
@@ -189,7 +189,7 @@ function Exports() {
           setPreview(false);
           void action.run(async () => { await profileService.createExport(); await resource.refresh(); }, "Export requested.");
         }} />
-      </GardenCard></View>
+      </GardenCard></ScrollView>
     </PreferenceModal>
     <Heading>EXPORT REQUESTS</Heading>
     {!resource.loading && !resource.error && (resource.data?.length ? resource.data.map(e => <Card key={e.id}>
