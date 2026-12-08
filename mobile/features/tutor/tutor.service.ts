@@ -19,6 +19,7 @@ type ApiTurn = {
 };
 
 type ApiChat = {
+  createdAt: string;
   version: number;
   expiresAt: string | null;
   id: string;
@@ -93,6 +94,7 @@ function mapChat(chat: ApiChat): Chat {
   return {
     id: chat.id,
     title: chat.title,
+    createdAt: chat.createdAt,
     ...(scenarioId ? { scenarioId } : {}),
     saveHistory: chat.saved,
     version: chat.version, expiresAt: chat.expiresAt,
@@ -171,6 +173,7 @@ function mapSendResult(result: ApiSendResult): SendResult {
 }
 
 export const tutorApi: TutorService = {
+  status: () => getJson<{ available: boolean; provider: string }>("/tutor/status"),
   scenarios: async () => {
     const result = await getJson<{ scenarios: Scenario[] }>("/tutor/role-plays");
     return result;

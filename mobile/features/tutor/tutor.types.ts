@@ -32,6 +32,7 @@ export type TutorMessage = {
   provenance?: { source: string; contextKind: string; rubricVersion: string | null } | null;
 };
 export type Chat = {
+  createdAt?: string;
   id: string;
   title: string;
   scenarioId?: string;
@@ -69,6 +70,7 @@ export type SendResult = {
   chat?: Chat;
 };
 export interface TutorService {
+  status?(): Promise<{ available: boolean; provider: string }>;
   scenarios(): Promise<{ scenarios: Scenario[] }>;
   chats(cursor?: string): Promise<{ chats: Chat[]; nextCursor?: string | null }>;
   createChat(scenarioId?: string): Promise<{ chat: Chat }>;

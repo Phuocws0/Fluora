@@ -140,6 +140,7 @@ export function createTutorPreview(): TutorService {
         id: uid(),
         title: scenarioId ? "At the café" : "A conversation with Flo",
         saveHistory,
+        createdAt: new Date().toISOString(),
         ...(scenarioId ? { scenarioId, nextTurn: turn(0) } : {}),
       };
       chats.set(chat.id, { chat, messages: [] });
@@ -194,9 +195,13 @@ export function createTutorPreview(): TutorService {
     },
     deleteChat: async (chatId) => {
       chats.delete(chatId);
+      for (const note of notes.values()) {
+        if (note.chatId === chatId) { note.chatId = null; note.messageId = null; }
+      }
     },
     clearHistory: async () => {
       chats.clear();
+      for (const note of notes.values()) { note.chatId = null; note.messageId = null; }
     },
     notes: async () => ({ notes: clone([...notes.values()]) }),
     saveNote: async (note) => {
@@ -204,8 +209,9 @@ export function createTutorPreview(): TutorService {
       notes.set(noteId, { ...note, id: noteId });
     },
     editNote: async (noteId, note) => {
-      if (!notes.has(noteId)) throw new Error("Note not found.");
-      notes.set(noteId, { ...note, id: noteId });
+      const saved = notes.get(noteId);
+      if (!saved) throw new Error("Note not found.");
+      notes.set(noteId, { ...saved, ...note, id: noteId });
     },
     deleteNote: async (noteId) => {
       notes.delete(noteId);
