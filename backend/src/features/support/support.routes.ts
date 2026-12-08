@@ -7,6 +7,7 @@ const supportRouter = Router();
 supportRouter.get("/help/articles", controller.articles);
 supportRouter.get("/support/requests", requireUser, controller.requests);
 supportRouter.post("/support/requests", requireUser, controller.createRequest);
+supportRouter.get("/support/requests/:requestId", requireUser, controller.getRequest);
 supportRouter.patch("/support/requests/:requestId", requireUser, controller.updateRequest);
 supportRouter.delete("/support/requests/:requestId", requireUser, controller.deleteRequest);
 supportRouter.post("/users/me/data-exports", requireUser, controller.createExport);

@@ -1,5 +1,14 @@
 # Current Status
 
+## 2026-12-08 — #77 profile, support and low-bandwidth follow-up
+
+- Edit Profile keeps locally edited fields through a refresh and sends only the changed fields on save. Unrelated profile fields can be updated independently from another device.
+- Help and Support list only ticket summaries. Opening or editing a ticket fetches its owned detail, including the attachment. The original full-list API remains available to existing callers. An edit returns its own database update result. The support composer confirms before abandoning a draft via its back button, Android Back, or switching to edit another ticket.
+- Help searches the displayed English or Vietnamese articles, including Vietnamese typed without diacritics. Accordion accessibility state follows the visible article.
+- Low-bandwidth settings show the actual completed download bytes recorded for the signed-in account on this device, relative to the 200 MiB local allowance. Loading and storage errors have explicit states. The download screen uses the same byte calculation and follows the saved media preference until the user changes the switch.
+- Verified backend build, mobile and backend TypeScript, 136 unit tests, and 171 HTTP checks on isolated PostgreSQL. HTTP coverage includes legacy and summary list shapes, cross-account access denial, restart persistence, attachment removal and cancelled tickets.
+- Native keyboard, screen-reader, picker and sharing interactions and the Figma comparisons at both required viewports remain open for device review.
+
 ## 2026-12-07 — #73 writing and language tools implementation candidate
 
 - The private writing buffer retains the account version that was current when editing began. If another device saves a newer revision, reopening the buffer preserves local text and requires the learner to load the newer revision or save a copy.

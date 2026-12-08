@@ -416,7 +416,8 @@ Notifications are system-created; clients can read, update read state, and delet
 | Method / path | Status | Purpose; request → response | Errors |
 | --- | --- | --- | --- |
 | `GET /api/help/articles?category=&query=` | Implemented | Read FAQ/help topics → `{articles:[...]}` | `400`, `500` |
-| `GET /api/support/requests` | Implemented | Read the learner's own support requests → `{requests:[...]}` | `401` |
+| `GET /api/support/requests` | Implemented | Read the learner's own support requests. Optional `?view=summary` selects only id, message, status, createdAt and updatedAt → `{requests:[...]}` | `401` |
+| `GET /api/support/requests/:requestId` | Implemented | Read one owned ticket with its device details and screenshot → `{request}` | `400`, `401`, `404` |
 | `POST /api/support/requests` | Implemented | Create a request; `{message,screenshot?,deviceDetails}` → `{request}` | `400`, `401`, `413` |
 | `PATCH /api/support/requests/:requestId` | Implemented | Edit an open request → `{request}` | `400`, `401`, `403`, `404`, `409` |
 | `DELETE /api/support/requests/:requestId` | Implemented | Cancel/delete an open request → `{deleted:true}` | `401`, `403`, `404`, `409` |

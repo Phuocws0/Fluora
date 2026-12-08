@@ -4,6 +4,17 @@ let selectedLanguage: AppLanguage = "en";
 
 /** UI copy only. Course, exercise, story, and learner-authored content stays as stored. */
 const VI: Record<string, string> = {
+  "Loading downloads…": "Đang tải danh sách tải xuống…",
+  "Downloaded content on this device": "Nội dung đã tải trên thiết bị",
+  "Storage used by this account’s completed downloads. Network data savings are not measured.": "Dung lượng các mục tài khoản này đã tải xong. Ứng dụng chưa đo lượng dữ liệu mạng tiết kiệm được.",
+  "Getting started": "Bắt đầu học",
+  "Choose a course, open a unit, and complete its lessons in order.": "Chọn khóa học, mở một chương rồi hoàn thành lần lượt các bài học.",
+  "Offline lessons": "Bài học ngoại tuyến",
+  "Downloaded lessons are stored on your device. Open Downloads in Practice to manage them.": "Bài học đã tải được lưu trên thiết bị. Vào Luyện tập và mở mục Tải xuống để quản lý.",
+  "Account help": "Trợ giúp tài khoản",
+  "Open Profile to update your settings or contact support.": "Mở Hồ sơ để cập nhật cài đặt hoặc liên hệ hỗ trợ.",
+  "Support request not found.": "Không tìm thấy yêu cầu hỗ trợ.",
+  "Only open requests can be edited.": "Chỉ có thể sửa yêu cầu đang mở.",
   "Save my writing as a new copy": "Lưu bài viết thành bản sao mới",
   "A newer version was saved to your account. Open it or save your local text as a new copy.": "Tài khoản đã có phiên bản mới hơn. Hãy mở phiên bản đó hoặc lưu nội dung trên thiết bị thành bản sao mới.",
   "Show or hide linked lessons": "Hiện hoặc ẩn bài học liên quan",

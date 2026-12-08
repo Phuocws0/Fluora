@@ -1,38 +1,30 @@
 import { PreferenceModal as Modal } from "../../components/PreferenceModal";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import { Switch, View } from "react-native";
 import { useRouter } from "expo-router";
 import { useAuth } from "../auth/AuthContext";
 import { getCourse, getCourses } from "../learning/learning.service";
 import { practiceApi } from "./practice.service";
-import { addDownload, cancelDownload, downloadError, downloadSnapshot, eraseDownloads, initializeDownloads, retryDownload, subscribeDownloads } from "./downloads";
+import { addDownload, cancelDownload, eraseDownloads, retryDownload } from "./downloads";
+import { useDownloads } from "./use-downloads";
+import { completedDownloadBytes } from "./download-usage";
 import { readPackage, STORAGE_LIMIT } from "./offline.storage";
 import type { DownloadEntry, DownloadKind, OfflinePackage } from "./offline.storage";
 import { ActionState, Button, Card, Empty, GardenSubtitle, PracticePage, ResourceState, Section, confirmAction, garden, s, useAction, useResource } from "./practice-ui";
 import { LocalizedText as Text } from "../i18n/i18n";
 
 const loadCatalog = async () => { const [courses, stories] = await Promise.all([getCourses(), practiceApi.stories()]); return { courses, stories }; };
-export function useDownloads(owner: string) {
-  const [entries, setEntries] = useState<DownloadEntry[]>([]), [error, setError] = useState<string | null>(null), [loading, setLoading] = useState(true);
-  useEffect(() => {
-    let alive = true;
-    const refresh = () => { if (alive) { setEntries(downloadSnapshot(owner)); setError(downloadError(owner)); } };
-    setLoading(true); setEntries([]); setError(null);
-    const unsubscribe = subscribeDownloads(refresh);
-    void initializeDownloads(owner).then(refresh).catch(cause => { if (alive) setError(cause instanceof Error ? cause.message : "Could not open local storage."); }).finally(() => { if (alive) setLoading(false); });
-    return () => { alive = false; unsubscribe(); };
-  }, [owner]);
-  return { entries, error, loading };
-}
 export function DownloadsScreen() {
   const router = useRouter();
   const { user, settings } = useAuth();
   const owner = user!.id;
   const local = useDownloads(owner), action = useAction(), catalog = useResource(loadCatalog);
-  const [courseId, setCourseId] = useState(""), [includeMedia, setIncludeMedia] = useState(!settings?.lowBandwidth);
+  const [courseId, setCourseId] = useState("");
+  const [mediaChoice, setIncludeMedia] = useState<boolean>();
+  const includeMedia = mediaChoice ?? !settings?.lowBandwidth;
   const course = useResource(useCallback(() => courseId ? getCourse(courseId) : Promise.resolve(null), [courseId]));
   const [opened, setOpened] = useState<OfflinePackage | null>(null);
-  const used = local.entries.filter(e => e.status === "completed").reduce((sum, e) => sum + e.bytes, 0);
+  const used = completedDownloadBytes(local.entries);
   const firstCourse = catalog.data?.courses[0];
   const queue = (kind: DownloadKind, id: string, title: string) => void action.run(() => addDownload(owner, kind, id, title, includeMedia), "Added to your device queue.");
   const open = (entry: DownloadEntry) => void action.run(async () => {

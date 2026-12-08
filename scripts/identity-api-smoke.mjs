@@ -188,6 +188,22 @@ try {
   a = await register("identity-a");
   b = await register("identity-b");
 
+  const support = "/support/requests";
+  const evidence = "data:image/jpeg;base64,/9j/2Q==";
+  const ticket = (await call(a.token, "POST", support, {
+    message: "Attachment on Android", screenshot: evidence, deviceDetails: { platform: "android" },
+  }, 201)).request;
+  const ticketPath = support + "/" + ticket.id;
+  const summaries = (await call(a.token, "GET", support + "?view=summary")).requests;
+  assert.deepEqual(summaries, [{
+    id: ticket.id, message: ticket.message, status: "open", createdAt: ticket.createdAt, updatedAt: ticket.updatedAt,
+  }]);
+  assert.equal((await call(a.token, "GET", support)).requests[0].screenshot, evidence);
+  assert.deepEqual((await call(b.token, "GET", support + "?view=summary")).requests, []);
+  await call(b.token, "GET", ticketPath, undefined, 404);
+  await call(null, "GET", ticketPath, undefined, 401);
+  await call(a.token, "GET", support + "/bad-id", undefined, 400);
+
   const registeredUser = await call(a.token, "GET", "/users/me");
   assert.match(registeredUser.user.username, /^identity-a_[a-f0-9]{12}$/);
   assert.equal(registeredUser.user.profileSetupCompleted, false, "new accounts must complete frame 80 before normal app entry");
@@ -336,6 +352,11 @@ try {
   // Actually stop the process, restart against the same DB, and reuse the old bearer.
   await stopBackend();
   await startBackend();
+  assert.equal((await call(a.token, "GET", ticketPath)).request.screenshot, evidence);
+  assert.equal((await call(a.token, "PATCH", ticketPath, { screenshot: null })).request.screenshot, null);
+  assert.equal((await call(a.token, "GET", ticketPath)).request.message, ticket.message);
+  await call(a.token, "DELETE", ticketPath);
+  await call(a.token, "GET", ticketPath, undefined, 404);
   const restoredProfile = (await call(a.token, "GET", "/users/me")).user;
   for (const [key, value] of Object.entries(profileEdit)) assert.equal(restoredProfile[key], value);
   assert.notEqual((await call(b.token, "GET", "/users/me")).user.username, profileEdit.username);

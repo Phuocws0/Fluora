@@ -3,46 +3,83 @@ import { randomUUID } from "expo-crypto";
 import * as ImagePicker from "expo-image-picker";
 import * as Sharing from "expo-sharing";
 import { router, useLocalSearchParams } from "expo-router";
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import { Image, Platform, View } from "react-native";
 import { ActionState, Button, Card, Copy, Empty, Heading, ResourceState, confirmAction, ui, useAction, useResource } from "../../features/shared/feature-ui";
+import { useFormBack } from "./use-form-back";
 import { screenshotData, shareExport } from "./support-files";
 import { profileService } from "./service";
 import { font, garden, GardenCaption, GardenCard, GardenSubtitle, Page } from "./garden-ui";
 import { PreferenceModal } from "../../components/PreferenceModal";
 import { useAuth } from "../auth/AuthContext";
-import { formatUiDate, LocalizedPressable as Pressable, LocalizedText as Text, LocalizedTextInput as TextInput, useAppLanguage } from "../i18n/i18n";
+import { formatUiDate, translateCopy, LocalizedPressable as Pressable, LocalizedText as Text, LocalizedTextInput as TextInput, useAppLanguage } from "../i18n/i18n";
 
 function go(section: string) { router.push({ pathname: "/settings/[section]", params: { section } }); }
+function searchText(value: string) {
+  return value.trim().toLowerCase().normalize("NFD").replace(/\p{Diacritic}/gu, "").replace(/đ/g, "d");
+}
+
 function Help() {
   const { language } = useAppLanguage();
   const articles = useResource(profileService.articles);
   const requests = useResource(profileService.requests);
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState("all");
-  const [expanded, setExpanded] = useState<string | null>(null);
-  const visible = (articles.data || []).filter(a => (category === "all" || a.category === category) && (a.title + " " + a.body).toLowerCase().includes(query.toLowerCase()));
+  const [expanded, setExpanded] = useState<string | null>();
+  const term = searchText(query);
+  const visible = (articles.data ?? []).filter(article => {
+    if (category !== "all" && article.category !== category) return false;
+    const title = translateCopy(article.title, language);
+    const body = translateCopy(article.body, language);
+    return searchText(title + " " + body).includes(term);
+  });
+  const openId = expanded === undefined && !term && category === "all" ? visible[0]?.id : expanded;
   return <Page title="How can we help?" action={{ label: "Contact support", onPress: () => go("support") }}><GardenSubtitle>Find quick answers about your learning experience.</GardenSubtitle>
     <GardenCard><Text style={{ color: garden.ink, fontFamily: font.bold, fontSize: 12 }}>Search the help center</Text><TextInput style={{ color: garden.muted, fontFamily: font.body, fontSize: 16, minHeight: 32 }} accessibilityLabel="Search help articles" value={query} onChangeText={setQuery} placeholder="Try “offline”" /></GardenCard>
     <View style={{ flexDirection: "row", gap: 9, marginVertical: 16 }}>{["account", "learning", "practice"].map(c => <Pressable key={c} accessibilityRole="button" accessibilityState={{ selected: category === c }} onPress={() => setCategory(category === c ? "all" : c)} style={{ flex: 1, backgroundColor: garden.mint, borderRadius: 16, minHeight: 34, justifyContent: "center", paddingHorizontal: 8 }}><Text style={{ color: garden.forest, fontFamily: font.bold, fontSize: 12 }}>{c === "practice" ? "Practice" : c[0].toUpperCase() + c.slice(1)}</Text></Pressable>)}</View>
     <ResourceState resource={articles} />
-    {!articles.loading && !articles.error && (visible.length ? visible.map((article, index) => <Pressable key={article.id} accessibilityRole="button" accessibilityState={{ expanded: expanded === article.id }} onPress={() => setExpanded(expanded === article.id ? null : article.id)} style={{ borderRadius: 16, backgroundColor: expanded === article.id || (!expanded && !query && category === "all" && index === 0) ? garden.mint : "white", padding: 14, minHeight: expanded === article.id || (!expanded && !query && category === "all" && index === 0) ? 116 : 52, marginBottom: 10 }}><Text style={{ color: garden.forest, fontFamily: font.bold, fontSize: 15 }}>{article.title}{expanded !== article.id && (query || category !== "all" || index !== 0) ? "  +" : ""}</Text>{(expanded === article.id || (!expanded && !query && category === "all" && index === 0)) && <Text style={{ color: garden.muted, fontFamily: font.body, fontSize: 13, lineHeight: 19, marginTop: 8 }}>{article.body}</Text>}</Pressable>) : <Empty text="No matching articles. Try another search or contact support." />)}
+    {!articles.loading && !articles.error && (visible.length ? visible.map((article) => <Pressable key={article.id} accessibilityRole="button" accessibilityState={{ expanded: openId === article.id }} onPress={() => setExpanded(openId === article.id ? null : article.id)} style={{ borderRadius: 16, backgroundColor: openId === article.id ? garden.mint : "white", padding: 14, minHeight: openId === article.id ? 116 : 52, marginBottom: 10 }}><Text style={{ color: garden.forest, fontFamily: font.bold, fontSize: 15 }}>{article.title}{openId !== article.id ? "  +" : ""}</Text>{(openId === article.id) && <Text style={{ color: garden.muted, fontFamily: font.body, fontSize: 13, lineHeight: 19, marginTop: 8 }}>{article.body}</Text>}</Pressable>) : <Empty text="No matching articles. Try another search or contact support." />)}
     <GardenCaption>YOUR REQUESTS</GardenCaption><ResourceState resource={requests} />
     {!requests.loading && !requests.error && (requests.data?.length ? requests.data.map(r => <Pressable key={r.id} accessibilityRole="button" onPress={() => router.push({ pathname: "/settings/[section]", params: { section: "support", requestId: r.id } })} style={ui.card}><Text style={{ fontWeight: "700", color: "#20352B" }}>{r.status === "open" ? "Open" : "Closed"} · {formatUiDate(r.createdAt, language, { dateStyle: "medium" })}</Text><Text style={ui.text} numberOfLines={2} translate={false}>{r.message}</Text></Pressable>) : <Empty text="You have no support requests yet." />)}
   </Page>;
 }
+function RequestDetail({ id, back }: { id: string; back: () => void }) {
+  const { language } = useAppLanguage();
+  const resource = useResource(useCallback(() => profileService.request(id), [id]));
+  const detail = resource.data;
+  return <Page title="Support request" onBack={back}>
+    <ResourceState resource={resource} />
+    {detail && <GardenCard><Heading translate={false}>#{detail.id.slice(0, 8)}</Heading><Copy>{detail.status === "open" ? "Open" : "Closed"}</Copy>
+      <Copy translate={false}>{formatUiDate(detail.createdAt, language, { dateStyle: "medium", timeStyle: "short" })}</Copy>
+      <Copy translate={false}>{detail.message}</Copy>
+      {detail.screenshot?.startsWith("data:image/") ? <Image accessibilityLabel="Attached screenshot" source={{ uri: detail.screenshot }} style={{ height: 200 }} resizeMode="contain" /> : detail.screenshot && <Copy translate={false}>{detail.screenshot}</Copy>}
+    </GardenCard>}
+  </Page>;
+}
+
 function Support() {
   const { language } = useAppLanguage();
   const resource = useResource(profileService.requests);
   const action = useAction();
   const { requestId } = useLocalSearchParams<{ requestId?: string }>();
   const [selected, setSelected] = useState<string | null>(requestId ?? null);
-  const detail = resource.data?.find(item => item.id === selected);
   const [sent, setSent] = useState<string | null>(null);
   const [issueCategory, setIssueCategory] = useState("learning");
   const [message, setMessage] = useState(""); const [screenshot, setScreenshot] = useState(""); const [attachedImage, setAttachedImage] = useState<string | null>(null); const [editing, setEditing] = useState<string | null>(null); const [validation, setValidation] = useState("");
-  const clear = () => { setEditing(null); setIssueCategory("learning"); setMessage(""); setScreenshot(""); setAttachedImage(null); };
+  const clear = () => { setEditing(null); setIssueCategory("learning"); setMessage(""); setScreenshot(""); setAttachedImage(null); setValidation(""); };
+  const hasDraft = Boolean(editing || message || screenshot || attachedImage || issueCategory !== "learning");
+  const leave = useCallback(() => {
+    if (selected) setSelected(null);
+    else if (sent) setSent(null);
+    else router.back();
+  }, [selected, sent]);
+  const [picking, setPicking] = useState(false);
+  const pickerLock = useRef(false);
+  const back = useFormBack(hasDraft && !selected && !sent, action.busy || picking, leave);
   const pickScreenshot = async (source: "camera" | "photos") => {
+    if (pickerLock.current) return;
+    pickerLock.current = true;
+    setPicking(true);
     try {
       if (source === "camera" && !(await ImagePicker.requestCameraPermissionsAsync()).granted) {
         return setValidation("Camera access was denied. Choose a photo or paste a link.");
@@ -64,6 +101,7 @@ function Support() {
         }
       }
     } catch { setValidation(source === "camera" ? "Could not open the camera. Choose a photo or paste a link." : "Could not open your photos. Try again or paste a link."); }
+    finally { pickerLock.current = false; setPicking(false); }
   };
   const save = async () => {
     const trimmed = message.trim();
@@ -79,35 +117,42 @@ function Support() {
   };
   if (sent) return <Page title="Request sent." onBack={() => setSent(null)} action={{ label: "View request", onPress: () => { setSelected(sent); setSent(null); } }}>
     <GardenSubtitle>Your request was received.</GardenSubtitle><Copy translate={false}>#{sent.slice(0, 8)}</Copy></Page>;
-  if (selected) return <Page title="Support request" onBack={() => setSelected(null)}>
-    <ResourceState resource={resource} />
-    {detail ? <GardenCard><Heading translate={false}>#{detail.id.slice(0, 8)}</Heading><Copy>{detail.status === "open" ? "Open" : "Closed"}</Copy>
-      <Copy translate={false}>{formatUiDate(detail.createdAt, language, { dateStyle: "medium", timeStyle: "short" })}</Copy>
-      <Copy translate={false}>{detail.message}</Copy>
-      {detail.screenshot?.startsWith("data:image/") ? <Image accessibilityLabel="Attached screenshot" source={{ uri: detail.screenshot }} style={{ height: 200 }} resizeMode="contain" /> : detail.screenshot && <Copy translate={false}>{detail.screenshot}</Copy>}
-    </GardenCard> : !resource.loading && !resource.error && <Empty text="This request is no longer available." />}
-  </Page>;
-  return <Page title="We're here to listen" action={{ label: action.busy ? "Sending…" : editing ? "Save request" : "Send request", onPress: () => void save(), disabled: action.busy }}><GardenSubtitle>Tell us what happened so we can help.</GardenSubtitle><ResourceState resource={resource} />
+  if (selected) return <RequestDetail key={selected} id={selected} back={() => setSelected(null)} />;
+  return <Page title="We're here to listen" onBack={back} action={{ label: action.busy ? "Sending…" : editing ? "Save request" : "Send request", onPress: () => void save(), disabled: action.busy || picking }}><GardenSubtitle>Tell us what happened so we can help.</GardenSubtitle><ResourceState resource={resource} />
     <Text style={{ color: garden.forest, fontFamily: font.bold, fontSize: 12, marginBottom: 22 }}>1 / Describe     2 / Evidence     3 / Send</Text>
-    <GardenCard><Text style={{ color: garden.ink, fontFamily: font.bold, fontSize: 12 }}>Issue category</Text><View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 8 }}>{[{ id: "account", label: "Account" }, { id: "learning", label: "Learning" }, { id: "technical", label: "Technical" }, { id: "offline-downloads", label: "Offline downloads" }].map(category => <Pressable key={category.id} accessibilityRole="radio" accessibilityState={{ selected: issueCategory === category.id }} onPress={() => setIssueCategory(category.id)} style={{ backgroundColor: issueCategory === category.id ? garden.mint : "white", padding: 7, borderRadius: 12 }}><Text style={{ color: garden.forest, fontFamily: font.bold, fontSize: 12 }}>{category.label}</Text></Pressable>)}</View></GardenCard>
-    <GardenCard><Text style={{ color: garden.forest, fontFamily: font.bold, fontSize: 15 }}>What happened?</Text><TextInput style={{ color: garden.muted, fontFamily: font.body, fontSize: 14, minHeight: 100, textAlignVertical: "top", marginTop: 6 }} multiline accessibilityLabel="Support message" value={message} maxLength={5000} onChangeText={setMessage} placeholder="Describe the issue..." /></GardenCard>
+    <GardenCard><Text style={{ color: garden.ink, fontFamily: font.bold, fontSize: 12 }}>Issue category</Text><View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 8 }}>{[{ id: "account", label: "Account" }, { id: "learning", label: "Learning" }, { id: "technical", label: "Technical" }, { id: "offline-downloads", label: "Offline downloads" }].map(category => <Pressable key={category.id} disabled={action.busy} accessibilityRole="radio" accessibilityState={{ selected: issueCategory === category.id }} onPress={() => setIssueCategory(category.id)} style={{ backgroundColor: issueCategory === category.id ? garden.mint : "white", padding: 7, borderRadius: 12 }}><Text style={{ color: garden.forest, fontFamily: font.bold, fontSize: 12 }}>{category.label}</Text></Pressable>)}</View></GardenCard>
+    <GardenCard><Text style={{ color: garden.forest, fontFamily: font.bold, fontSize: 15 }}>What happened?</Text><TextInput style={{ color: garden.muted, fontFamily: font.body, fontSize: 14, minHeight: 100, textAlignVertical: "top", marginTop: 6 }} editable={!action.busy} multiline accessibilityLabel="Support message" value={message} maxLength={5000} onChangeText={setMessage} placeholder="Describe the issue..." /></GardenCard>
     <View style={{ backgroundColor: garden.blue, borderRadius: 16, padding: 14, marginVertical: 12 }}>
-      <Pressable accessibilityRole="button" onPress={() => void pickScreenshot("photos")} disabled={action.busy}><Text style={{ color: "#286CB5", fontFamily: font.bold, fontSize: 15 }}>＋ Attach a screenshot</Text></Pressable>
+      <Pressable accessibilityRole="button" onPress={() => void pickScreenshot("photos")} disabled={action.busy || picking}><Text style={{ color: "#286CB5", fontFamily: font.bold, fontSize: 15 }}>＋ Attach a screenshot</Text></Pressable>
       <Text style={{ color: garden.muted, fontFamily: font.bold, fontSize: 12, marginTop: 6 }}>PNG / JPG · up to 5 MB</Text>
-      <Button label="Take a photo" disabled={action.busy} onPress={() => void pickScreenshot("camera")} />
-      {attachedImage && <><Image source={{ uri: attachedImage }} style={{ width: 120, height: 90, borderRadius: 8, marginTop: 8 }} resizeMode="cover" /><Button label="Remove screenshot" onPress={() => setAttachedImage(null)} /></>}
+      <Button label="Take a photo" disabled={action.busy || picking} onPress={() => void pickScreenshot("camera")} />
+      {attachedImage && <><Image source={{ uri: attachedImage }} style={{ width: 120, height: 90, borderRadius: 8, marginTop: 8 }} resizeMode="cover" /><Button label="Remove screenshot" disabled={action.busy || picking} onPress={() => setAttachedImage(null)} /></>}
     </View>
-    <Copy>Or paste a screenshot link (optional)</Copy><TextInput style={ui.input} accessibilityLabel="Screenshot link" value={screenshot} maxLength={500} onChangeText={v => { setScreenshot(v); if (v) setAttachedImage(null); }} placeholder="https://..." />
+    <Copy>Or paste a screenshot link (optional)</Copy><TextInput editable={!action.busy && !picking} style={ui.input} accessibilityLabel="Screenshot link" value={screenshot} maxLength={500} onChangeText={v => { setScreenshot(v); if (v) setAttachedImage(null); }} placeholder="https://..." />
     <Text style={{ color: garden.muted, fontFamily: font.bold, fontSize: 12, marginVertical: 14 }}>Device details included · {Platform.OS} {String(Platform.Version)}</Text>
     {!!validation && <Text style={ui.error}>{validation}</Text>}<ActionState action={action} />
-    {editing && <Button label="Discard edit" onPress={clear} />}
+    {editing && <Button label="Discard edit" disabled={action.busy || picking} onPress={() => confirmAction("Discard changes?", "Your unsaved changes will be lost.", clear)} />}
     <GardenCaption>YOUR REQUESTS</GardenCaption>
     {!resource.loading && !resource.error && (resource.data?.length ? resource.data.map(r => <Card key={r.id}>
       <Text style={{ color: r.status === "open" ? "#236c19" : "#65766c", fontWeight: "800" }}>{r.status.toUpperCase()}</Text>
       <Text style={ui.text} translate={false}>{r.message}</Text><Text style={ui.small}>#{r.id.slice(0, 8)} · {formatUiDate(r.createdAt, language, { dateStyle: "medium", timeStyle: "short" })}</Text>
-      <Button label="View request" onPress={() => setSelected(r.id)} />
-      {r.status === "open" && <View style={ui.row}><Button label="Edit" onPress={() => { setEditing(r.id); setIssueCategory(r.deviceDetails?.issueCategory || "learning"); setMessage(r.message); setAttachedImage(r.screenshot?.startsWith("data:image/") ? r.screenshot : null); setScreenshot(r.screenshot?.startsWith("data:image/") ? "" : r.screenshot || ""); }} />
-        <Button label="Cancel request" danger disabled={action.busy} onPress={() => confirmAction("Cancel this request?", "The open support request will be deleted.", () => void action.run(async () => { await profileService.cancelRequest(r.id); if (editing === r.id) clear(); await resource.refresh(); }, "Request cancelled."))} /></View>}
+      <Button label="View request" disabled={action.busy || picking} onPress={() => setSelected(r.id)} />
+      {r.status === "open" && <View style={ui.row}><Button label="Edit" disabled={action.busy || picking} onPress={() => {
+        const edit = () => void action.run(async () => {
+          const ticket = await profileService.request(r.id);
+          if (ticket.status !== "open") throw new Error("Only open requests can be edited.");
+          setEditing(ticket.id);
+          setIssueCategory(ticket.deviceDetails?.issueCategory || "learning");
+          setMessage(ticket.message);
+          const embedded = ticket.screenshot?.startsWith("data:image/");
+          setAttachedImage(embedded ? ticket.screenshot : null);
+          setScreenshot(embedded ? "" : ticket.screenshot || "");
+          setValidation("");
+        }, "");
+        if (hasDraft) confirmAction("Discard changes?", "Your unsaved changes will be lost.", edit);
+        else edit();
+      }} />
+        <Button label="Cancel request" danger disabled={action.busy || picking} onPress={() => confirmAction("Cancel this request?", "The open support request will be deleted.", () => void action.run(async () => { await profileService.cancelRequest(r.id); if (editing === r.id) clear(); await resource.refresh(); }, "Request cancelled."))} /></View>}
     </Card>) : <Empty text="No support requests yet." />)}
   </Page>;
 }

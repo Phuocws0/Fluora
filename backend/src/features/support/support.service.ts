@@ -20,21 +20,34 @@ export async function listRequests(userId: string) {
   return { requests: await prisma.supportRequest.findMany({ where: { userId }, orderBy: { createdAt: "desc" } }) };
 }
 
+export async function listRequestSummaries(userId: string) {
+  const requests = await prisma.supportRequest.findMany({
+    where: { userId },
+    select: { id: true, message: true, status: true, createdAt: true, updatedAt: true },
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+  });
+  return { requests };
+}
+
+export function getRequest(userId: string, id: string) {
+  return prisma.supportRequest.findFirst({ where: { id, userId } });
+}
+
 export async function createRequest(userId: string, input: { message: string; screenshot?: string; deviceDetails: DeviceDetails }) {
   return { request: await prisma.supportRequest.create({ data: { userId, ...input } }) };
 }
 
 export async function updateRequest(userId: string, id: string, input: { message?: string; screenshot?: string | null; deviceDetails?: DeviceDetails }) {
-  const existing = await prisma.supportRequest.findFirst({ where: { id, userId } });
+  const existing = await prisma.supportRequest.findFirst({ where: { id, userId }, select: { status: true } });
   if (!existing) return null;
   if (existing.status !== "open") throw new SupportConflictError("Only open requests can be edited.");
-  const result = await prisma.supportRequest.updateMany({ where: { id, userId, status: "open" }, data: input });
-  if (!result.count) throw new SupportConflictError("The request is no longer open.");
-  return { request: await prisma.supportRequest.findFirst({ where: { id, userId } }) };
+  const [request] = await prisma.supportRequest.updateManyAndReturn({ where: { id, userId, status: "open" }, data: input });
+  if (!request) throw new SupportConflictError("The request is no longer open.");
+  return { request };
 }
 
 export async function deleteRequest(userId: string, id: string) {
-  const existing = await prisma.supportRequest.findFirst({ where: { id, userId } });
+  const existing = await prisma.supportRequest.findFirst({ where: { id, userId }, select: { status: true } });
   if (!existing) return null;
   if (existing.status !== "open") throw new SupportConflictError("Only open requests can be cancelled.");
   const result = await prisma.supportRequest.deleteMany({ where: { id, userId, status: "open" } });

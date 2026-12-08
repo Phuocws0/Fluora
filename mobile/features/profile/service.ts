@@ -39,6 +39,7 @@ export type Capabilities = {
 };
 export type Article = { id: string; category: string; title: string; body: string };
 export type SupportRequest = { id: string; message: string; screenshot: string | null; deviceDetails: { issueCategory?: string; platform?: string; osVersion?: string }; status: "open" | "closed"; createdAt: string; updatedAt: string };
+type RequestSummary = Pick<SupportRequest, "id" | "message" | "status" | "createdAt" | "updatedAt">;
 export type DataExport = { id: string; status: string; createdAt: string; updatedAt: string };
 export type WeeklyDay = { date: string; xp: number; answers: number };
 
@@ -57,7 +58,8 @@ export const profileService = {
   deleteAccount: (email: string) => deleteJson<{ deleted: boolean }>("/users/me", { confirmEmail: email }),
   clearTutorChats: () => deleteJson<{ deleted: boolean }>("/tutor/chats", { confirm: true }),
   articles: async () => (await getJson<{ articles: Article[] }>("/help/articles")).articles,
-  requests: async () => (await getJson<{ requests: SupportRequest[] }>("/support/requests")).requests,
+  requests: async () => (await getJson<{ requests: RequestSummary[] }>("/support/requests?view=summary")).requests,
+  request: async (id: string) => (await getJson<{ request: SupportRequest }>("/support/requests/" + id)).request,
   createRequest: (message: string, screenshot: string | undefined, issueCategory: string) => postJson<{ request: SupportRequest }>("/support/requests", { message, ...(screenshot ? { screenshot } : {}), deviceDetails: { platform: Platform.OS, osVersion: String(Platform.Version), issueCategory } }),
   updateRequest: (id: string, message: string, screenshot: string | null, issueCategory: string) => patchJson<{ request: SupportRequest }>("/support/requests/" + id, { message, screenshot, deviceDetails: { platform: Platform.OS, osVersion: String(Platform.Version), issueCategory } }),
   cancelRequest: (id: string) => deleteJson<{ deleted: boolean }>("/support/requests/" + id),

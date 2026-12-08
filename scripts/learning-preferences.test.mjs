@@ -80,3 +80,14 @@ test("the live countdown accounts for partial foreground ticks, pauses, and rese
   clock.start("b", 0, false, 362000);
   assert.equal(clock.advance(400000, true), false);
 });
+
+
+test("offline usage counts each completed package and excludes partial and stale transfer counters", async () => {
+  const { completedDownloadBytes } = await import("../mobile/features/practice/download-usage.ts");
+  assert.equal(completedDownloadBytes([]), 0);
+  assert.equal(completedDownloadBytes([
+    { status: "completed", bytes: 900 }, { status: "completed", bytes: 100 },
+    { status: "failed", bytes: 500 }, { status: "downloading", bytes: 200 },
+    { status: "cancelled", bytes: 50 }, { status: "queued", bytes: 10 },
+  ]), 1000);
+});

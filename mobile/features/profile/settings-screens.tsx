@@ -1,16 +1,20 @@
 import { Ionicons } from "@expo/vector-icons";
-import { router, useFocusEffect } from "expo-router";
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ComponentRef } from "react";
-import { BackHandler, Image, View } from "react-native";
+import { router } from "expo-router";
+import { useEffect, useRef, useState, useSyncExternalStore, type ComponentRef } from "react";
+import { Image, View } from "react-native";
 import { ActionState, Button, Card, Copy, Empty, Heading, ResourceState, confirmAction, ui, useAction, useResource } from "../../features/shared/feature-ui";
 import { Learner, Settings, WeeklyDay, profileService } from "../../features/profile/service";
 import { authErrorMessage } from "../auth/auth-error";
 import { useAuth } from "../auth/AuthContext";
 import { ApiError } from "../../services/api";
+import { completedDownloadBytes } from "../practice/download-usage";
+import { useDownloads } from "../practice/use-downloads";
+import { STORAGE_LIMIT } from "../practice/offline.storage";
 import { eraseDownloads } from "../practice/downloads";
 import { font, garden, GardenCaption, GardenCard, GardenSubtitle, Page } from "./garden-ui";
 import { formatUiDate, LocalizedAlert as Alert, LocalizedPressable as Pressable, LocalizedSwitch as Switch, LocalizedText as Text, LocalizedTextInput as TextInput, useAppLanguage } from "../i18n/i18n";
 
+import { useFormBack } from "./use-form-back";
 import { breakClock } from "./learning-preferences";
 
 const ink = "#20352B";
@@ -97,60 +101,58 @@ function General() {
   </Page>;
 }
 
-function useFormBack(dirty: boolean, busy: boolean) {
-  const back = useCallback(() => {
-    if (busy) return;
-    if (!dirty) return router.back();
-    Alert.alert("Discard changes?", "Your unsaved changes will be lost.", [
-      { text: "Keep editing", style: "cancel" },
-      { text: "Discard", style: "destructive", onPress: () => router.back() },
-    ]);
-  }, [dirty, busy]);
-  useFocusEffect(useCallback(() => {
-    const subscription = BackHandler.addEventListener("hardwareBackPress", () => {
-      if (!dirty && !busy) return false;
-      back();
-      return true;
-    });
-    return () => subscription.remove();
-  }, [back, dirty, busy]));
-  return back;
-}
-
 function EditProfile() {
   const { refreshSession } = useAuth();
   const resource = useResource(profileService.profile);
   const action = useAction();
   const photoInput = useRef<ComponentRef<typeof TextInput>>(null);
-  const [name, setName] = useState(""); const [username, setUsername] = useState(""); const [bio, setBio] = useState(""); const [avatar, setAvatar] = useState(""); const [validation, setValidation] = useState("");
-  useEffect(() => { if (resource.data) { setName(resource.data.displayName || ""); setUsername(resource.data.username); setBio(resource.data.bio || ""); setAvatar(resource.data.avatarUrl || ""); } }, [resource.data]);
+  type ProfileEdits = Partial<Record<"displayName" | "username" | "bio" | "avatarUrl", string>>;
+  const [edits, setEdits] = useState<ProfileEdits>({});
+  const [validation, setValidation] = useState("");
   const profile = resource.data;
-  const dirty = !!profile && (name !== (profile.displayName ?? "") || username !== profile.username
-    || bio !== (profile.bio ?? "") || avatar !== (profile.avatarUrl ?? ""));
+  const name = edits.displayName ?? profile?.displayName ?? "";
+  const username = edits.username ?? profile?.username ?? "";
+  const bio = edits.bio ?? profile?.bio ?? "";
+  const avatar = edits.avatarUrl ?? profile?.avatarUrl ?? "";
+  const dirty = Object.keys(edits).length > 0;
+  const change = (key: keyof ProfileEdits, value: string) => {
+    setValidation("");
+    setEdits(current => {
+      const next = { ...current, [key]: value };
+      if (value === (profile?.[key] ?? "")) delete next[key];
+      return next;
+    });
+  };
   const back = useFormBack(dirty, action.busy);
   const save = async () => {
-    if (!name.trim() || name.trim().length > 50) return setValidation("Display name must be 1–50 characters.");
+    if (edits.displayName !== undefined && (!name.trim() || name.trim().length > 50)) return setValidation("Display name must be 1–50 characters.");
     if (!/^[a-z0-9_.-]{3,50}$/i.test(username.trim())) return setValidation("Username must be 3–50 letters, numbers, dots, underscores or hyphens.");
     if (bio.trim().length > 160) return setValidation("Bio must be 160 characters or fewer.");
     if (avatar.trim() && (!/^https?:\/\/\S+$/i.test(avatar.trim()) || avatar.trim().length > 500)) return setValidation("Photo URL must be a valid http(s) link.");
     setValidation("");
     await action.run(async () => {
-      await profileService.updateProfile({ displayName: name.trim(), username: username.trim().toLowerCase(), bio: bio.trim() || null, avatarUrl: avatar.trim() || null });
+      await profileService.updateProfile({
+        ...(edits.displayName !== undefined && { displayName: name.trim() }),
+        ...(edits.username !== undefined && { username: username.trim().toLowerCase() }),
+        ...(edits.bio !== undefined && { bio: bio.trim() || null }),
+        ...(edits.avatarUrl !== undefined && { avatarUrl: avatar.trim() || null }),
+      });
+      setEdits({});
       await refreshSession();
       await resource.refresh();
     }, "Profile saved.");
   };
-  return <Page title="Make it yours" onBack={back} action={{ label: action.busy ? "Saving…" : "Save changes", onPress: () => void save(), disabled: action.busy || !resource.data }}><GardenSubtitle>Your name and avatar help friends find you.</GardenSubtitle><ResourceState resource={resource} />
+  return <Page title="Make it yours" onBack={back} action={{ label: action.busy ? "Saving…" : "Save changes", onPress: () => void save(), disabled: action.busy || !profile || !dirty }}><GardenSubtitle>Your name and avatar help friends find you.</GardenSubtitle><ResourceState resource={resource} />
     {resource.data && <>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 20, marginBottom: 30 }}>
         {avatar ? <Image source={{ uri: avatar }} style={{ width: 68, height: 68, borderRadius: 34 }} /> : <View style={{ width: 68, height: 68, borderRadius: 34, backgroundColor: garden.mint, alignItems: "center", justifyContent: "center" }}><Text style={{ color: green, fontFamily: font.bold, fontSize: 18 }} translate={false}>{(name || resource.data.email).slice(0, 1).toUpperCase()}</Text></View>}
         <View style={{ flex: 1 }}><Text translate={!name} style={{ color: ink, fontFamily: font.heavy, fontSize: 24, lineHeight: 32 }}>{name || "Learner"}</Text><Pressable accessibilityRole="button" onPress={() => photoInput.current?.focus()} style={{ backgroundColor: garden.mint, borderRadius: 16, padding: 8, marginTop: 6, maxWidth: 160 }}><Text style={{ color: green, fontFamily: font.bold, fontSize: 12 }}>Change photo link</Text></Pressable></View>
       </View>
-      <GardenCard><Text style={{ color: ink, fontFamily: font.bold, fontSize: 12 }}>Display name</Text><TextInput style={{ color: garden.muted, fontFamily: font.body, fontSize: 16, minHeight: 32 }} accessibilityLabel="Display name" maxLength={50} value={name} onChangeText={setName} /></GardenCard>
-      <GardenCard><Text style={{ color: ink, fontFamily: font.bold, fontSize: 12 }}>Username</Text><TextInput style={{ color: garden.muted, fontFamily: font.body, fontSize: 16, minHeight: 32 }} accessibilityLabel="Username" autoCapitalize="none" autoCorrect={false} maxLength={50} value={username} onChangeText={setUsername} /><Text style={{ color: garden.muted, fontFamily: font.body, fontSize: 12 }}>3–50 letters, numbers, dots, underscores or hyphens. Your username is unique.</Text></GardenCard>
+      <GardenCard><Text style={{ color: ink, fontFamily: font.bold, fontSize: 12 }}>Display name</Text><TextInput style={{ color: garden.muted, fontFamily: font.body, fontSize: 16, minHeight: 32 }} accessibilityLabel="Display name" maxLength={50} value={name} editable={!action.busy} onChangeText={value => change("displayName", value)} /></GardenCard>
+      <GardenCard><Text style={{ color: ink, fontFamily: font.bold, fontSize: 12 }}>Username</Text><TextInput style={{ color: garden.muted, fontFamily: font.body, fontSize: 16, minHeight: 32 }} accessibilityLabel="Username" autoCapitalize="none" autoCorrect={false} maxLength={50} value={username} editable={!action.busy} onChangeText={value => change("username", value)} /><Text style={{ color: garden.muted, fontFamily: font.body, fontSize: 12 }}>3–50 letters, numbers, dots, underscores or hyphens. Your username is unique.</Text></GardenCard>
       <GardenCard><Text style={{ color: ink, fontFamily: font.bold, fontSize: 12 }}>Email address</Text><Text style={{ color: garden.muted, fontFamily: font.body, fontSize: 16, marginTop: 4 }} translate={false}>{resource.data.email}</Text></GardenCard>
-      <GardenCard tint={garden.blue}><Text style={{ color: green, fontFamily: font.bold, fontSize: 15 }}>ABOUT ME</Text><TextInput style={{ color: garden.muted, fontFamily: font.body, fontSize: 14, minHeight: 70, textAlignVertical: "top", marginTop: 8 }} accessibilityLabel="About me" multiline maxLength={160} value={bio} onChangeText={setBio} placeholder="What are you learning for?" /></GardenCard>
-      <GardenCaption>PHOTO LINK</GardenCaption><TextInput ref={photoInput} style={ui.input} accessibilityLabel="Photo URL" maxLength={500} autoCapitalize="none" keyboardType="url" value={avatar} onChangeText={setAvatar} placeholder="https://..." />
+      <GardenCard tint={garden.blue}><Text style={{ color: green, fontFamily: font.bold, fontSize: 15 }}>ABOUT ME</Text><TextInput style={{ color: garden.muted, fontFamily: font.body, fontSize: 14, minHeight: 70, textAlignVertical: "top", marginTop: 8 }} accessibilityLabel="About me" multiline maxLength={160} value={bio} editable={!action.busy} onChangeText={value => change("bio", value)} placeholder="What are you learning for?" /></GardenCard>
+      <GardenCaption>PHOTO LINK</GardenCaption><TextInput ref={photoInput} style={ui.input} accessibilityLabel="Photo URL" maxLength={500} autoCapitalize="none" keyboardType="url" value={avatar} editable={!action.busy} onChangeText={value => change("avatarUrl", value)} placeholder="https://..." />
       {!!validation && <Text style={ui.error}>{validation}</Text>}<ActionState action={action} />
     </>}
   </Page>;
@@ -210,6 +212,23 @@ type EditableKey =
   | "dailyTimeBudgetMinutes"
   | "learningPromise"
   | "floCompanion";
+
+function OfflineUsage({ owner }: { owner: string }) {
+  const { language } = useAppLanguage();
+  const { entries, error, loading } = useDownloads(owner);
+  if (error) return <Text accessibilityRole="alert" style={ui.error}>{error}</Text>;
+  if (loading) return <Copy>Loading downloads…</Copy>;
+  const bytes = completedDownloadBytes(entries);
+  const percent = Math.min(100, bytes * 100 / STORAGE_LIMIT);
+  return <GardenCard>
+    <Heading>Downloaded content on this device</Heading>
+    <Copy translate={false}>{new Intl.NumberFormat(language).format(bytes)} B / 200 MiB</Copy>
+    <View accessible={false} style={{ height: 8, borderRadius: 4, backgroundColor: garden.mint }}>
+      <View style={{ width: `${percent}%`, height: 8, borderRadius: 4, backgroundColor: green }} />
+    </View>
+    <Copy>Storage used by this account’s completed downloads. Network data savings are not measured.</Copy>
+  </GardenCard>;
+}
 
 function BreakTime({ owner, minutes }: { owner: string; minutes: number }) {
   const seconds = useSyncExternalStore(breakClock.subscribe, () => breakClock.remaining(owner, minutes));
@@ -352,7 +371,7 @@ function Preferences({ section }: { section: string }) {
 
       {section === "focus" && <><GardenCard tint={garden.mint}><Text style={{ fontSize: 20, fontFamily: font.heavy, color: ink }}>What did you learn today?</Text><Text style={ui.text}>A quieter view for your lessons.</Text></GardenCard><Toggle title="Focus mode" value={draft.focusMode} onChange={v => set("focusMode", v)} /></>}
 
-      {section === "low-bandwidth" && <><GardenCaption>DATA SAVER</GardenCaption><Text style={{ color: green, fontFamily: font.heavy, fontSize: 32, lineHeight: 40 }}>{draft.lowBandwidth ? "Data saver on" : "Standard"}</Text><GardenSubtitle>Detailed data usage is not yet available.</GardenSubtitle>
+      {section === "low-bandwidth" && <><GardenCaption>DATA SAVER</GardenCaption><Text style={{ color: green, fontFamily: font.heavy, fontSize: 32, lineHeight: 40 }}>{draft.lowBandwidth ? "Data saver on" : "Standard"}</Text>{user && <OfflineUsage key={user.id} owner={user.id} />}
         <GardenCard tint={garden.mint}><Text style={{ color: green, fontFamily: font.bold }}>Text-first lessons · {draft.lowBandwidth ? "ON" : "OFF"}</Text></GardenCard>
         <GardenCard><Text style={{ color: green, fontFamily: font.bold }}>Defer large media · {draft.lowBandwidth ? "ON" : "OFF"}</Text></GardenCard>
         <Toggle title="Low-bandwidth mode" detail="Prefer lighter lesson content" value={draft.lowBandwidth} onChange={v => set("lowBandwidth", v)} />
