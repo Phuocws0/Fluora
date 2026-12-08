@@ -63,6 +63,7 @@ type ApiNote = {
 type ApiChatDetail = { chat: ApiChat; messages: ApiMessage[]; nextCursor?: string | null };
 
 type ApiSendResult = {
+  replayed?: boolean;
   chat: ApiChat;
   userMessage: ApiMessage;
   tutorMessage: ApiMessage;
@@ -204,14 +205,18 @@ export const tutorApi: TutorService = {
     ),
   send: async (chatId, message, context) => {
     const topic = context?.topic?.trim();
-    const prefixLength = "Context: \n\n".length;
-    const availableTopicLength = Math.max(0, 1000 - message.length - prefixLength);
-    const content = topic && !context?.turnId && availableTopicLength > 0
-      ? `Context: ${topic.slice(0, availableTopicLength)}\n\n${message}`
-      : message;
+    const content = topic && !context?.turnId ? `Context: ${topic}\n\n${message}` : message;
+    if (content.length > 1000) throw new Error("The topic and message together must fit within 1000 characters.");
     const input = { message: content, ...(context?.learningContext ? { context: context.learningContext } : {}) };
-    const result = await sendWithIntent(chatId, JSON.stringify(input), clientMutationId => postJson<ApiSendResult>(`/tutor/chats/${id(chatId)}/messages`, { ...input, clientMutationId, expectedVersion: context?.expectedVersion }, 75000));
-    return mapSendResult(result);
+    return sendWithIntent(chatId, JSON.stringify(input), async clientMutationId => {
+      const result = await postJson<ApiSendResult>(`/tutor/chats/${id(chatId)}/messages`,
+        { ...input, clientMutationId, expectedVersion: context?.expectedVersion }, 75000);
+      const mapped = mapSendResult(result);
+      // Another device may have advanced the conversation since this turn committed.
+      // Keep the retry key until the authoritative conversation has been loaded.
+      if (result.replayed) return { ...mapped, restoredChat: await tutorApi.chat(chatId) };
+      return mapped;
+    });
   },
   editMessage: async (chatId, messageId, message, expectedVersion) => {
     const result = await patchJson<ApiSendResult>(
@@ -229,6 +234,7 @@ export const tutorApi: TutorService = {
     const result = await getJson<{ notes: ApiNote[]; nextCursor?: string | null }>(`/tutor/notes?limit=50${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`);
     return { notes: result.notes.map(mapNote), nextCursor: result.nextCursor };
   },
+  noteSource: noteId => getJson(`/tutor/notes/${id(noteId)}/source`),
   saveNote: (note) => postJson("/tutor/notes", note),
   editNote: (noteId, note) => {
     const { phrase, pattern, personalExample } = note;

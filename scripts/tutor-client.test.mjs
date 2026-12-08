@@ -124,3 +124,50 @@ test("Tutor API failures propagate instead of silently selecting preview data", 
   });
   await assert.rejects(module.tutorApi.send("chat", "question"), e => e.status === 503);
 });
+
+test("two open screens cannot overwrite the same chat's pending send intent", async () => {
+  const store = new Map();
+  const client = await intents(store);
+  let finish;
+  const wait = new Promise(resolve => { finish = resolve; });
+  const first = client.sendWithIntent("a", "first", () => wait);
+  await assert.rejects(client.sendWithIntent("a", "second", assert.fail), /already being sent/);
+  await client.sendWithIntent("b", "independent", async () => "done");
+  finish("reply");
+  assert.equal(await first, "reply");
+  assert.equal(store.size, 0);
+});
+
+test("a lost reply reloads later turns and survives a second network interruption", async () => {
+  const storage = new Map();
+  const client = await intents(storage);
+  const keys = [];
+  const chat = { id: "c", version: 4, title: "Restored", saved: true, status: "active" };
+  const msg = id => ({ id, role: "tutor", body: id, version: 1 });
+  let reads = 0;
+  const { tutorApi } = await load("../mobile/features/tutor/tutor.service.ts", {
+    "./send-intent": client,
+    "../../services/api": {
+      postJson: async (_, input) => {
+        keys.push(input.clientMutationId);
+        if (keys.length === 1) throw Error("lost after commit");
+        return { chat, userMessage: msg("original"), tutorMessage: msg("reply"), replayed: true };
+      },
+      getJson: async () => {
+        if (++reads === 1) throw Error("refresh interrupted");
+        return { chat, messages: [msg("other device"), msg("reply"), msg("original")], nextCursor: "older" };
+      },
+      deleteJson() {}, patchJson() {},
+    },
+  });
+  const send = () => tutorApi.send("c", "practice");
+  await assert.rejects(send(), /lost after commit/);
+  await assert.rejects(send(), /refresh interrupted/);
+  const result = await send();
+  assert.equal(new Set(keys).size, 1);
+  assert.equal(storage.size, 0);
+  const { appendSendResult } = await stateModule();
+  const restored = appendSendResult({ chat: { id: "c", version: 1 }, messages: [] }, result);
+  assert.deepEqual(Array.from(restored.messages, m => m.content), ["original", "reply", "other device"]);
+  assert.equal(restored.nextCursor, "older");
+});

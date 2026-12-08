@@ -51,3 +51,15 @@ test("editing a preview note keeps its reply link and clearing history preserves
   assert.equal(retained.messageId, null);
   assert.equal((await service.chats()).chats.length, 0);
 });
+
+test("history pagination retains one row per chat and stops on a repeated cursor", async () => {
+  const { loadTutorPages } = await import("../mobile/features/tutor/tutor-navigation.ts");
+  const calls = [];
+  const result = await loadTutorPages("chats", async cursor => {
+    calls.push(cursor);
+    return cursor ? { chats: [{ id: "a", title: "Older" }, { id: "b" }], nextCursor: "again" }
+      : { chats: [{ id: "a", title: "Renamed" }], nextCursor: "again" };
+  }, 5);
+  assert.deepEqual(calls, [undefined, "again"]);
+  assert.deepEqual(result, { items: [{ id: "a", title: "Renamed" }, { id: "b" }], nextCursor: null });
+});

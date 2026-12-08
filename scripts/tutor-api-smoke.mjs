@@ -148,9 +148,16 @@ try {
   await call(a.token, "POST", chatPath(chat) + "/messages", { message: "other question", clientMutationId: key }, 409);
   const note = (await call(a.token, "POST", "/tutor/notes", { chatId: chat.id, messageId: turn.tutorMessage.id, sourceMessageVersion: 1, phrase: "phrase", pattern: "pattern" }, 201)).note;
   assert.equal(note.sourceChanged, false);
+  const sourcePath = `/tutor/notes/${note.id}/source`;
+  const initialSource = await call(a.token, "GET", sourcePath);
+  assert.deepEqual(initialSource, { source: { id: turn.tutorMessage.id, content: turn.tutorMessage.body, version: 1 }, sourceChanged: false });
+  await call(b.token, "GET", sourcePath, undefined, 404);
   const edited = await call(a.token, "PATCH", chatPath(chat) + `/messages/${turn.userMessage.id}`, { message: "edited synthetic question" });
   assert.equal(edited.tutorMessage.id, turn.tutorMessage.id); assert.equal(edited.tutorMessage.version, 2);
   assert.equal((await call(a.token, "GET", `/tutor/notes/${note.id}`)).note.sourceChanged, true);
+  const changedSource = await call(a.token, "GET", sourcePath);
+  assert.equal(changedSource.sourceChanged, true);
+  assert(changedSource.source.version > initialSource.source.version);
   await call(a.token, "POST", "/tutor/notes", { chatId: chat.id, messageId: turn.tutorMessage.id, sourceMessageVersion: 1, phrase: "stale", pattern: "pattern" }, 409);
   await call(a.token, "POST", chatPath(chat) + "/messages", { message: "idempotent synthetic question", clientMutationId: key }, 409);
   const doomed = await send(a.token, chat, "will be deleted", { clientMutationId: randomUUID() });
@@ -322,6 +329,7 @@ try {
   await call(a.token, "GET", "/tutor/notes/" + linkedNote.id, undefined, 404);
   await call(b.token, "DELETE", "/tutor/chats", { confirm: true });
   await call(b.token, "GET", chatPath(savedRole), undefined, 404);
+  await call(b.token, "GET", `/tutor/notes/${linkedNote.id}/source`, undefined, 404);
   const detached = (await call(b.token, "GET", "/tutor/notes/" + linkedNote.id)).note;
   assert.equal(detached.chatId, null);
   assert.equal(detached.messageId, null);

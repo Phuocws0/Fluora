@@ -2,7 +2,7 @@ import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { BackHandler, Image, Keyboard, ScrollView, StyleSheet, Switch, View, type ScrollViewInstance } from "react-native";
 import { tutorApi } from "./tutor.service";
-import { readNoteSource } from "./tutor-navigation";
+import { loadTutorPages, readNoteSource } from "./tutor-navigation";
 import { createTutorPreview } from "./tutor.preview";
 import { useAuth } from "../auth/AuthContext";
 import type {
@@ -127,7 +127,7 @@ export function TutorWorkspace({
   const [active, setActive] = useState<ChatDetail | null>(null);
   const [message, setMessage] = useState("");
   const [failedText, setFailedText] = useState<string | null>(null);
-  const [sourceMessage, setSourceMessage] = useState<{ noteId: string; message: TutorMessage } | null>(null);
+  const [sourceMessage, setSourceMessage] = useState<{ noteId: string; content: string; changed: boolean } | null>(null);
   const [topic, setTopic] = useState("");
   const [learningContext, setLearningContext] = useState<LearningContext>(initialContext ?? { kind: "question" });
   const [chatPages, setChatPages] = useState(1);
@@ -148,21 +148,12 @@ export function TutorWorkspace({
   }, []);
   const r = useResource(
     useCallback(async () => {
-      const [scenarios, firstHistory, firstNotes, tutorPrivacy, status] = await Promise.all([
-        service.scenarios(), service.chats(), service.notes(),
+      const [scenarios, history, notes, tutorPrivacy, status] = await Promise.all([
+        service.scenarios(), loadTutorPages("chats", service.chats, chatPages), loadTutorPages("notes", service.notes, notePages),
         service.privacyPreferences ? service.privacyPreferences() : service.privacy().then(saveTutorHistory => ({ saveTutorHistory, useChatsForPersonalization: false, includePersonalDetails: false })),
         service.status?.().catch(() => undefined),
       ]);
-      const history = firstHistory, notes = firstNotes;
-      for (let page = 1; page < chatPages && history.nextCursor; page++) {
-        const next = await service.chats(history.nextCursor);
-        history.chats = [...history.chats, ...next.chats]; history.nextCursor = next.nextCursor;
-      }
-      for (let page = 1; page < notePages && notes.nextCursor; page++) {
-        const next = await service.notes(notes.nextCursor);
-        notes.notes = [...notes.notes, ...next.notes]; notes.nextCursor = next.nextCursor;
-      }
-      return { ...scenarios, status, chats: history.chats, notes: notes.notes, nextChatsCursor: history.nextCursor, nextNotesCursor: notes.nextCursor, privacy: tutorPrivacy.saveTutorHistory, tutorPrivacy: preview ? null : tutorPrivacy };
+      return { ...scenarios, status, chats: history.items, notes: notes.items, nextChatsCursor: history.nextCursor, nextNotesCursor: notes.nextCursor, privacy: tutorPrivacy.saveTutorHistory, tutorPrivacy: preview ? null : tutorPrivacy };
     }, [service, chatPages, notePages, preview]),
   );
   useFocusEffect(
@@ -171,7 +162,7 @@ export function TutorWorkspace({
         "hardwareBackPress",
         () => {
           if (a.busy) return true;
-          if (active) {
+          if (tab === "chat" && active) {
             const close = () => {
               setActive(null);
               setMessage("");
@@ -193,7 +184,7 @@ export function TutorWorkspace({
         },
       );
       return () => subscription.remove();
-    }, [active, a.busy, message, exit]),
+    }, [active, a.busy, message, tab, exit]),
   );
   const start = (scenarioId?: string, draft = "") =>
     void a.run(async () => {
@@ -356,6 +347,7 @@ export function TutorWorkspace({
           disabled={a.busy || r.loading}
           onPress={() =>
             void a.run(async () => {
+              setSourceMessage(null);
               if (active) setActive(await service.chat(active.chat.id));
               await r.refresh();
             }, "")
@@ -537,7 +529,12 @@ export function TutorWorkspace({
                           <Heading>Feedback</Heading>
                           {m.feedback.source && <Copy>{m.feedback.source === "curated_roleplay" ? "Based on the scenario choices." : "Based on your submitted exercise answer."}</Copy>}
                           {!preview && <Button label="Explain feedback" disabled={a.busy} onPress={() => {
-                            setLearningContext({ kind: "explain", messageId: m.id }); setMessage("Explain this feedback.");
+                            const explain = () => {
+                              setLearningContext({ kind: "explain", messageId: m.id });
+                              setMessage("Explain this feedback.");
+                            };
+                            if (message.trim()) confirmAction("Replace your draft?", "Your unsent text will be replaced by a feedback question.", explain);
+                            else explain();
                           }} />}
                           <Copy translate={false}>{m.feedback.summary}</Copy>
                           {m.feedback.explanation && (
@@ -862,12 +859,17 @@ export function TutorWorkspace({
                   <Copy translate={false}>{n.pattern}</Copy>
                   {n.chatId && n.messageId && <Button label="View original message" disabled={a.busy} onPress={() => void a.run(async () => {
                     setSourceMessage(null);
-                    const source = await readNoteSource(service, n.chatId!, n.messageId!);
-                    setSourceMessage({ noteId: n.id, message: source });
+                    if (service.noteSource) {
+                      const result = await service.noteSource(n.id);
+                      setSourceMessage({ noteId: n.id, content: result.source.content, changed: result.sourceChanged });
+                    } else {
+                      const source = await readNoteSource(service, n.chatId!, n.messageId!);
+                      setSourceMessage({ noteId: n.id, content: source.content, changed: Boolean(n.sourceChanged) });
+                    }
                   }, "")} />}
                   {n.chatId && n.messageId && sourceMessage?.noteId === n.id && <View><Heading>Original message</Heading>
-                    <Copy translate={false}>{sourceMessage.message.content}</Copy><Button label="Close" onPress={() => setSourceMessage(null)} /></View>}
-                  {n.sourceChanged && <Copy>Original reply has changed. Your saved note is unchanged.</Copy>}
+                    <Copy translate={false}>{sourceMessage.content}</Copy><Button label="Close" onPress={() => setSourceMessage(null)} /></View>}
+                  {(sourceMessage?.noteId === n.id ? sourceMessage.changed : n.sourceChanged) && <Copy>Original reply has changed. Your saved note is unchanged.</Copy>}
                   <Copy translate={!n.personalExample}>{n.personalExample || "No personal example yet."}</Copy>
                   <View style={ui.row}>
                     <Button

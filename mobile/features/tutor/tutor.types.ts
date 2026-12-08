@@ -63,6 +63,7 @@ export type MessageContext = {
 };
 export type ChatDetail = { chat: Chat; messages: TutorMessage[]; nextCursor?: string | null };
 export type SendResult = {
+  restoredChat?: ChatDetail;
   userMessage: TutorMessage;
   tutorMessage: TutorMessage;
   feedback?: Feedback;
@@ -93,6 +94,7 @@ export interface TutorService {
   deleteChat(chatId: string): Promise<unknown>;
   clearHistory(): Promise<unknown>;
   notes(cursor?: string): Promise<{ notes: TutorNote[]; nextCursor?: string | null }>;
+  noteSource?(noteId: string): Promise<{ source: Pick<TutorMessage, "id" | "content" | "version">; sourceChanged: boolean }>;
   saveNote(note: Omit<TutorNote, "id">): Promise<unknown>;
   editNote(noteId: string, note: Omit<TutorNote, "id">): Promise<unknown>;
   deleteNote(noteId: string): Promise<unknown>;

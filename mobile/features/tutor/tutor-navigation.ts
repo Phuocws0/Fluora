@@ -20,3 +20,24 @@ export async function readNoteSource(service: Pick<TutorService, "chat">, chatId
   if (!message) throw new Error("The original message is no longer available.");
   return message;
 }
+
+/** Rebuild each list from its newest page, including only the pages opened by the learner. */
+export async function loadTutorPages<K extends "chats" | "notes", T extends { id: string }>(
+  key: K,
+  load: (cursor?: string) => Promise<Record<K, T[]> & { nextCursor?: string | null }>,
+  depth: number,
+) {
+  const items = new Map<string, T>();
+  const seen = new Set<string>();
+  let cursor: string | undefined;
+  for (let index = 0; index < depth; index++) {
+    const page = await load(cursor);
+    for (const item of page[key]) {
+      if (!items.has(item.id)) items.set(item.id, item);
+    }
+    cursor = page.nextCursor ?? undefined;
+    if (!cursor || seen.has(cursor)) return { items: [...items.values()], nextCursor: null };
+    seen.add(cursor);
+  }
+  return { items: [...items.values()], nextCursor: cursor ?? null };
+}
