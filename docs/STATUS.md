@@ -242,3 +242,7 @@ Replaced study-tool live TTS references with checked-in synthesized en-US PCM re
 
 ## 2026-12-07 — #73 audit fixes
 Grammar now opens the misconceptions section. Session restore requests tool/mode/contentVersion filters applied server-side before the100-row limit; malformed/partial/repeated filters fail validation and owner isolation remains mandatory. Real PostgreSQL regression creates101 newer listening sessions, restores the older word-family session before and after backend restart, and rejects foreign-account access. Actual mobile-service filtered requests and both CTA destinations are covered. Expanded DB suite passes537 HTTP checks, mobile-service102 and demo83. No migration or production-data reset. Device/visual acceptance remains unclaimed.
+
+### Issue #75 integration on 2026-12-08
+
+Reward tiles announce the price in the active language and expose the pending redemption retry to screen readers. The tile stays actionable when the original purchase used the remaining gems. Native and visual acceptance remains pending.

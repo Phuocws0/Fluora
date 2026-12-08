@@ -83,7 +83,8 @@ export default function RewardsScreen() {
             {r.data.rewards.slice(0, 4).map((reward, index) => <Pressable
               key={reward.id}
               accessibilityRole="button"
-              accessibilityLabel={`${reward.name}, ${reward.costGems} gems`}
+              accessibilityLabel={language === "vi" ? `${reward.name}, ${reward.costGems} ngọc` : `${reward.name}, ${reward.costGems} gems`}
+              accessibilityHint={retryKey(reward) ? "Check the result of your previous redemption?" : undefined}
               accessibilityState={{ disabled: unavailable(reward) }}
               disabled={unavailable(reward)}
               onPress={() => redeem(reward)}
@@ -97,7 +98,7 @@ export default function RewardsScreen() {
                 index === 1 && styles.rewardBlue,
                 index === 3 && styles.rewardBlue,
                 stacked && { position: "relative", top: 0, left: 0, width: "100%", height: "auto", minHeight: 68 },
-                !reward.affordable && styles.rewardUnavailable,
+                unavailable(reward) && styles.rewardUnavailable,
               ]}
             >
               <Text numberOfLines={stacked ? undefined : 2} style={styles.rewardName}>{reward.name}</Text>
