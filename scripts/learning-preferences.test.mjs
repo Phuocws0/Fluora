@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { ONBOARDING_LEVELS } from "../mobile/features/onboarding/onboarding-levels.ts";
 import { firstUnfinishedLesson } from "../mobile/features/learning/next-lesson.ts";
-import { lessonTextScale, addStudyTime, breakIsDue } from "../mobile/features/profile/learning-preferences.ts";
+import { lessonTextScale, addStudyTime, breakIsDue, createBreakClock } from "../mobile/features/profile/learning-preferences.ts";
 import { ADDITIONAL_COURSES } from "../backend/dist/db/demo-content.js";
 import { demoId } from "../backend/dist/db/seed-demo.js";
 
@@ -57,4 +57,26 @@ test("demo IDs are stable valid UUIDs and do not collapse independent fixtures",
   assert.equal(demoId("same"), demoId("same"));
   assert.notEqual(demoId("same"), demoId("different"));
   assert.match(demoId("same"), /^[a-f\d]{8}-[a-f\d]{4}-5[a-f\d]{3}-[89ab][a-f\d]{3}-[a-f\d]{12}$/);
+});
+
+test("the live countdown accounts for partial foreground ticks, pauses, and resets per account", () => {
+  const clock = createBreakClock();
+  const updates = [];
+  const unsubscribe = clock.subscribe(() => updates.push(clock.remaining("a", 5)));
+  clock.start("a", 5, true, 0);
+  clock.advance(1499, false);
+  assert.equal(clock.remaining("a", 5), 299);
+  clock.advance(60000, true);
+  assert.equal(clock.remaining("a", 5), 299);
+  assert.equal(clock.advance(358501, true), true);
+  assert.equal(clock.remaining("a", 5), 0);
+  assert.equal(clock.remaining("b", 5), 300);
+  clock.start("b", 15, true, 360000);
+  assert.equal(clock.remaining("b", 15), 900);
+  unsubscribe();
+  const count = updates.length;
+  clock.advance(361000, true);
+  assert.equal(updates.length, count);
+  clock.start("b", 0, false, 362000);
+  assert.equal(clock.advance(400000, true), false);
 });

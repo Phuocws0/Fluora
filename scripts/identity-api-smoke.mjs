@@ -311,6 +311,8 @@ try {
 
   // --- Strict round-trip of every new field plus legacy fields. ------------------------------
   const patch = {
+    textSize: "extra_large", reducedMotion: true, captions: true, focusMode: true,
+    lowBandwidth: true, wellbeingTimerMinutes: 15,
     notifyFriendActivity: true,
     notifyPromotionalNews: true,
     notifyWeeklySummaryEmail: true,
@@ -323,6 +325,8 @@ try {
     onboardingCompleted: true,
     floCompanion: "flo",
   };
+  const profileEdit = { displayName: "Profile acceptance", username: "profile77fixture", bio: "A test learner", avatarUrl: "https://example.invalid/avatar.png" };
+  await call(a.token, "PATCH", "/users/me", profileEdit);
   const updated = await call(a.token, "PATCH", "/users/me/settings", patch);
   for (const [key, value] of Object.entries(patch)) assert.deepEqual(updated.settings[key], value, `${key} round-trips`);
   assert.equal(updated.settings.onboardingCompleted, true);
@@ -332,6 +336,9 @@ try {
   // Actually stop the process, restart against the same DB, and reuse the old bearer.
   await stopBackend();
   await startBackend();
+  const restoredProfile = (await call(a.token, "GET", "/users/me")).user;
+  for (const [key, value] of Object.entries(profileEdit)) assert.equal(restoredProfile[key], value);
+  assert.notEqual((await call(b.token, "GET", "/users/me")).user.username, profileEdit.username);
   const restarted = await call(a.token, "GET", "/users/me/settings");
   assert.deepEqual(await call(a.token, "POST", "/placement/attempts", submission, 201), scoreA);
   assert.deepEqual(await call(a.token, "POST", "/placement/attempts", figmaSubmission, 201), figmaScoreA);
@@ -522,6 +529,11 @@ try {
   assert.equal(exported.user.settings.includePersonalDetails, true);
   assert.equal(exported.user.email.toLowerCase(), a.email.toLowerCase());
 
+  const cancelled = await call(a.token, "POST", "/users/me/data-exports", {}, 201);
+  assert.equal((await call(a.token, "GET", "/users/me/data-exports/" + cancelled.exportId)).export.status, cancelled.status);
+  await call(b.token, "DELETE", "/users/me/data-exports/" + cancelled.exportId, undefined, 404);
+  await call(a.token, "DELETE", "/users/me/data-exports/" + cancelled.exportId);
+  await call(a.token, "GET", "/users/me/data-exports/" + cancelled.exportId + "/download", undefined, 404);
   // --- Account deletion validates the confirmation and cascades preferences. -----------------
   await call(a.token, "DELETE", "/users/me", { confirmEmail: "wrong@example.invalid" }, 400);
   await call(a.token, "DELETE", "/users/me", { confirmEmail: a.email });

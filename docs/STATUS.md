@@ -242,3 +242,7 @@ Replaced study-tool live TTS references with checked-in synthesized en-US PCM re
 
 ## 2026-12-07 — #73 audit fixes
 Grammar now opens the misconceptions section. Session restore requests tool/mode/contentVersion filters applied server-side before the100-row limit; malformed/partial/repeated filters fail validation and owner isolation remains mandatory. Real PostgreSQL regression creates101 newer listening sessions, restores the older word-family session before and after backend restart, and rejects foreign-account access. Actual mobile-service filtered requests and both CTA destinations are covered. Expanded DB suite passes537 HTTP checks, mobile-service102 and demo83. No migration or production-data reset. Device/visual acceptance remains unclaimed.
+
+### Issue #77 integration on 2026-12-08
+
+Profile settings expose delivery capabilities, privacy options and the active break timer. Support attachments and export sharing handle file size, removal and temporary-file cleanup. Native and visual acceptance remains pending.

@@ -29,7 +29,7 @@
       "./plugins/withDemoCleartext",
       "expo-secure-store",
       ["expo-audio", { "microphonePermission": "Allow Fluora to record speaking practice on your device." }],
-      ["expo-image-picker", { "photosPermission": "Allow Fluora to attach a screenshot to your support request." }]
+      ["expo-image-picker", { "cameraPermission": "Allow Fluora to take a photo for your support request.", "photosPermission": "Allow Fluora to attach a screenshot to your support request." }]
     ],
     "experiments": {
       "typedRoutes": true
