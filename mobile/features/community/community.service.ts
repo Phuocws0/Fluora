@@ -36,12 +36,12 @@ export const community = {
   leaderboard: (scope: "league" | "friends") =>
     getJson<{ entries: Standing[] }>(`/leaderboard?scope=${scope}`),
   quests: () => getJson<{ quests: Quest[] }>("/quests"),
-  claim: (questId: string) => postJson(`/quests/${id(questId)}/claim`, {}),
+  claim: (questId: string) => postJson<{ reward: { gems: number; balance: number } }>(`/quests/${id(questId)}/claim`, {}),
   achievements: () => getJson<{ achievements: Achievement[] }>("/achievements"),
   achievement: (achievementId: string) =>
     getJson<{ achievement: Achievement }>(`/achievements/${id(achievementId)}`),
   rewards: () => getJson<{ balance: number; rewards: Reward[] }>("/rewards"),
-  redeem: (rewardId: string, clientMutationId: string) => postJson(`/rewards/${id(rewardId)}/redeem`, { clientMutationId }),
+  redeem: (rewardId: string, clientMutationId: string, sessionToken?: string | null) => postJson(`/rewards/${id(rewardId)}/redeem`, { clientMutationId }, undefined, sessionToken),
   redemptions: () => getJson<{ redemptions: Redemption[] }>("/redemptions"),
   cancelRedemption: (redemptionId: string) =>
     deleteJson(`/redemptions/${id(redemptionId)}`),
@@ -54,7 +54,7 @@ export const community = {
     ),
   profile: (userId: string) =>
     getJson<{ user: Profile }>(`/users/${id(userId)}`),
-  request: (userId: string) => postJson("/friend-requests", { userId }),
+  request: (userId: string) => postJson<{ request: FriendRequest }>("/friend-requests", { userId }),
   respond: (requestId: string, action: "accept" | "decline") =>
     patchJson(`/friend-requests/${id(requestId)}`, { action }),
   cancelRequest: (requestId: string) =>
@@ -147,10 +147,13 @@ export const community = {
   deleteNote: (groupId: string, noteId: string) =>
     deleteJson(`/study-groups/${id(groupId)}/whiteboard/notes/${id(noteId)}`),
   deliveryStatus: () => getJson<{ configured: boolean; enabled: boolean; channel: string; deliveries: { id: string; periodStart: string; status: string }[] }>("/notifications/delivery"),
-  notices: (cursor?: string | null) =>
-    getPage<{ notifications: Notice[]; unreadCount: number }>(
-      `/notifications${before(cursor)}`,
-    ),
+  notices: (cursor?: string | null, unreadOnly = false) => {
+    const paging = before(cursor);
+    const filter = unreadOnly ? (paging ? "&unread=true" : "?unread=true") : "";
+    return getPage<{ notifications: Notice[]; unreadCount: number }>(
+      `/notifications${paging}${filter}`,
+    );
+  },
   readNotice: (notice: Notice) =>
     patchJson(`/notifications/${id(notice.id)}`, { read: !notice.read }),
   readAll: () => patchJson("/notifications/read-all", {}),

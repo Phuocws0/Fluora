@@ -90,8 +90,8 @@ async function requestJson<T>(path: string, init?: RequestInit, timeoutMs = 1500
   return payload as T;
 }
 
-export function getJson<T>(path: string): Promise<T> {
-  return requestJson<T>(path);
+export function getJson<T>(path: string, expectedSessionToken?: string): Promise<T> {
+  return requestJson<T>(path, undefined, undefined, expectedSessionToken);
 }
 
 export function postJson<T>(path: string, body: unknown, timeoutMs?: number, expectedSessionToken?: string | null, signal?: AbortSignal): Promise<T> {
@@ -106,9 +106,9 @@ export function putJson<T>(path: string, body: unknown): Promise<T> {
   return requestJson<T>(path, { method: "PUT", body: JSON.stringify(body) });
 }
 
-export function deleteJson<T>(path: string, body?: unknown): Promise<T> {
+export function deleteJson<T>(path: string, body?: unknown, expectedSessionToken?: string | null): Promise<T> {
   return requestJson<T>(path, {
     method: "DELETE",
     ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
-  });
+  }, undefined, expectedSessionToken);
 }

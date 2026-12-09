@@ -74,6 +74,28 @@ export async function seedAdditionalContent() {
     }
     const path = { courseId: course.id, slug: `${data.slug}-path`, title: data.title, summary: data.description, careerGoal: courseIndex ? "Work and study communication" : "Everyday communication", targetLanguage: "English", level: data.level, estimatedMinutes: 40, estimatedWeeks: 2, outcomes: data.units.map(u => u.title), syllabus: data.units.map((unit, index) => ({ week: index + 1, title: unit.title, deliverable: `Demonstrate: ${unit.lessons.map(lesson => lesson.title.toLowerCase()).join("; ")}`, lessonSlugs: unit.lessons.map(lesson => lesson.slug) })), order: courseIndex + 3, isPublished: true };
     await prisma.learningPath.upsert({ where: { slug: path.slug }, create: path, update: path });
+    if (data.slug === "confident-communication") {
+      const workReady = {
+        courseId: course.id,
+        slug: "work-ready",
+        title: "Work Ready",
+        summary: "Turn one work goal into a practical 3-week syllabus.",
+        careerGoal: "Junior designer · A first client meeting",
+        targetLanguage: fields.language,
+        level: data.level,
+        estimatedMinutes: 40,
+        estimatedWeeks: 3,
+        outcomes: ["Introduce yourself to a client", "Clarify the project brief", "Summarize a meeting in writing"],
+        syllabus: [
+          { week: 1, title: "Introduce yourself", deliverable: "a 45-second introduction", lessonSlugs: ["sharing-opinions"] },
+          { week: 2, title: "Clarify the brief", deliverable: "five polite clarification questions", lessonSlugs: ["explaining-a-problem", "making-comparisons"] },
+          { week: 3, title: "Follow up clearly", deliverable: "a short meeting-summary email", lessonSlugs: ["narrative-tenses"] },
+        ],
+        order: 5,
+        isPublished: true,
+      };
+      await prisma.learningPath.upsert({ where: { slug: workReady.slug }, create: workReady, update: workReady });
+    }
     const first = await prisma.lesson.findFirstOrThrow({ where: { unit: { courseId: course.id } }, orderBy: [{ unit: { order: "asc" } }, { order: "asc" }], select: { id: true, exercises: { orderBy: { order: "asc" }, take: 1, select: { id: true, prompt: true, options: { orderBy: { order: "asc" }, select: { id: true, label: true } } } } } });
     const mission = { slug: `${data.slug}-mission`, title: courseIndex ? "Share your opinion" : "Make a plan", description: "Complete the first lesson of this course to earn a passport stamp.", requiredLessonId: first.id };
     await prisma.mission.upsert({ where: { slug: mission.slug }, create: mission, update: mission });

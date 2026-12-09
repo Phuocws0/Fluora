@@ -1,10 +1,18 @@
 import { REFERENCE_VOCABULARY } from "./reference-vocabulary.js";
+import { TOOL_REFERENCE_VOCABULARY } from "./tool-dictionary.js";
+import { createHash } from "node:crypto";
+import { ActivityError } from "../activity/activity.service.js";
 import { prisma } from "../../db/prisma.js";
 import { misconceptionRows, setMisconceptionDismissed } from "../activity/insights.service.js";
 
 import { TOOL_CONTENT, TOOL_CONTENT_VERSION, isToolId } from "./tool-content.js";
 
 type MistakeRow = Awaited<ReturnType<typeof misconceptionRows>>[number];
+const recallInclude = { outcomes: { orderBy: [{ createdAt: "desc" as const }, { id: "desc" as const }], take: 3, select: { correct: true, createdAt: true } }, _count: { select: { outcomes: true } } };
+function withRecall<T extends { outcomes: Array<{ correct: boolean; createdAt: Date }>; _count: { outcomes: number } }>(item: T) {
+  const { outcomes, _count, ...details } = item;
+  return { ...details, recall: { attempts: _count.outcomes, lastCorrect: outcomes[0]?.correct ?? null, lastReviewedAt: outcomes[0]?.createdAt ?? null, rememberedStreak: outcomes.findIndex(outcome => !outcome.correct) === -1 ? outcomes.length : outcomes.findIndex(outcome => !outcome.correct) } };
+}
 
 function asMistakeReview(userId: string, row: MistakeRow, nextReviewAt = new Date()) {
   return {
@@ -105,7 +113,9 @@ export async function resetReadingProgress(userId: string, storyId: string) {
 }
 
 export async function listBookmarks(userId: string) {
-  return { bookmarks: await prisma.bookmark.findMany({ where: { userId }, orderBy: { createdAt: "desc" } }) };
+  const bookmarks = await prisma.bookmark.findMany({ where: { userId }, orderBy: { createdAt: "desc" } });
+  const progress = await prisma.readingProgress.findMany({ where: { userId, storyId: { in: bookmarks.filter(mark => mark.targetType === "story").map(mark => mark.targetId) } }, select: { storyId: true, position: true, completed: true } });
+  return { bookmarks: bookmarks.map(mark => ({ ...mark, readingProgress: mark.targetType === "story" ? progress.find(row => row.storyId === mark.targetId) ?? null : null })) };
 }
 
 export async function createBookmark(userId: string, targetType: "story" | "word", targetId: string) {
@@ -140,7 +150,7 @@ const tools = [
   { id: "transit", title: "Transit planning", kind: "mission" },
 ];
 
-const dictionary = REFERENCE_VOCABULARY.map(({ word, definition, example }) => ({ word, definition, example }));
+const dictionary = [...REFERENCE_VOCABULARY.map(({ word, definition, example }) => ({ word, definition, example })), ...TOOL_REFERENCE_VOCABULARY];
 
 export function listTools() { return { tools }; }
 export function getTool(toolId: string) {
@@ -172,21 +182,24 @@ export async function getPractice(userId: string) {
 export async function listReviewItems(userId: string, kind?: string, includeScheduled = false) {
   const now = new Date();
   const [customItems, rows] = await Promise.all([
-    kind === "mistake" ? [] : prisma.reviewItem.findMany({ where: { userId, kind: "custom", ...(includeScheduled ? {} : { nextReviewAt: { lte: now } }) }, orderBy: { nextReviewAt: "asc" } }),
+    kind === "mistake" ? [] : prisma.reviewItem.findMany({ where: { userId, kind: "custom", ...(includeScheduled ? {} : { nextReviewAt: { lte: now } }) }, orderBy: { nextReviewAt: "asc" }, include: recallInclude }),
     kind === "custom" ? [] : misconceptionRows(userId),
   ]);
   const activeMistakes = rows.filter((row) => !row.dismissed);
   const savedMistakes = activeMistakes.length
     ? await prisma.reviewItem.findMany({
       where: { userId, kind: "mistake", sourceExerciseId: { in: activeMistakes.map((row) => row.exerciseId) } },
-      select: { sourceExerciseId: true, nextReviewAt: true },
+      include: recallInclude,
     })
     : [];
-  const savedByExercise = new Map(savedMistakes.map((item) => [item.sourceExerciseId, item.nextReviewAt]));
+  const savedByExercise = new Map(savedMistakes.map((item) => [item.sourceExerciseId, item]));
   const mistakeItems = activeMistakes
-    .filter((row) => includeScheduled || !savedByExercise.has(row.exerciseId) || savedByExercise.get(row.exerciseId)! <= now)
-    .map((row) => asMistakeReview(userId, row, savedByExercise.get(row.exerciseId) ?? now));
-  return { items: [...customItems, ...mistakeItems].sort((left, right) => left.nextReviewAt.getTime() - right.nextReviewAt.getTime()) };
+    .filter((row) => includeScheduled || !savedByExercise.has(row.exerciseId) || savedByExercise.get(row.exerciseId)!.nextReviewAt <= now)
+    .map((row) => {
+      const saved = savedByExercise.get(row.exerciseId);
+      return { ...asMistakeReview(userId, row, saved?.nextReviewAt ?? now), recall: saved ? withRecall(saved).recall : { attempts: 0, lastCorrect: null, lastReviewedAt: null } };
+    });
+  return { items: [...customItems.map(item => withRecall(item)), ...mistakeItems].sort((left, right) => left.nextReviewAt.getTime() - right.nextReviewAt.getTime()) };
 }
 export async function getReviewItem(userId: string, id: string) {
   const item = await prisma.reviewItem.findFirst({ where: { id, userId, kind: "custom" } });
@@ -216,7 +229,7 @@ export async function deleteReviewItem(userId: string, id: string) {
   await setMisconceptionDismissed(userId, id, true);
   return { deleted: true };
 }
-export async function answerReviewItem(userId: string, id: string, correct: boolean) {
+export async function answerReviewItem(userId: string, id: string, correct: boolean, clientMutationId?: string) {
   let item = await prisma.reviewItem.findFirst({ where: { id, userId, kind: "custom" } });
   if (!item) {
     const mistake = (await misconceptionRows(userId)).find((row) => row.exerciseId === id && !row.dismissed);
@@ -227,17 +240,40 @@ export async function answerReviewItem(userId: string, id: string, correct: bool
       update: { front: mistake.prompt, back: mistake.explanation ?? `Review ${mistake.lesson.title}.` },
     });
   }
-  const nextReviewAt = new Date(Date.now() + (correct ? 24 * 60 : 10) * 60 * 1000);
-  await prisma.$transaction([
-    prisma.reviewOutcome.create({ data: { itemId: item.id, correct } }),
-    prisma.reviewItem.update({ where: { id: item.id }, data: { nextReviewAt } }),
-  ]);
-  return { result: { correct }, nextReviewAt };
+  const itemId = item.id;
+  return prisma.$transaction(async tx => {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${itemId}, 0))`;
+    if (clientMutationId) {
+      const prior = await tx.reviewOutcome.findUnique({ where: { itemId_clientMutationId: { itemId, clientMutationId } } });
+      if (prior) {
+        if (prior.correct !== correct) throw new ActivityError(409, "CONFLICT", "Retry the original recall result or start a new review.");
+        return { result: { correct: prior.correct }, nextReviewAt: prior.nextReviewAt };
+      }
+    }
+    const nextReviewAt = new Date(Date.now() + (correct ? 24 * 60 : 10) * 60 * 1000);
+    await tx.reviewOutcome.create({ data: { itemId, correct, nextReviewAt, clientMutationId } });
+    await tx.reviewItem.update({ where: { id: itemId }, data: { nextReviewAt } });
+    return { result: { correct }, nextReviewAt };
+  });
 }
 
-export async function importCards(userId: string, setId: string, rows: Array<{ front: string; back: string; tag?: string; example?: string }>) {
-  const set = await prisma.vocabularySet.findFirst({ where: { id: setId, userId } });
-  if (!set) return null;
-  const cards = await prisma.$transaction(rows.map((row) => prisma.vocabularyCard.create({ data: { setId, ...row } })));
-  return { importedCount: cards.length, cards };
+export async function importCards(userId: string, setId: string, rows: Array<{ front: string; back: string; tag?: string; example?: string }>, clientMutationId?: string) {
+  const requestHash = createHash("sha256").update(JSON.stringify([setId, rows])).digest("hex");
+  return prisma.$transaction(async tx => {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${userId + ":vocabulary-import"}, 0))`;
+    const set = await tx.vocabularySet.findFirst({ where: { id: setId, userId } });
+    if (!set) return null;
+    if (clientMutationId) {
+      const prior = await tx.vocabularyImportIntent.findUnique({ where: { userId_clientMutationId: { userId, clientMutationId } } });
+      if (prior) {
+        if (prior.requestHash !== requestHash) throw new ActivityError(409, "CONFLICT", "This import attempt already belongs to a different selection.");
+        const cards = await tx.vocabularyCard.findMany({ where: { id: { in: prior.cardIds }, setId } });
+        return { importedCount: prior.cardIds.length, cards, replayed: true };
+      }
+    }
+    const cards = [];
+    for (const row of rows) cards.push(await tx.vocabularyCard.create({ data: { setId, ...row } }));
+    if (clientMutationId) await tx.vocabularyImportIntent.create({ data: { userId, setId, clientMutationId, requestHash, cardIds: cards.map(card => card.id) } });
+    return { importedCount: cards.length, cards, replayed: false };
+  });
 }

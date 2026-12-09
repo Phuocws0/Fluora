@@ -160,3 +160,7 @@ Coverage: all8 combinations of storage/history/details opt-ins, default/reset, n
 `tutor-client.test.mjs` tests real adapter context/version/cursor/provenance mapping and SecureStore fingerprint/key retry across a module restart; failed storage prevents submission and503 does not select preview. Existing provider tests cover malformed/empty/oversized/truncated/unauthorized and timed-out upstream responses.
 
 Live inference is opt-in: after backend build, run `node scripts/tutor-live-smoke.mjs` with local disposable DATABASE_URL and an already-authorized LLM_BASE_URL/LLM_API_KEY/LLM_MODEL. It makes exactly one synthetic live inference through the backend, checks PostgreSQL persistence and backend restart, then deletes its DB. It does not configure or switch the gateway account/model. Local status.available or fixture text is not live proof. Do not publish private logs/env/QA artifacts. Full native/Figma acceptance remains separate from HTTP/export results.
+
+### Course catalog and path selection
+
+Run `node --test scripts/learning-catalog.test.mjs` for syllabus lesson resolution and filter facets, and `node --test scripts/figma-acceptance.test.mjs` for the design evidence manifest. `npm run test:seed` checks the published catalog/counts, three-week Work Ready fixture, search filters, two-account selection, login after restart, and content deletion fallbacks against a disposable PostgreSQL database.

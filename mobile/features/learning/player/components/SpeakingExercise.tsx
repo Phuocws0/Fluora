@@ -1,6 +1,6 @@
 import { LearningText as Text } from "../../../../components/LearningText";
 import { Ionicons } from "@expo/vector-icons";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Linking, StyleSheet, View } from "react-native";
 import { useAudioPlayer, useAudioPlayerStatus } from "expo-audio";
 import { useSpeechPrompt } from "../../audio/useSpeechPrompt";
@@ -17,6 +17,11 @@ type Props = {
   score: number;
   onChange: (data: { transcript: string; score: number }) => void;
   disabled?: boolean;
+  requireRecording?: boolean;
+  modelLanguage?: string;
+  modelAudio?: Pick<ReturnType<typeof useSpeechPrompt>, "speak" | "stop" | "isSpeaking">;
+  onRecordingReady?: (uri: string | null) => void;
+  onRecordingBusy?: (busy: boolean) => void;
 };
 
 function parseSuggestedPhrase(content: unknown): string {
@@ -34,12 +39,18 @@ export function SpeakingExercise({
   score,
   onChange,
   disabled = false,
+  requireRecording = false,
+  modelLanguage = "en",
+  modelAudio,
+  onRecordingReady,
+  onRecordingBusy,
 }: Props) {
   const suggestedPhrase = parseSuggestedPhrase(content);
   const targetPhrase = suggestedPhrase || prompt;
   const { language } = useAppLanguage();
 
-  const { speak, stop: stopSpeech, isSpeaking } = useSpeechPrompt();
+  const deviceSpeech = useSpeechPrompt();
+  const { speak, stop: stopSpeech, isSpeaking } = modelAudio ?? deviceSpeech;
   const {
     isRecording,
     recordingUri,
@@ -62,12 +73,14 @@ export function SpeakingExercise({
     player.pause();
   }, [player, stopSpeech]);
   useStopOnInactive(stopPlayback);
+  useEffect(() => onRecordingReady?.(recordingUri), [onRecordingReady, recordingUri]);
+  useEffect(() => onRecordingBusy?.(isRecording || togglingRecording), [isRecording, onRecordingBusy, togglingRecording]);
 
   const handleListenPrompt = () => {
     if (isSpeaking) {
       stopSpeech();
     } else {
-      speak(targetPhrase);
+      speak(targetPhrase, { language: modelLanguage });
     }
   };
 
@@ -93,7 +106,7 @@ export function SpeakingExercise({
   };
 
   const handleSelectScore = (newScore: number) => {
-    if (disabled || isRecording || togglingRecording || !hasRecorded || !recordingUri) return;
+    if (disabled || isRecording || togglingRecording || !hasRecorded || (requireRecording && !recordingUri) || !recordingUri) return;
     onChange({ transcript: "", score: newScore });
   };
 

@@ -2,7 +2,7 @@ import { LearningText as Text } from "../../../components/LearningText";
 import { PreferenceModal as Modal } from "../../../components/PreferenceModal";
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { ActivityIndicator, ScrollView, StyleSheet, View } from "react-native";
 import { useFocusEffect } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -13,6 +13,11 @@ import type { MissionPassportItem } from "../../../types/learning";
 import { LocalizedAlert as Alert, LocalizedPressable as Pressable } from "../../i18n/i18n";
 
 export function MissionPassportScreen() {
+  const { user } = useAuth();
+  return <PassportForAccount key={user?.id ?? "guest"} />;
+}
+function PassportForAccount() {
+  const claimLock = useRef(false);
   const router = useRouter();
   const { isAuthenticated } = useAuth();
   const [missions, setMissions] = useState<MissionPassportItem[]>([]);
@@ -43,6 +48,8 @@ export function MissionPassportScreen() {
   useFocusEffect(useCallback(() => { void loadPassport(); }, [loadPassport]));
 
   const handleClaim = async (missionId: string) => {
+    if (claimLock.current) return;
+    claimLock.current = true;
     setClaiming(true);
     try {
       await completeMission(missionId);
@@ -53,6 +60,7 @@ export function MissionPassportScreen() {
       const msg = cause instanceof Error ? cause.message : "Could not complete mission.";
       Alert.alert("Mission Prerequisite", msg);
     } finally {
+      claimLock.current = false;
       setClaiming(false);
     }
   };
@@ -125,39 +133,14 @@ export function MissionPassportScreen() {
             message="Curated missions will appear here when published."
           />
         ) : (
-          <View style={styles.missionsGrid}>
-            {missions.map((mission) => {
-              const isEarned = Boolean(mission.completedAt);
-              return (
-                <Pressable
-                  key={mission.id}
-                  accessibilityRole="button"
-                  onPress={() => setSelectedMission(mission)}
-                  style={[styles.stampCard, isEarned && styles.stampCardEarned]}
-                >
-                  <View style={[styles.stampIconCircle, isEarned && styles.stampIconEarned]}>
-                    <Text style={styles.stampEmoji}>{isEarned ? "🏅" : "🔒"}</Text>
-                  </View>
-                  <View style={styles.stampInfo}>
-                    <Text style={styles.stampCategory}>LANGUAGE MISSION</Text>
-                    <Text style={styles.stampTitle} translate={false}>{mission.title}</Text>
-                    <Text style={styles.stampDesc} numberOfLines={2} translate={false}>
-                      {mission.description}
-                    </Text>
-                    {isEarned ? (
-                      <View style={styles.earnedRow}>
-                        <Ionicons name="checkmark-circle" size={14} color="#236c19" />
-                        <Text style={styles.earnedDateText}>
-                          Earned on {mission.completedAt?.slice(0, 10)}
-                        </Text>
-                      </View>
-                    ) : (
-                      <Text style={styles.tapToView}>Tap for instructions ›</Text>
-                    )}
-                  </View>
-                </Pressable>
-              );
-            })}
+          <View style={{ backgroundColor: "#eaf4ff", borderColor: "#dee8d9", borderWidth: 1, borderRadius: 18, padding: 20 }}>
+            <Text style={{ color: "#286cb5", fontFamily: "Nunito_800ExtraBold", fontSize: 20, textAlign: "center", marginBottom: 24 }}>FLUORA CITY PASSPORT</Text>
+            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 12 }}>
+              {missions.map(mission => <Pressable key={mission.id} accessibilityRole="button" accessibilityLabel={mission.title + (mission.completedAt ? ", earned" : ", not yet earned")} onPress={() => setSelectedMission(mission)} style={{ width: "30%", alignItems: "center", gap: 8, marginBottom: 20 }}>
+                <View style={{ width: 64, height: 64, borderRadius: 32, backgroundColor: mission.completedAt ? "#58cc02" : "white", alignItems: "center", justifyContent: "center" }}><Text>{mission.completedAt ? "✓" : "○"}</Text></View>
+                <Text translate={false} style={{ textAlign: "center", fontFamily: "Nunito_700Bold", color: "#20352b", fontSize: 12 }}>{mission.title}</Text>
+              </Pressable>)}
+            </View>
           </View>
         )}
       </ScrollView>

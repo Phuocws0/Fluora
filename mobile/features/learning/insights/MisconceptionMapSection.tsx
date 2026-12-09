@@ -1,5 +1,6 @@
 import { LearningText as Text } from "../../../components/LearningText";
 import { Ionicons } from "@expo/vector-icons";
+import { useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 import { ActivityIndicator, StyleSheet, View } from "react-native";
 import { ContentState } from "../../../components/ContentState";
@@ -7,12 +8,15 @@ import { getMisconceptions, setMisconceptionDismissed } from "../activity.servic
 import type { MisconceptionItem } from "../../../types/learning";
 import { LocalizedAlert as Alert, LocalizedPressable as Pressable } from "../../i18n/i18n";
 
-export function MisconceptionMapSection() {
+export function MisconceptionMapSection({ initialFilter = "active" }: { initialFilter?: "active" | "dismissed" }) {
+  const router = useRouter();
   const [items, setItems] = useState<MisconceptionItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [filter, setFilter] = useState<"active" | "dismissed">("active");
+  const [filter, setFilter] = useState<"active" | "dismissed">(initialFilter);
   const [updatingId, setUpdatingId] = useState<string | null>(null);
+  const [skill, setSkill] = useState("all");
+  const [mapId, setMapId] = useState<string | null>(null);
 
   const fetchItems = async () => {
     setLoading(true);
@@ -71,7 +75,7 @@ export function MisconceptionMapSection() {
 
   const activeItems = items.filter((i) => !i.dismissed);
   const dismissedItems = items.filter((i) => i.dismissed);
-  const displayedItems = filter === "active" ? activeItems : dismissedItems;
+  const displayedItems = [...(filter === "active" ? activeItems : dismissedItems)].filter(item => skill === "all" || item.lesson.skill === skill).sort((a, b) => b.mistakeCount - a.mistakeCount);
 
   return (
     <View style={styles.container}>
@@ -80,6 +84,7 @@ export function MisconceptionMapSection() {
       </Text>
 
       {/* Filter Tabs */}
+      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>{["all", ...new Set(items.map(item => item.lesson.skill))].map(value => <Pressable key={value} accessibilityRole="button" accessibilityState={{ selected: skill === value }} onPress={() => setSkill(value)} style={styles.filterTab}><Text>{value}</Text></Pressable>)}</View>
       <View style={styles.filterBar}>
         <Pressable
           accessibilityRole="tab"
@@ -127,6 +132,13 @@ export function MisconceptionMapSection() {
               </View>
 
               <Text style={styles.prompt} translate={false}>{item.prompt}</Text>
+              <Pressable accessibilityRole="button" onPress={() => setMapId(mapId === item.id ? null : item.id)} style={styles.actionButton}><Text>{mapId === item.id ? "Close pattern map" : "Connect mistake to rule"}</Text></Pressable>
+              {mapId === item.id && <View style={{ alignItems: "center", marginVertical: 12 }}><View style={{ borderRadius: 18, backgroundColor: "#fff0ef", padding: 16 }}><Text translate={false}>{item.prompt}</Text></View><View style={{ width: 2, height: 36, backgroundColor: "#236c19" }} /><View style={{ borderRadius: 18, backgroundColor: "#eaf8de", padding: 16 }}><Text translate={false}>{item.explanation ?? "Open the linked lesson to review this pattern."}</Text></View><Text>{item.mistakeCount} recorded errors · {item.lesson.skill}</Text></View>}
+              <Text style={styles.lessonMeta}>{item.lastSeenAt ? `Last seen ${item.lastSeenAt.slice(0, 10)} · UTC` : "From submitted answer history"}</Text>
+              <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 12 }}>
+                <Pressable accessibilityRole="button" accessibilityLabel="Review linked lesson" onPress={() => router.push({ pathname: "/lesson/[lessonId]", params: { lessonId: item.lesson.id } })} style={styles.actionButton}><Text>Review lesson</Text></Pressable>
+                {item.latestAnswerId && <Pressable accessibilityRole="button" accessibilityLabel="Ask Flo about this mistake" onPress={() => router.push({ pathname: "/(tabs)/tutor", params: { answerId: item.latestAnswerId } })} style={styles.actionButton}><Text>Ask Flo</Text></Pressable>}
+              </View>
 
               {item.explanation ? (
                 <View style={styles.explanationBox}>
@@ -156,7 +168,7 @@ export function MisconceptionMapSection() {
                         item.dismissed && styles.actionButtonTextRestore,
                       ]}
                     >
-                      {item.dismissed ? "Restore pattern" : "Dismiss (mastered)"}
+                      {item.dismissed ? "Restore pattern" : "Dismiss pattern"}
                     </Text>
                   </>
                 )}

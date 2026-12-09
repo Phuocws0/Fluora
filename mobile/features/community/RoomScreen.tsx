@@ -37,6 +37,7 @@ export default function RoomScreen({ roomId }: { roomId: string }) {
   const [editor, setEditor] = useState<EditorSpec | null>(null);
   useEffect(() => { if (r.error && !r.data) setEditor(null); }, [r.error, r.data]);
   const room = r.data?.room;
+  const [showPolls, setShowPolls] = useState(false);
   const editPoll = (poll?: Poll) =>
     setEditor({
       title: poll ? "Edit poll" : "Create poll",
@@ -82,11 +83,16 @@ export default function RoomScreen({ roomId }: { roomId: string }) {
       },
     });
   return (
-    <Page title={room?.name ?? "Study room"} translateTitle={!room?.name} back>
+    <Page title={showPolls ? "Live poll" : room?.name ?? "Study room"} translateTitle={showPolls || !room?.name} activeTab="League" back>
       <ResourceState resource={r} />
       <ActionState action={a} />
       {room && (
         <>
+          <View style={ui.row}>
+            <Button label="Study room" disabled={!showPolls} onPress={() => setShowPolls(false)} />
+            <Button label="Live poll" disabled={showPolls} onPress={() => setShowPolls(true)} />
+          </View>
+          {!showPolls && <>
           <Copy translate={!room.focus}>{room.focus ?? "A shared place to practice."}</Copy>
           <Copy>
             {room.closedAt ? "Closed" : "Open"} · Host:{" "}
@@ -218,8 +224,9 @@ export default function RoomScreen({ roomId }: { roomId: string }) {
               </>
             )}
           </View>
-          <Heading>Polls</Heading>
-          <Copy>Refresh to see new votes and messages.</Copy>
+          </>}
+          {showPolls && <>
+          <Heading translate={false}>{room.name}</Heading>
           {!r.data?.polls.length && <Empty text="No polls yet." />}
           {r.data?.polls.map((p) => (
             <Card key={p.id}>
@@ -316,13 +323,17 @@ export default function RoomScreen({ roomId }: { roomId: string }) {
           {room.isHost && !room.closedAt && (
             <Button label="Create poll" onPress={() => editPoll()} />
           )}
+          </>}
+          <View style={{ display: showPolls ? "none" : "flex" }}>
           <Heading>Room messages</Heading>
           <PostFeed
+            key={roomId}
             parentId={roomId}
             kind="messages"
             writable={room.joined && !room.closedAt}
             editable={!room.closedAt}
           />
+          </View>
         </>
       )}
       <Editor spec={editor} close={() => setEditor(null)} />

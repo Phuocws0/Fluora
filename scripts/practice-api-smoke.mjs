@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import vm from "node:vm";
 import ts from "typescript";
+import { listeningContent, pronunciationContent } from "../mobile/features/practice/audio-tools/audio-content.ts";
 const base = process.env.FLUORA_API_URL ?? "http://localhost:4000";
 let checks = 0;
 async function request(method, path, body, token, expected = null) {
@@ -17,7 +18,14 @@ async function client(token) {
   const code = ts.transpileModule(await readFile(new URL("../mobile/features/practice/practice.service.ts", import.meta.url), "utf8"), { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText;
   const context = vm.createContext({});
   const module = new vm.SourceTextModule(code, { context });
-  const api = Object.fromEntries([["getJson", "GET"], ["postJson", "POST"], ["patchJson", "PATCH"], ["putJson", "PUT"], ["deleteJson", "DELETE"]].map(([name, method]) => [name, (path, body) => request(method, path, body, token)]));
+  const bound = expected => { if (expected !== undefined && expected !== token) throw new Error("Session changed before request."); };
+  const api = {
+    getJson: (path, expected) => { bound(expected); return request("GET", path, undefined, token); },
+    postJson: (path, body, _timeout, expected) => { bound(expected); return request("POST", path, body, token); },
+    patchJson: (path, body, _timeout, expected) => { bound(expected); return request("PATCH", path, body, token); },
+    putJson: (path, body) => request("PUT", path, body, token),
+    deleteJson: (path, body, expected) => { bound(expected); return request("DELETE", path, body, token); },
+  };
   await module.link(() => new vm.SyntheticModule(Object.keys(api), function () { for (const [key, value] of Object.entries(api)) this.setExport(key, value); }, { context }));
   await module.evaluate(); return module.namespace.practiceApi;
 }
@@ -68,6 +76,55 @@ try {
   await request("GET", "/dictionary?query=unknown-word", undefined, users[0].token, 404);
   const wordMark = (await a.bookmark("word", "hello")).bookmark; await a.removeBookmark(wordMark.id);
   const tools = await a.tools(); assert.equal(tools.length, 8); assert.equal((await a.tool("writing")).kind, "writing");
+  const listening = await a.tool("listening");
+  const listeningData = listeningContent(listening.content);
+  const failedDictation = (await a.saveToolSession("listening", listening.contentVersion, { mode: "dictation", text: "the" }, users[0].token)).session;
+  assert.equal(failedDictation.result.correct, false);
+  assert.equal(failedDictation.result.comparison.filter(row => row.status === "missing").length, 6);
+  const fullDictation = (await a.saveToolSession("listening", listening.contentVersion, { mode: "dictation", text: listeningData.transcript }, users[0].token)).session;
+  assert.equal(fullDictation.result.correct, true);
+  assert(fullDictation.result.comparison.every(row => row.status === "match"));
+  await request("GET", `/practice/sessions/${fullDictation.id}`, undefined, users[1].token, 404);
+  const pronunciation = await a.tool("pronunciation");
+  const pronunciationData = pronunciationContent(pronunciation.content);
+  const reflection = (await a.saveToolSession("pronunciation", pronunciation.contentVersion, { mode: "studio", text: pronunciationData.phrase, score: 85 }, users[0].token)).session;
+  assert.equal(reflection.result.source, "self_assessment");
+  assert.equal(reflection.result.recordingStorage, "device_only");
+  const writingTool = await a.tool("writing");
+  const writing = await a.createWritingDraft("Mobile writing", writingTool.content.sample.text, users[0].token, randomUUID());
+  await a.reviewWritingDraft(writing.id, 1, { source: "guided_sample" }, users[0].token);
+  await a.reviewWritingDraft(writing.id, 1, { source: "self_assessment", rubric: { meaning: 4, grammar: 2, vocabulary: 3, flow: 3 } }, users[0].token);
+  const savedWriting = await a.writingDraft(writing.id, users[0].token);
+  assert.equal(savedWriting.versions[0].review.source, "guided_sample");
+  assert.equal(savedWriting.versions[0].selfAssessment.score, 12);
+  await a.reviseWritingDraft(writing.id, 1, "My own different draft.", "Mobile writing", users[0].token);
+  const revisedWriting = await a.writingDraft(writing.id, users[0].token);
+  assert.equal(revisedWriting.versions[1].review, null);
+  assert.equal(revisedWriting.versions[1].selfAssessment, null);
+  assert.equal((await b.writingDrafts(users[1].token)).length, 0);
+  await request("GET", `/writing-drafts/${writing.id}`, undefined, users[1].token, 404);
+  await a.deleteWritingDraft(writing.id, users[0].token);
+  for (const [toolId, input] of [
+    ["grammar", { mode: "verbs", tense: "past", subject: "I", answer: "was" }],
+    ["word-map", { mode: "sort", groups: { bread: "Food", apple: "Food", station: "Places", park: "Places" } }],
+    ["word-map", { mode: "collocation", answer: "a decision" }],
+    ["word-map", { mode: "family" }],
+    ["city", { mode: "directions", destination: "Station" }],
+    ["cafe", { mode: "order", items: ["Tea", "Sandwich"] }],
+    ["transit", { mode: "journey", start: "Home", end: "Station" }],
+  ]) {
+    const current = await a.tool(toolId);
+    const saved = (await a.saveToolSession(toolId, current.contentVersion, input, users[0].token)).session;
+    assert((await a.toolSessions(users[0].token)).some(row => row.id === saved.id));
+    const filtered = await a.toolSessions(users[0].token, {toolId, mode: input.mode, contentVersion: current.contentVersion});
+    assert.equal(filtered[0].id, saved.id);
+    assert(filtered.every(row => row.toolId === toolId && row.input.mode === input.mode && row.contentVersion === current.contentVersion));
+    if (saved.result.correct !== undefined) assert.equal(saved.result.correct, true);
+    if (toolId === "cafe") assert.equal(saved.result.total, 7);
+    if (toolId === "transit") assert.equal(saved.result.arrival.name, "Station");
+  }
+  assert.equal((await b.toolSessions(users[1].token)).length, 0);
+  await request("POST", "/practice/sessions", { toolId: "pronunciation", contentVersion: pronunciation.contentVersion, input: { mode: "studio", text: pronunciationData.phrase, score: 85, audioUri: "file:///private/voice.m4a" } }, users[0].token, 400);
   const challengeStory = stories.find(s => s.slug === "first-conversation"); assert.ok(challengeStory);
   const challenge = (await a.story(challengeStory.id)).content.challenge;
   let wrong;

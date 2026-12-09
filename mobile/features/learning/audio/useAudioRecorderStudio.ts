@@ -1,5 +1,7 @@
 import { AppState } from "react-native";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useFocusEffect } from "expo-router";
+import { File } from "expo-file-system";
 import {
   RecordingPresets,
   requestRecordingPermissionsAsync,
@@ -24,6 +26,8 @@ export function useAudioRecorderStudio() {
   const recorderStateRef = useRef(state);
   const recordingRef = useRef(state.isRecording);
   const phaseRef = useRef(phase);
+  const active = useRef(false);
+  const files = useRef(new Set<string>());
   recorderStateRef.current = state;
   recordingRef.current = state.isRecording;
   phaseRef.current = phase;
@@ -73,29 +77,72 @@ export function useAudioRecorderStudio() {
         setError(permission.canAskAgain
           ? "Microphone access is needed. Try again to allow recording."
           : "Microphone access is disabled. Open Settings to allow recording.");
-        return;
+        throw new Error("Microphone permission was denied.");
       }
       setPermissionCanAskAgain(true);
-      if (run !== generation.current || !mounted.current || AppState.currentState !== "active") return;
+      if (run !== generation.current || !mounted.current || !active.current) return;
       setPhase("preparing");
       await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true });
       await recorder.prepareToRecordAsync();
-      if (run !== generation.current || !mounted.current || AppState.currentState !== "active") {
+      if (run !== generation.current || !mounted.current || !active.current) {
+        try {
+          await recorder.stop();
+          const uri = recorder.uri;
+          if (uri) {
+            const file = new File(uri);
+            if (file.exists) file.delete();
+          }
+        } catch {
+          // The native recorder may have been released while leaving the screen.
+        }
         await setAudioModeAsync({ allowsRecording: false });
         return;
       }
       recorder.record();
       setPhase("recording");
-    } catch {
+    } catch (cause) {
       if (run === generation.current && mounted.current) {
-        setPhase("error");
-        setError("Could not start recording. Check microphone access and retry.");
+        if (!(cause instanceof Error && cause.message.includes("permission was denied"))) {
+          setPhase("error");
+          setError("Could not start recording. Check microphone access and retry.");
+        }
         await setAudioModeAsync({ allowsRecording: false }).catch(() => undefined);
       }
+      if (cause instanceof Error && cause.message.includes("permission was denied")) throw cause;
     } finally {
       operation.current = false;
     }
   }, [recorder]);
+
+  const cancel = useCallback(() => {
+    active.current = false;
+    generation.current++;
+    if (recordingRef.current || phaseRef.current === "preparing") {
+      setPhase("interrupted");
+      setError("Recording was interrupted. Return and retry to continue.");
+    }
+    setRecordingUri(null);
+    void (async () => {
+      try {
+        if (recorderStateRef.current.isRecording) await recorder.stop();
+        const uri = recorder.uri;
+        if (uri) {
+          const file = new File(uri);
+          if (file.exists) file.delete();
+        }
+      } catch {
+        // The native recorder may already be released.
+      } finally {
+        await setAudioModeAsync({ allowsRecording: false }).catch(() => undefined);
+      }
+    })();
+  }, [recorder]);
+
+  useFocusEffect(useCallback(() => {
+    active.current = true;
+    setRecordingUri(null);
+    return cancel;
+  }, [cancel]));
 
   const resetRecording = useCallback(() => {
     generation.current++;
@@ -109,24 +156,16 @@ export function useAudioRecorderStudio() {
     mounted.current = true;
     const subscription = AppState.addEventListener("change", next => {
       if (next !== "active") {
-        if (recordingRef.current) {
-          generation.current++;
-          void stopRecording(true);
-        } else if (phaseRef.current === "preparing") {
-          generation.current++;
-          setPhase("interrupted");
-          setError("Recording was interrupted. Return and retry to continue.");
-        }
-      }
+        cancel();
+      } else active.current = true;
     });
     return () => {
       mounted.current = false;
       generation.current++;
       subscription.remove();
-      if (recorderStateRef.current.isRecording) void recorder.stop().catch(() => undefined);
-      void setAudioModeAsync({ allowsRecording: false }).catch(() => undefined);
+      cancel();
     };
-  }, []);
+  }, [cancel]);
 
   return {
     isRecording: state.isRecording,

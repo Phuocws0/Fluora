@@ -55,8 +55,7 @@ function TextSizePicker({ value, onChange }: { value: Settings["textSize"]; onCh
       <View style={{ height: 8, borderRadius: 4, backgroundColor: garden.green, position: "absolute", left: 0, width: value === "default" ? "17%" : value === "large" ? "50%" : "84%" }} />
       <View style={{ flexDirection: "row" }}>{sizes.map(size => <Pressable key={size.value} accessibilityRole="radio" accessibilityLabel={`Text size ${size.label}`} accessibilityState={{ selected: value === size.value }} onPress={() => onChange(size.value)} style={{ flex: 1, alignItems: "center", justifyContent: "center", height: 36 }}>
         <View style={{ height: 28, width: 28, borderRadius: 14, backgroundColor: value === size.value ? garden.forest : "transparent" }} />
-      </Pressable>)}
-    </View>
+    </Pressable>)}</View>
     </View>
     <View style={{ flexDirection: "row", justifyContent: "space-between" }}><Text style={{ color: garden.muted, fontFamily: font.bold, fontSize: 12 }}>A</Text><Text style={{ color: garden.muted, fontFamily: font.heavy, fontSize: 24 }}>A</Text></View>
   </View>;
