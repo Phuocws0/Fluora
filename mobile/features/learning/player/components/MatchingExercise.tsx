@@ -8,6 +8,7 @@ type Props = {
   pairs: Array<{ left: string; right: string }>;
   onChange: (pairs: Array<{ left: string; right: string }>) => void;
   disabled?: boolean;
+  result?: { isCorrect: boolean } | null;
 };
 
 function parseMatchingItems(content: unknown): { left: string[]; right: string[] } {
@@ -31,7 +32,7 @@ const pairColors = [
   { bg: "#f3e8ff", border: "#7e22ce", text: "#3b0764" },
 ];
 
-export function MatchingExercise({ content, pairs, onChange, disabled = false }: Props) {
+export function MatchingExercise({ content, pairs, onChange, disabled = false, result = null }: Props) {
   const { left: leftItems, right: rightItems } = parseMatchingItems(content);
   const [selectedLeft, setSelectedLeft] = useState<string | null>(null);
 
@@ -112,6 +113,8 @@ export function MatchingExercise({ content, pairs, onChange, disabled = false }:
                     backgroundColor: styleTheme.bg,
                     borderColor: styleTheme.border,
                   },
+                  isPaired && result?.isCorrect && styles.cardCorrect,
+                  isPaired && result && !result.isCorrect && styles.cardIncorrect,
                   disabled && styles.disabled,
                 ]}
               >
@@ -152,6 +155,8 @@ export function MatchingExercise({ content, pairs, onChange, disabled = false }:
                     backgroundColor: styleTheme.bg,
                     borderColor: styleTheme.border,
                   },
+                  isPaired && result?.isCorrect && styles.cardCorrect,
+                  isPaired && result && !result.isCorrect && styles.cardIncorrect,
                   disabled && styles.disabled,
                 ]}
               >
@@ -218,6 +223,8 @@ const styles = StyleSheet.create({
     backgroundColor: "#eaf8de",
     borderColor: "#236c19",
   },
+  cardCorrect: { backgroundColor: "#eaf8de", borderColor: "#236c19" },
+  cardIncorrect: { backgroundColor: "#fff0ed", borderColor: "#c94738" },
   cardText: {
     fontFamily: "Nunito_700Bold",
     color: "#20352b",

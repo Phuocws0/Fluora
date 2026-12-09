@@ -128,7 +128,7 @@ Course, unit, lesson, story, study-tool, help, and reward definitions are curate
 | `GET /api/courses/:courseId` | Implemented | Course overview and ordered syllabus units/lessons → `{course:{...,units:[...],learningPaths:[...]}}` | `400`, `404`, `500` |
 | `GET /api/courses/:courseId/units` | Implemented | Ordered unit catalog with lesson counts → `{units:[{id,slug,title,description,order,lessonCount}]}` | `400`, `404`, `500` |
 | `GET /api/units/:unitId` | Implemented | Unit overview, course summary, and ordered lessons → `{unit:{...,course,lessons:[...]}}` | `400`, `404`, `500` |
-| `GET /api/lessons/:lessonId` | Implemented | Lesson, ordered exercises, public exercise content/options, and course/unit summaries → `{lesson:{...,exercises:[...]}}` | `400`, `404`, `500` |
+| `GET /api/lessons/:lessonId` | Implemented | Lesson, ordered exercises, public exercise content/options, and course/unit summaries (including unit order for the lesson introduction) → `{lesson:{...,unit:{...,order},exercises:[...]}}` | `400`, `404`, `500` |
 | `GET /api/lessons/search?query=&level=&skill=&minutes=` | Implemented | Accent-insensitive title/description search and filters by level, skill, or maximum duration in minutes → `{lessons:[...]}` | `400`, `500` |
 | `GET /api/learning-paths` | Implemented | Published path metadata, outcomes, versioned-in-Git `syllabus:[{week,title,deliverable,lessonSlugs}]`, and linked course → `{paths:[...]}` | `500` |
 | `GET /api/learning-paths/compare?ids=<id1>,<id2>` | Implemented | Compare at least two distinct path IDs, returned in request order → `{paths:[...]}` | `400`, `404`, `500` |
@@ -175,7 +175,7 @@ Skill baseline adds `correct`/`total` denominators to existing skill rows and `a
 | `PATCH /api/planner/entries/:entryId` | Implemented | Move or edit a learner-owned session; changed fields → `{entry}` | `400`, `401`, `404` |
 | `DELETE /api/planner/entries/:entryId` | Implemented | Remove a learner-owned session → `{deleted:true}` | `401`, `404` |
 | `GET /api/lessons/:lessonId/answers` | Implemented | Read the learner's immutable answer history for a lesson → `{answers:[...]}` | `401`, `404` |
-| `POST /api/exercises/:exerciseId/answers` | Implemented | Submit choice, sentence tiles, transcript gap, dictation, or speaking/recording result; `{answer:{kind,...}}` → `{isCorrect,feedback,explanation?,score?,speakingScorecard?}` | `400`, `401`, `404` |
+| `POST /api/exercises/:exerciseId/answers` | Implemented | Submit choice, sentence tiles, transcript gap, dictation, or speaking result; `{answer:{kind,...},clientMutationId?}` → `{isCorrect,feedback,explanation?,score?,correctOptionId?,speakingScorecard?}` | `400`, `401`, `404`, `409` |
 | `GET /api/exercises/:exerciseId/hints?step=` | Implemented | Return the next hint in the hint ladder → `{step,text}` | `400`, `404` |
 | `GET /api/practice/review-items?kind=&includeScheduled=` | Implemented | Read due custom items and recurring mistakes; optional `kind` is `custom` or `mistake`. `includeScheduled=true` also returns future-due items for management; omitted/`false` keeps due-only behavior → `{items:[...]}` | `400`, `401` |
 | `GET /api/practice/review-items/:itemId` | Implemented | Read one owned custom item or active mistake-derived item → `{item}` | `401`, `404` |
@@ -190,6 +190,8 @@ Skill baseline adds `correct`/`total` denominators to existing skill rows and `a
 Answer payloads use `{answer:{kind,...}}`: `choice` needs `optionId`; `sentence_tiles` needs `tokens`; `transcript_gap`/`dictation` need `text`; `matching` needs `pairs`; `speaking` needs a client-produced `transcript` and integer `score` from 0 to 100. Unknown fields, including raw audio, are rejected. Lesson completion requires at least one answer for every exercise. Its first response includes earned XP and `alreadyCompleted:false`; repeats return `xpEarned:0` and `alreadyCompleted:true`. Planner dates use `YYYY-MM-DD`, times use `HH:mm`, and durations are 1–480 minutes. Misconception cards appear after two incorrect answers for an exercise; dismiss/restore changes only the view state.
 
 Recording Studio captures audio locally on the device. The demo answer may include a client-produced transcript/score for the speaking scorecard; do not upload or persist raw voice samples on the backend. Tutor feedback and branching role-play use the existing chat/message contract.
+
+For lesson answer retries, clients may include `clientMutationId` as a UUID alongside `answer`. The ID is scoped to the authenticated user. Replaying the same ID, exercise and parsed answer returns the stored graded response without another answer row. Reusing the ID for another exercise or answer returns `409 ANSWER_ATTEMPT_CONFLICT`. Requests without an ID retain append behavior. Choice answers expose `correctOptionId` only after submission. Speaking results set `speakingScorecard.source` to `self_assessment`; speaking history sets `assessmentSource` to the same value. New clients send an empty transcript when no transcription exists.
 
 ## Vocabulary, bookmarks, stories, and offline use
 

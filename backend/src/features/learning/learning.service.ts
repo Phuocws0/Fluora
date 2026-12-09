@@ -170,6 +170,7 @@ export async function getLesson(lessonId: string) {
           id: true,
           slug: true,
           title: true,
+          order: true,
           course: { select: { id: true, slug: true, title: true } },
         },
       },

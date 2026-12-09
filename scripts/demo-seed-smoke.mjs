@@ -3,14 +3,14 @@ import { checkAssignedBackend } from "./assigned-backend-checks.mjs";
 import { randomUUID } from "node:crypto";
 import { readFileSync, existsSync } from "node:fs";
 import { createRequire } from "node:module";
-import { createServer } from "node:net";
+import { connect, createServer } from "node:net";
 import { once } from "node:events";
 import { spawn, spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
-const prismaCli = fileURLToPath(new URL("../node_modules/prisma/build/index.js", import.meta.url));
 const require = createRequire(new URL("../backend/package.json", import.meta.url));
+const prismaCli = require.resolve("prisma/build/index.js");
 const { Client } = require("pg");
 const { parse } = require("dotenv");
 const local = existsSync(`${root}/.env`) ? parse(readFileSync(`${root}/.env`)) : {};
@@ -52,6 +52,34 @@ async function call(token, method, path, body, expected = 200) {
   const data = await response.json(); checks++;
   assert.equal(response.status, expected, `${method} ${path}: HTTP ${response.status}, ${data.error?.code ?? ""}`);
   return data;
+}
+async function dropNextResponse(path, token, body) {
+  const upstreamPort = Number(new URL(base).port);
+  const proxy = createServer(client => {
+    const upstream = connect(upstreamPort, "127.0.0.1");
+    client.pipe(upstream);
+    upstream.on("data", () => { // Drop the response as soon as the upstream has committed and replied.
+      client.destroy();
+      upstream.destroy();
+    });
+    upstream.on("error", () => client.destroy());
+    client.on("error", () => upstream.destroy());
+  });
+  proxy.listen(0, "127.0.0.1"); await once(proxy, "listening");
+  const port = proxy.address().port;
+  try {
+    await fetch(`http://127.0.0.1:${port}${path}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(15000),
+    });
+    assert.fail("The proxy should drop the committed response before the client receives it.");
+  } catch (cause) {
+    assert.notEqual(cause?.code, "ERR_ASSERTION", "The API response must be dropped by the proxy.");
+  } finally {
+    await new Promise(resolve => proxy.close(resolve));
+  }
 }
 
 await admin.connect();
@@ -218,6 +246,8 @@ try {
   // Prove every exercise is answerable through the actual API, including the
   // additional listening-choice/dictation modes absent from the original course.
   const lessons = (await db.query('SELECT l.id,c.slug AS "courseSlug",c.id AS "courseId" FROM lessons l JOIN units u ON u.id=l."unitId" JOIN courses c ON c.id=u."courseId" ORDER BY c."order",u."order",l."order"')).rows;
+  let replayAttempt = null;
+  let crossExerciseConflictChecked = false;
   for (const lesson of lessons) {
     assert.equal((await call(accounts.new, "GET", "/api/home")).course.id, lesson.courseId);
     const exercises = (await db.query('SELECT id,type,content,"answerKey" FROM exercises WHERE "lessonId"=$1 ORDER BY "order"', [lesson.id])).rows;
@@ -229,12 +259,52 @@ try {
         answer = { kind: "choice", optionId: option.id };
       } else if (exercise.type === "sentence_tiles") answer = { kind: exercise.type, tokens: key.tokens };
       else if (exercise.type === "matching") answer = { kind: exercise.type, pairs: key.pairs };
-      else if (exercise.type === "speaking") answer = { kind: exercise.type, transcript: exercise.content.suggestedPhrase, score: 85 };
+      else if (exercise.type === "speaking") answer = { kind: exercise.type, transcript: "", score: 85 };
       else answer = { kind: exercise.type, text: key.accepted[0] };
-      assert.equal((await call(accounts.new, "POST", `/api/exercises/${exercise.id}/answers`, { answer }, 201)).isCorrect, true, `${exercise.type} fixture must be answerable`);
+      if (replayAttempt && !crossExerciseConflictChecked && exercise.id !== replayAttempt.exerciseId) {
+        const conflict = await call(accounts.new, "POST", `/api/exercises/${exercise.id}/answers`, { answer, clientMutationId: replayAttempt.id }, 409);
+        assert.equal(conflict.error.code, "ANSWER_ATTEMPT_CONFLICT");
+        crossExerciseConflictChecked = true;
+      }
+      const clientMutationId = randomUUID();
+      const submitBody = { answer, clientMutationId };
+      let graded;
+      if (!replayAttempt) {
+        await dropNextResponse(`/api/exercises/${exercise.id}/answers`, accounts.new, submitBody);
+        graded = await call(accounts.new, "POST", `/api/exercises/${exercise.id}/answers`, submitBody, 201);
+        replayAttempt = { id: clientMutationId, exerciseId: exercise.id, body: submitBody, result: graded };
+        assert.deepEqual(await call(accounts.new, "POST", `/api/exercises/${exercise.id}/answers`, submitBody, 201), graded, "Retry after response loss must return the stored result");
+        const newUserId = (await db.query('SELECT id FROM "User" WHERE email=$1', ["demo.new@fluora.local"])).rows[0].id;
+        assert.equal((await db.query('SELECT count(*) FROM user_answers WHERE "userId"=$1 AND "clientMutationId"=$2', [newUserId, clientMutationId])).rows[0].count, "1", "A replay must create one answer row");
+        const otherAccountResult = await call(accounts.minh, "POST", `/api/exercises/${exercise.id}/answers`, submitBody, 201);
+        assert.equal(otherAccountResult.isCorrect, true, "The same mutation ID is independent for another account");
+        const minhId = (await db.query('SELECT id FROM "User" WHERE email=$1', ["demo.minh@fluora.local"])).rows[0].id;
+        assert.equal((await db.query('SELECT count(*) FROM user_answers WHERE "clientMutationId"=$1 AND "userId" IN ($2,$3)', [clientMutationId, newUserId, minhId])).rows[0].count, "2");
+        const changedAnswer = answer.kind === "choice"
+          ? { ...answer, optionId: (await db.query('SELECT id FROM exercise_options WHERE "exerciseId"=$1 AND id<>$2 LIMIT 1', [exercise.id, answer.optionId])).rows[0].id }
+          : answer.kind === "speaking" ? { ...answer, score: answer.score === 65 ? 85 : 65 }
+            : answer.kind === "sentence_tiles" ? { ...answer, tokens: [...answer.tokens, "changed"] }
+              : answer.kind === "matching" ? { ...answer, pairs: [...answer.pairs, { left: "changed", right: "changed" }] }
+                : { ...answer, text: `${answer.text} changed` };
+        const changedConflict = await call(accounts.new, "POST", `/api/exercises/${exercise.id}/answers`, { answer: changedAnswer, clientMutationId }, 409);
+        assert.equal(changedConflict.error.code, "ANSWER_ATTEMPT_CONFLICT");
+      } else {
+        graded = await call(accounts.new, "POST", `/api/exercises/${exercise.id}/answers`, submitBody, 201);
+      }
+      assert.equal(graded.isCorrect, true, `${exercise.type} fixture must be answerable`);
+      if (answer.kind === "choice") assert.equal(graded.correctOptionId, answer.optionId);
+      if (answer.kind === "speaking") {
+        assert.equal(answer.transcript, "");
+        assert.equal(graded.speakingScorecard.source, "self_assessment");
+        assert.equal(graded.speakingScorecard.transcript, "");
+      }
     }
     assert((await call(accounts.new, "POST", `/api/lessons/${lesson.id}/complete`, {})).xpEarned > 0);
     assert.equal((await call(accounts.new, "POST", `/api/lessons/${lesson.id}/complete`, {})).xpEarned, 0);
+    if (exercises.some(exercise => exercise.type === "speaking")) {
+      const history = await call(accounts.new, "GET", `/api/lessons/${lesson.id}/answers`);
+      assert(history.answers.filter(item => item.answer?.kind === "speaking").every(item => item.assessmentSource === "self_assessment"));
+    }
   }
   assert.equal((await call(accounts.new, "GET", "/api/home")).progress.completedLessons, 12);
   await checkAssignedBackend({ call, accounts, db, restart: async () => {

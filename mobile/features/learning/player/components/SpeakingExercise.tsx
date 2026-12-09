@@ -1,12 +1,14 @@
 import { LearningText as Text } from "../../../../components/LearningText";
 import { Ionicons } from "@expo/vector-icons";
-import { useState } from "react";
-import { StyleSheet, View } from "react-native";
-import { useAudioPlayer } from "expo-audio";
+import { useCallback, useState } from "react";
+import { Linking, StyleSheet, View } from "react-native";
+import { useAudioPlayer, useAudioPlayerStatus } from "expo-audio";
 import { useSpeechPrompt } from "../../audio/useSpeechPrompt";
 import { useAudioRecorderStudio } from "../../audio/useAudioRecorderStudio";
+import { useStopOnInactive } from "../../audio/useStopOnInactive";
 import { WaveformVisualizer } from "../../components/WaveformVisualizer";
-import { LocalizedAlert as Alert, LocalizedPressable as Pressable } from "../../../i18n/i18n";
+import { LocalizedPressable as Pressable, translateCopy, useAppLanguage } from "../../../i18n/i18n";
+import { formatAudioTime, formatRecordingTime } from "../lesson-player-state";
 
 type Props = {
   content: unknown;
@@ -35,19 +37,31 @@ export function SpeakingExercise({
 }: Props) {
   const suggestedPhrase = parseSuggestedPhrase(content);
   const targetPhrase = suggestedPhrase || prompt;
+  const { language } = useAppLanguage();
 
   const { speak, stop: stopSpeech, isSpeaking } = useSpeechPrompt();
   const {
     isRecording,
     recordingUri,
     meteringLevel,
+    durationMillis,
+    lastDurationMillis,
+    phase,
+    error: recordingError,
+    permissionCanAskAgain,
     startRecording,
     stopRecording,
   } = useAudioRecorderStudio();
 
-  const [hasRecorded, setHasRecorded] = useState(Boolean(transcript));
+  const [hasRecorded, setHasRecorded] = useState(false);
   const [togglingRecording, setTogglingRecording] = useState(false);
   const player = useAudioPlayer(recordingUri);
+  const playbackStatus = useAudioPlayerStatus(player);
+  const stopPlayback = useCallback(() => {
+    stopSpeech();
+    player.pause();
+  }, [player, stopSpeech]);
+  useStopOnInactive(stopPlayback);
 
   const handleListenPrompt = () => {
     if (isSpeaking) {
@@ -62,33 +76,33 @@ export function SpeakingExercise({
     setTogglingRecording(true);
     try {
       if (isRecording) {
-        await stopRecording();
-        setHasRecorded(true);
+        const uri = await stopRecording();
+        setHasRecorded(Boolean(uri));
         // Pronunciation is self-assessed in this local demo, not inferred from audio.
-        onChange({ transcript: targetPhrase, score: 0 });
+        onChange({ transcript: "", score: 0 });
       } else {
         onChange({ transcript: "", score: 0 });
         setHasRecorded(false);
         await startRecording();
       }
-    } catch (cause) {
-      Alert.alert(
-        "Microphone Required",
-        cause instanceof Error ? cause.message : "Could not record audio.",
-      );
+    } catch {
+      setHasRecorded(false);
     } finally {
       setTogglingRecording(false);
     }
   };
 
   const handleSelectScore = (newScore: number) => {
-    if (disabled || isRecording || togglingRecording) return;
-    onChange({ transcript: targetPhrase, score: newScore });
-    setHasRecorded(true);
+    if (disabled || isRecording || togglingRecording || !hasRecorded || !recordingUri) return;
+    onChange({ transcript: "", score: newScore });
   };
 
   const handlePlayRecording = () => {
     if (player && recordingUri) {
+      if (playbackStatus.playing) {
+        player.pause();
+        return;
+      }
       player.seekTo(0);
       player.play();
     }
@@ -128,6 +142,19 @@ export function SpeakingExercise({
         <Text style={styles.studioTitle}>Recording Studio</Text>
 
         <WaveformVisualizer active={isRecording} meteringLevel={meteringLevel} />
+        <Text style={styles.recordingStatus}>{isRecording ? `${translateCopy("Recording", language)} ${formatRecordingTime(durationMillis ?? 0)}` : recordingUri ? `${translateCopy("Recording", language)} ${formatAudioTime(playbackStatus.duration > 0 ? playbackStatus.duration : lastDurationMillis / 1000)}` : "No recording yet"}</Text>
+        {recordingError ? <Text accessibilityRole="alert" style={styles.recordingError}>{recordingError}</Text> : null}
+        {phase === "denied" ? (
+          permissionCanAskAgain ? (
+            <Pressable accessibilityRole="button" onPress={() => void startRecording()} style={styles.permissionAction}>
+              <Text style={styles.permissionActionText}>Try again</Text>
+            </Pressable>
+          ) : (
+            <Pressable accessibilityRole="button" onPress={() => void Linking.openSettings()} style={styles.permissionAction}>
+              <Text style={styles.permissionActionText}>Open Settings</Text>
+            </Pressable>
+          )
+        ) : null}
 
         <View style={styles.recordControls}>
           <Pressable
@@ -154,20 +181,22 @@ export function SpeakingExercise({
           {recordingUri && !isRecording ? (
             <Pressable
               accessibilityRole="button"
+              accessibilityLabel={playbackStatus.playing ? "Pause my recording" : "Play back my recording"}
               onPress={handlePlayRecording}
               style={styles.playbackButton}
             >
-              <Ionicons name="play-outline" size={16} color="#236c19" />
-              <Text style={styles.playbackText}>Play back my recording</Text>
+              <Ionicons name={playbackStatus.playing ? "pause-outline" : "play-outline"} size={16} color="#236c19" />
+              <Text style={styles.playbackText}>{playbackStatus.playing ? "Pause my recording" : "Play back my recording"}</Text>
             </Pressable>
           ) : null}
+          {recordingUri ? <Text style={styles.playbackTime}>{formatAudioTime(playbackStatus.currentTime)} / {formatAudioTime(playbackStatus.duration)}</Text> : null}
         </View>
 
         {/* Speaking Scorecard */}
         <View style={styles.scorecardContainer}>
           <Text style={styles.scorecardHeading}>Speaking Scorecard</Text>
           <Text style={styles.scorecardSubtitle}>
-            Demo self-assessment: listen back and rate your practice. Audio is not automatically scored.
+            Self-assessment: listen back and rate your practice. No automatic score or transcript is produced.
           </Text>
 
           <View style={styles.scoreRow}>
@@ -181,7 +210,7 @@ export function SpeakingExercise({
                 <Pressable
                   key={item.label}
                   accessibilityRole="button"
-                  disabled={disabled}
+                  disabled={disabled || !hasRecorded || !recordingUri}
                   onPress={() => handleSelectScore(item.val)}
                   style={[
                     styles.scoreButton,
@@ -204,9 +233,9 @@ export function SpeakingExercise({
           {hasRecorded ? (
             <View style={styles.resultBox}>
               <Text style={styles.resultTranscript}>
-                Practice phrase (not transcribed): “{transcript || targetPhrase}”
+                Target phrase (not transcribed): “{targetPhrase}”
               </Text>
-              <Text style={styles.resultScore}>Scorecard Rating: {score}/100</Text>
+              {score > 0 ? <Text style={styles.resultScore}>Self-rating: {score}/100</Text> : null}
             </View>
           ) : null}
         </View>
@@ -331,6 +360,11 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: "800",
   },
+  playbackTime: {
+    fontFamily: "Nunito_700Bold",
+    color: "#65766c",
+    fontSize: 12,
+  },
   scorecardContainer: {
     borderTopColor: "#f0f4ee",
     borderTopWidth: 1,
@@ -349,6 +383,10 @@ const styles = StyleSheet.create({
     marginTop: 2,
     marginBottom: 10,
   },
+  recordingStatus: { color: "#65766c", fontSize: 12, textAlign: "center", marginTop: 8 },
+  recordingError: { color: "#a82c20", fontSize: 13, textAlign: "center", marginTop: 8 },
+  permissionAction: { alignSelf: "center", justifyContent: "center", marginTop: 6, minHeight: 44, paddingHorizontal: 12 },
+  permissionActionText: { color: "#236c19", fontFamily: "Nunito_800ExtraBold", fontSize: 13, fontWeight: "800" },
   scoreRow: {
     flexDirection: "row",
     gap: 8,

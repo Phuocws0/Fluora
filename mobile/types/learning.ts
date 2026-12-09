@@ -61,7 +61,7 @@ export type UnitOverview = UnitSummary & {
 };
 
 export type LessonOverview = Omit<LessonSummary, "unit"> & {
-  unit: { id: string; slug: string; title: string; course: { id: string; slug: string; title: string } };
+  unit: { id: string; slug: string; title: string; order: number; course: { id: string; slug: string; title: string } };
   exercises: Array<{
     id: string;
     type: string;
@@ -85,9 +85,11 @@ export type ExerciseAnswerResult = {
   feedback: string;
   explanation?: string | null;
   score: number;
+  correctOptionId?: string;
   speakingScorecard?: {
     overall: number;
     transcript: string;
+    source: "self_assessment";
   };
 };
 
@@ -98,6 +100,7 @@ export type UserAnswerHistoryItem = {
   isCorrect: boolean;
   score: number;
   feedback: string;
+  assessmentSource?: "self_assessment";
   createdAt: string;
 };
 

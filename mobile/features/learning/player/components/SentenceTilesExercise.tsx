@@ -7,6 +7,7 @@ type Props = {
   tokens: string[];
   onChange: (tokens: string[]) => void;
   disabled?: boolean;
+  result?: { isCorrect: boolean } | null;
 };
 
 function parseTiles(content: unknown): string[] {
@@ -19,7 +20,7 @@ function parseTiles(content: unknown): string[] {
   return [];
 }
 
-export function SentenceTilesExercise({ content, tokens, onChange, disabled = false }: Props) {
+export function SentenceTilesExercise({ content, tokens, onChange, disabled = false, result = null }: Props) {
   const allTiles = parseTiles(content);
 
   // Track availability of each tile in the bank by counting occurrences
@@ -60,7 +61,7 @@ export function SentenceTilesExercise({ content, tokens, onChange, disabled = fa
   return (
     <View style={styles.container}>
       <Text style={styles.sectionLabel}>YOUR SENTENCE:</Text>
-      <View style={styles.arrangedArea}>
+      <View style={[styles.arrangedArea, result && (result.isCorrect ? styles.arrangedAreaCorrect : styles.arrangedAreaIncorrect)]}>
         {tokens.length === 0 ? (
           <Text style={styles.placeholderText}>Tap words below to form your sentence</Text>
         ) : (
@@ -133,6 +134,8 @@ const styles = StyleSheet.create({
     minHeight: 76,
     padding: 12,
   },
+  arrangedAreaCorrect: { borderColor: "#236c19", backgroundColor: "#eaf8de" },
+  arrangedAreaIncorrect: { borderColor: "#c94738", backgroundColor: "#fff0ed" },
   placeholderText: {
     fontFamily: "Nunito_400Regular",
     color: "#8d9d94",

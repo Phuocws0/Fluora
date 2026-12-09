@@ -410,12 +410,15 @@ model UserAnswer {
   isCorrect Boolean
   score Int?
   feedback String @db.Text
+  clientMutationId String? @db.Uuid
+  responseSnapshot Json?
   createdAt DateTime @default(now())
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
   exercise Exercise @relation(fields: [exerciseId], references: [id], onDelete: Cascade)
 
   @@index([userId, createdAt])
   @@index([userId, exerciseId])
+  @@unique([userId, clientMutationId])
   @@map("user_answers")
 }
 

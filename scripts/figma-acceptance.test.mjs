@@ -226,3 +226,22 @@ test("Android hardware Back opens the lesson exit confirmation", () => {
 test("Android keyboard resize keeps focused Tutor inputs reachable", () => {
   assert.match(gardenUiSource, /behavior=\{Platform\.OS\s*===\s*"ios"\s*\?\s*"padding"\s*:\s*"height"\}/);
 });
+
+
+test("issue 69 references map to the lesson and story states they represent", async () => {
+  const rows = [...screenManifest.primary, ...screenManifest.supporting, ...screenManifest.variants];
+  const issueRows = rows.filter(row => row.issue === 69);
+  assert.equal(issueRows.length, 47);
+  const rowById = new Map(rows.map(row => [row.id, row]));
+  for (const id of ["P09-14", "P09-15", "P09-16", "P09-17", "P09-18", "P09-19", "P10-106", "P10-108", "P10-111", "P10-115", "P10-117", "P10-148"]) {
+    assert.equal(rowById.get(id).route, "/lesson/[lessonId]", id);
+  }
+  assert.equal(rowById.get("P09-27").route, "/stories/[storyId]");
+  assert.equal(rowById.get("REF-262-3187").relatedPrimary, "P09-27");
+  assert.equal(rowById.get("REF-262-2452").route, "/lesson/[lessonId]");
+  assert.match(rowById.get("REF-262-2452").open, /Start.*greeting/i);
+  assert.equal(rowById.get("REF-262-2482").relatedPrimary, "P09-14");
+  const introControls = controlInventory.frames.find(frame => frame.row === "REF-262-2452").controls;
+  assert(introControls.some(control => control.node === "262:2463" && control.contract.destinationRows.includes("REF-262-2482")));
+  for (const row of issueRows) assert.notEqual(row.acceptance, "pass", row.id);
+});
