@@ -1,15 +1,22 @@
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
-import { useEffect, useRef, useState, type ComponentRef } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, type ComponentRef } from "react";
 import { Image, View } from "react-native";
 import { ActionState, Button, Card, Copy, Empty, Heading, ResourceState, confirmAction, ui, useAction, useResource } from "../../features/shared/feature-ui";
 import { Learner, Settings, WeeklyDay, profileService } from "../../features/profile/service";
 import { authErrorMessage } from "../auth/auth-error";
 import { useAuth } from "../auth/AuthContext";
 import { ApiError } from "../../services/api";
+import { completedDownloadBytes } from "../practice/download-usage";
+import { useDownloads } from "../practice/use-downloads";
+import { STORAGE_LIMIT } from "../practice/offline.storage";
 import { eraseDownloads } from "../practice/downloads";
 import { font, garden, GardenCaption, GardenCard, GardenSubtitle, Page } from "./garden-ui";
 import { formatUiDate, LocalizedAlert as Alert, LocalizedPressable as Pressable, LocalizedSwitch as Switch, LocalizedText as Text, LocalizedTextInput as TextInput, useAppLanguage } from "../i18n/i18n";
+
+import { useFormBack } from "./use-form-back";
+import { COMPANIONS } from "./companions";
+import { breakClock } from "./learning-preferences";
 
 const ink = "#20352B";
 const green = "#236C19";
@@ -79,7 +86,7 @@ function General() {
     <Tile icon="notifications-outline" title="Reminders" detail="Choose what reaches you" section="notifications" />
     <Tile icon="accessibility-outline" title="Accessibility" detail="Text size, motion and captions" section="accessibility" />
     <Tile icon="eye-outline" title="Privacy & sharing" detail="Your progress and tutor history" section="privacy" />
-    <View style={{ height: 70 }} />
+
     <Tile icon="flag-outline" title="Goals & commitment" detail="Daily target, promise and Flo companion" section="goals" />
     <Tile icon="leaf-outline" title="Focus mode" detail="A quieter lesson view" section="focus" />
     <Tile icon="cellular-outline" title="Low bandwidth" detail="Use less data" section="low-bandwidth" />
@@ -100,31 +107,56 @@ function EditProfile() {
   const resource = useResource(profileService.profile);
   const action = useAction();
   const photoInput = useRef<ComponentRef<typeof TextInput>>(null);
-  const [name, setName] = useState(""); const [username, setUsername] = useState(""); const [bio, setBio] = useState(""); const [avatar, setAvatar] = useState(""); const [validation, setValidation] = useState("");
-  useEffect(() => { if (resource.data) { setName(resource.data.displayName || ""); setUsername(resource.data.username); setBio(resource.data.bio || ""); setAvatar(resource.data.avatarUrl || ""); } }, [resource.data]);
+  type ProfileEdits = Partial<Record<"displayName" | "username" | "bio" | "avatarUrl", string>>;
+  const [edits, setEdits] = useState<ProfileEdits>({});
+  const [validation, setValidation] = useState("");
+  const profile = resource.data;
+  const name = edits.displayName ?? profile?.displayName ?? "";
+  const username = edits.username ?? profile?.username ?? "";
+  const bio = edits.bio ?? profile?.bio ?? "";
+  const avatar = edits.avatarUrl ?? profile?.avatarUrl ?? "";
+  const dirty = Object.keys(edits).length > 0;
+  const change = (key: keyof ProfileEdits, value: string) => {
+    setValidation("");
+    setEdits(current => {
+      const next = { ...current, [key]: value };
+      if (value === (profile?.[key] ?? "")) delete next[key];
+      return next;
+    });
+  };
+  const back = useFormBack(dirty, action.busy);
   const save = async () => {
-    if (!name.trim() || name.trim().length > 50) return setValidation("Display name must be 1–50 characters.");
+    if (edits.displayName !== undefined && (!name.trim() || name.trim().length > 50)) return setValidation("Display name must be 1–50 characters.");
     if (!/^[a-z0-9_.-]{3,50}$/i.test(username.trim())) return setValidation("Username must be 3–50 letters, numbers, dots, underscores or hyphens.");
     if (bio.trim().length > 160) return setValidation("Bio must be 160 characters or fewer.");
     if (avatar.trim() && (!/^https?:\/\/\S+$/i.test(avatar.trim()) || avatar.trim().length > 500)) return setValidation("Photo URL must be a valid http(s) link.");
     setValidation("");
     await action.run(async () => {
-      await profileService.updateProfile({ displayName: name.trim(), username: username.trim().toLowerCase(), bio: bio.trim() || null, avatarUrl: avatar.trim() || null });
+      await profileService.updateProfile({
+        ...(edits.displayName !== undefined && { displayName: name.trim() }),
+        ...(edits.username !== undefined && { username: username.trim().toLowerCase() }),
+        ...(edits.bio !== undefined && { bio: bio.trim() || null }),
+        ...(edits.avatarUrl !== undefined && { avatarUrl: avatar.trim() || null }),
+      });
+      setEdits({});
       await refreshSession();
       await resource.refresh();
     }, "Profile saved.");
   };
-  return <Page title="Make it yours" action={{ label: action.busy ? "Saving…" : "Save changes", onPress: () => void save(), disabled: action.busy || !resource.data }}><GardenSubtitle>Your name and avatar help friends find you.</GardenSubtitle><ResourceState resource={resource} />
+  return <Page title="Make it yours" onBack={back} action={{ label: action.busy ? "Saving…" : "Save changes", onPress: () => void save(), disabled: action.busy || !profile || !dirty }}><GardenSubtitle>Your name and avatar help friends find you.</GardenSubtitle><ResourceState resource={resource} />
     {resource.data && <>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 20, marginBottom: 30 }}>
         {avatar ? <Image source={{ uri: avatar }} style={{ width: 68, height: 68, borderRadius: 34 }} /> : <View style={{ width: 68, height: 68, borderRadius: 34, backgroundColor: garden.mint, alignItems: "center", justifyContent: "center" }}><Text style={{ color: green, fontFamily: font.bold, fontSize: 18 }} translate={false}>{(name || resource.data.email).slice(0, 1).toUpperCase()}</Text></View>}
         <View style={{ flex: 1 }}><Text translate={!name} style={{ color: ink, fontFamily: font.heavy, fontSize: 24, lineHeight: 32 }}>{name || "Learner"}</Text><Pressable accessibilityRole="button" onPress={() => photoInput.current?.focus()} style={{ backgroundColor: garden.mint, borderRadius: 16, padding: 8, marginTop: 6, maxWidth: 160 }}><Text style={{ color: green, fontFamily: font.bold, fontSize: 12 }}>Change photo link</Text></Pressable></View>
       </View>
-      <GardenCard><Text style={{ color: ink, fontFamily: font.bold, fontSize: 12 }}>Display name</Text><TextInput style={{ color: garden.muted, fontFamily: font.body, fontSize: 16, minHeight: 32 }} accessibilityLabel="Display name" maxLength={50} value={name} onChangeText={setName} /></GardenCard>
-      <GardenCard><Text style={{ color: ink, fontFamily: font.bold, fontSize: 12 }}>Username</Text><TextInput style={{ color: garden.muted, fontFamily: font.body, fontSize: 16, minHeight: 32 }} accessibilityLabel="Username" autoCapitalize="none" autoCorrect={false} maxLength={50} value={username} onChangeText={setUsername} /><Text style={{ color: garden.muted, fontFamily: font.body, fontSize: 12 }}>3–50 letters, numbers, dots, underscores or hyphens. Your username is unique.</Text></GardenCard>
+      <GardenCard><Text style={{ color: ink, fontFamily: font.bold, fontSize: 12 }}>Display name</Text><TextInput style={{ color: garden.muted, fontFamily: font.body, fontSize: 16, minHeight: 32 }} accessibilityLabel="Display name" maxLength={50} value={name} editable={!action.busy} onChangeText={value => change("displayName", value)} /></GardenCard>
+      <GardenCard><Text style={{ color: ink, fontFamily: font.bold, fontSize: 12 }}>Username</Text><TextInput style={{ color: garden.muted, fontFamily: font.body, fontSize: 16, minHeight: 32 }} accessibilityLabel="Username" autoCapitalize="none" autoCorrect={false} maxLength={50} value={username} editable={!action.busy} onChangeText={value => change("username", value)} /><Text style={{ color: garden.muted, fontFamily: font.body, fontSize: 12 }}>3–50 letters, numbers, dots, underscores or hyphens. Your username is unique.</Text></GardenCard>
       <GardenCard><Text style={{ color: ink, fontFamily: font.bold, fontSize: 12 }}>Email address</Text><Text style={{ color: garden.muted, fontFamily: font.body, fontSize: 16, marginTop: 4 }} translate={false}>{resource.data.email}</Text></GardenCard>
-      <GardenCard tint={garden.blue}><Text style={{ color: green, fontFamily: font.bold, fontSize: 15 }}>ABOUT ME</Text><TextInput style={{ color: garden.muted, fontFamily: font.body, fontSize: 14, minHeight: 70, textAlignVertical: "top", marginTop: 8 }} accessibilityLabel="About me" multiline maxLength={160} value={bio} onChangeText={setBio} placeholder="What are you learning for?" /></GardenCard>
-      <GardenCaption>PHOTO LINK</GardenCaption><TextInput ref={photoInput} style={ui.input} accessibilityLabel="Photo URL" maxLength={500} autoCapitalize="none" keyboardType="url" value={avatar} onChangeText={setAvatar} placeholder="https://..." />
+      <GardenCard tint={garden.blue}><Text style={{ color: green, fontFamily: font.bold, fontSize: 15 }}>ABOUT ME</Text><TextInput style={{ color: garden.muted, fontFamily: font.body, fontSize: 14, minHeight: 70, textAlignVertical: "top", marginTop: 8 }} accessibilityLabel="About me" multiline maxLength={160} value={bio} editable={!action.busy} onChangeText={value => change("bio", value)} placeholder="What are you learning for?" /></GardenCard>
+      <GardenCaption>PHOTO LINK</GardenCaption><TextInput ref={photoInput} style={ui.input} accessibilityLabel="Photo URL" maxLength={500} autoCapitalize="none" keyboardType="url" value={avatar} editable={!action.busy} onChangeText={value => change("avatarUrl", value)} placeholder="https://..." />
+      {dirty && <Button label="Cancel changes" disabled={action.busy} onPress={() => {
+        setEdits({}); setValidation(""); action.reset();
+      }} />}
       {!!validation && <Text style={ui.error}>{validation}</Text>}<ActionState action={action} />
     </>}
   </Page>;
@@ -173,6 +205,9 @@ type EditableKey =
   | "includePersonalDetails"
   | "reminderEnabled"
   | "reminderTime"
+  | "timezone"
+  | "notifyPromotionalNews"
+  | "notifyWeeklySummaryEmail"
   | "notifyFriendActivity"
   | "notifyFriendRequests"
   | "notifyRewards"
@@ -182,14 +217,48 @@ type EditableKey =
   | "learningPromise"
   | "floCompanion";
 
+function OfflineUsage({ owner }: { owner: string }) {
+  const { language } = useAppLanguage();
+  const { entries, error, loading } = useDownloads(owner);
+  if (error) return <Text accessibilityRole="alert" style={ui.error}>{error}</Text>;
+  if (loading) return <Copy>Loading downloads…</Copy>;
+  const bytes = completedDownloadBytes(entries);
+  const percent = Math.min(100, bytes * 100 / STORAGE_LIMIT);
+  return <GardenCard>
+    <Heading>Downloaded content on this device</Heading>
+    <Copy translate={false}>{new Intl.NumberFormat(language).format(bytes)} B / 200 MiB</Copy>
+    <View accessible={false} style={{ height: 8, borderRadius: 4, backgroundColor: garden.mint }}>
+      <View style={{ width: `${percent}%`, height: 8, borderRadius: 4, backgroundColor: green }} />
+    </View>
+    <Copy>Storage used by this account’s completed downloads. Network data savings are not measured.</Copy>
+  </GardenCard>;
+}
+
+function BreakTime({ owner, minutes }: { owner: string; minutes: number }) {
+  const seconds = useSyncExternalStore(breakClock.subscribe, () => breakClock.remaining(owner, minutes));
+  if (!minutes) return <Text>Off</Text>;
+  return <>{Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, "0")}</>;
+}
+
 function Preferences({ section }: { section: string }) {
-  const { refreshSession } = useAuth();
-  const resource = useResource(profileService.settings);
+  const { refreshSession, user } = useAuth();
+  const resource = useResource(profileService.settingsWithCapabilities);
   const action = useAction();
   const [draft, setDraft] = useState<Settings | null>(null);
   const [confirmedLanguage, setConfirmedLanguage] = useState<Settings["appLanguage"] | null>(null);
   const [error, setError] = useState("");
-  useEffect(() => { if (resource.data) setDraft(resource.data); }, [resource.data]);
+  const previous = useRef<Settings | null>(null);
+  useEffect(() => {
+    if (!resource.data) return;
+    const latest = resource.data.settings;
+    const baseline = previous.current;
+    previous.current = latest;
+    setDraft(current => {
+      if (!baseline || !current) return latest;
+      const edits = Object.entries(current).filter(([key, value]) => value !== baseline[key as keyof Settings]);
+      return { ...latest, ...Object.fromEntries(edits) };
+    });
+  }, [resource.data]);
   const set = <K extends EditableKey>(key: K, value: Settings[K]) => setDraft(d => d ? { ...d, [key]: value } : d);
 
   const fields: Record<string, EditableKey[]> = {
@@ -200,7 +269,7 @@ function Preferences({ section }: { section: string }) {
     "low-bandwidth": ["lowBandwidth"],
     wellbeing: ["wellbeingTimerMinutes"],
     privacy: ["progressVisibility", "discoverable", "saveTutorHistory", "useChatsForPersonalization", "includePersonalDetails"],
-    notifications: ["reminderEnabled", "reminderTime", "notifyFriendActivity", "notifyFriendRequests", "notifyRewards", "notifyReminders"],
+    notifications: ["reminderEnabled", "reminderTime", "notifyFriendActivity", "notifyFriendRequests", "notifyRewards", "notifyReminders", "notifyPromotionalNews", "notifyWeeklySummaryEmail", "timezone"],
     goals: ["dailyGoalMinutes", "dailyTimeBudgetMinutes", "learningPromise", "floCompanion"],
   };
 
@@ -226,13 +295,18 @@ function Preferences({ section }: { section: string }) {
     focus: "A calmer lesson view with fewer distractions.",
   };
 
-  const saved = resource.data;
+  const saved = resource.data?.settings;
+  const capabilities = resource.data?.capabilities.settings;
   const dirty = !!draft && !!saved && fields[section]?.some(k => draft[k] !== saved[k]);
 
   const save = async () => {
     if (!draft || !saved || !fields[section]) return;
     if (section === "notifications" && draft.reminderEnabled && !draft.reminderTime) return setError("Choose a reminder time before saving.");
     if (section === "notifications" && draft.reminderTime && !/^([01]\d|2[0-3]):[0-5]\d$/.test(draft.reminderTime)) return setError("Use HH:MM for reminder time.");
+    if (section === "notifications" && draft.timezone) {
+      try { new Intl.DateTimeFormat("en", { timeZone: draft.timezone }); }
+      catch { return setError("Enter a valid IANA time zone."); }
+    }
     if (section === "goals") {
       if (draft.dailyGoalMinutes !== null && (!Number.isInteger(draft.dailyGoalMinutes) || draft.dailyGoalMinutes < 1 || draft.dailyGoalMinutes > 240)) return setError("Daily goal must be 1–240 minutes.");
       if (draft.dailyTimeBudgetMinutes !== null && (!Number.isInteger(draft.dailyTimeBudgetMinutes) || draft.dailyTimeBudgetMinutes < 1 || draft.dailyTimeBudgetMinutes > 240)) return setError("Time budget must be 1–240 minutes.");
@@ -241,7 +315,9 @@ function Preferences({ section }: { section: string }) {
     setError("");
     const patch = Object.fromEntries(fields[section].filter(k => draft[k] !== saved[k]).map(k => [k, draft[k]])) as Partial<Settings>;
     const applied = await action.run(async () => {
-      await profileService.updateSettings(patch);
+      const updated = await profileService.updateSettings(patch);
+      previous.current = updated;
+      setDraft(updated);
       await refreshSession();
       await resource.refresh();
     }, "Preferences saved.");
@@ -252,10 +328,7 @@ function Preferences({ section }: { section: string }) {
     await profileService.clearTutorChats();
   }, "Tutor chat history cleared."));
 
-  const back = () => {
-    if (dirty) Alert.alert("Discard changes?", "Your unsaved preferences will be lost.", [{ text: "Keep editing", style: "cancel" }, { text: "Discard", style: "destructive", onPress: () => router.back() }]);
-    else router.back();
-  };
+  const back = useFormBack(dirty, action.busy);
 
   if (section === "language" && confirmedLanguage) {
     return <Page title="You're all set!" footer="none" onBack={() => setConfirmedLanguage(null)}
@@ -270,9 +343,9 @@ function Preferences({ section }: { section: string }) {
     </Page>;
   }
   const saveLabel = section === "language" ? (draft?.appLanguage === "vi" ? "Use Vietnamese" : "Use English") : "Save preferences";
-  return <Page title={titles[section] || "Preferences"} footer={["language", "low-bandwidth", "wellbeing"].includes(section) ? "none" : "local"} eyebrow={section === "low-bandwidth" || section === "wellbeing" ? "ACCESSIBILITY" : "YOUR PERSONAL SPACE"} onBack={back} action={{ label: action.busy ? "Saving…" : saveLabel, onPress: () => void save(), disabled: action.busy || !draft || (!dirty && section !== "language") || (section === "wellbeing" && draft?.wellbeingTimerMinutes !== null && (!Number.isInteger(draft?.wellbeingTimerMinutes) || (draft?.wellbeingTimerMinutes ?? 0) < 5 || (draft?.wellbeingTimerMinutes ?? 0) > 180)) }}>
+  return <Page title={titles[section] || "Preferences"} footer={["language", "low-bandwidth", "wellbeing"].includes(section) ? "none" : "local"} eyebrow={section === "low-bandwidth" || section === "wellbeing" ? "ACCESSIBILITY" : "YOUR PERSONAL SPACE"} onBack={back} action={{ label: action.busy ? "Saving…" : saveLabel, onPress: () => void save(), disabled: action.busy || !saved || !draft || (!dirty && section !== "language") || (section === "wellbeing" && draft?.wellbeingTimerMinutes !== null && (!Number.isInteger(draft?.wellbeingTimerMinutes) || (draft?.wellbeingTimerMinutes ?? 0) < 5 || (draft?.wellbeingTimerMinutes ?? 0) > 180)) }}>
     {subtitles[section] && <GardenSubtitle>{subtitles[section]}</GardenSubtitle>}<ResourceState resource={resource} />
-    {draft && <>
+    {draft && saved && <>
       {section === "language" && <>
         <GardenSubtitle>Your course language stays the same. Only the app interface changes.</GardenSubtitle>
         {(["en", "vi"] as const).map(code => (
@@ -302,22 +375,34 @@ function Preferences({ section }: { section: string }) {
 
       {section === "focus" && <><GardenCard tint={garden.mint}><Text style={{ fontSize: 20, fontFamily: font.heavy, color: ink }}>What did you learn today?</Text><Text style={ui.text}>A quieter view for your lessons.</Text></GardenCard><Toggle title="Focus mode" value={draft.focusMode} onChange={v => set("focusMode", v)} /></>}
 
-      {section === "low-bandwidth" && <><GardenCaption>DATA SAVER</GardenCaption><Text style={{ color: green, fontFamily: font.heavy, fontSize: 32, lineHeight: 40 }}>{draft.lowBandwidth ? "Data saver on" : "Standard"}</Text><GardenSubtitle>Detailed data usage is not yet available.</GardenSubtitle>
-        <View style={{ height: 150, flexDirection: "row", alignItems: "flex-end", justifyContent: "space-between", marginVertical: 12 }}>{[30, 47, 64, 81, 33, 50, 67].map((height, index) => <View key={index} style={{ flexDirection: "row", alignItems: "flex-end", gap: 3 }}><View style={{ width: 17, height, borderRadius: 4, backgroundColor: garden.line }} /><View style={{ width: 17, height: draft.lowBandwidth ? Math.max(10, Math.round(height * 0.3)) : height, borderRadius: 4, backgroundColor: garden.green }} /></View>)}</View>
-        <Text style={{ color: garden.muted, fontFamily: font.bold, fontSize: 12, marginBottom: 22 }}>Illustration of normal usage and data saver</Text>
+      {section === "low-bandwidth" && <><GardenCaption>DATA SAVER</GardenCaption><Text style={{ color: green, fontFamily: font.heavy, fontSize: 32, lineHeight: 40 }}>{draft.lowBandwidth ? "Data saver on" : "Standard"}</Text>{user && <OfflineUsage key={user.id} owner={user.id} />}
         <GardenCard tint={garden.mint}><Text style={{ color: green, fontFamily: font.bold }}>Text-first lessons · {draft.lowBandwidth ? "ON" : "OFF"}</Text></GardenCard>
         <GardenCard><Text style={{ color: green, fontFamily: font.bold }}>Defer large media · {draft.lowBandwidth ? "ON" : "OFF"}</Text></GardenCard>
         <Toggle title="Low-bandwidth mode" detail="Prefer lighter lesson content" value={draft.lowBandwidth} onChange={v => set("lowBandwidth", v)} />
       </>}
 
-      {section === "wellbeing" && <><GardenCaption>A HEALTHY PAUSE</GardenCaption><View style={{ alignSelf: "center", width: 204, height: 204, borderRadius: 102, backgroundColor: garden.mint, alignItems: "center", justifyContent: "center", marginVertical: 28 }}><View style={{ width: 134, height: 134, borderRadius: 67, backgroundColor: "white", alignItems: "center", justifyContent: "center" }}><Text style={{ color: green, fontFamily: font.heavy, textAlign: "center", fontSize: 38 }}>{draft.wellbeingTimerMinutes ? String(draft.wellbeingTimerMinutes).padStart(2, "0") + ":00" : "Off"}</Text></View></View><Text style={{ color: ink, fontFamily: font.heavy, textAlign: "center", fontSize: 21 }}>Break reminder</Text><View style={{ flexDirection: "row", gap: 14, marginVertical: 28 }}><Text style={{ flex: 1, textAlign: "center", backgroundColor: garden.blue, color: "#286CB5", borderRadius: 16, padding: 8, fontFamily: font.bold, fontSize: 12 }}>Breathe in · 4 sec</Text><Text style={{ flex: 1, textAlign: "center", backgroundColor: garden.mint, color: green, borderRadius: 16, padding: 8, fontFamily: font.bold, fontSize: 12 }}>Breathe out · 6 sec</Text></View><Text style={{ color: garden.muted, fontFamily: font.body, textAlign: "center", marginBottom: 18 }}>Return when you feel ready.</Text>
+      {section === "wellbeing" && <><GardenCaption>A HEALTHY PAUSE</GardenCaption><View style={{ alignSelf: "center", minWidth: 204, minHeight: 204, borderRadius: 102, backgroundColor: garden.mint, alignItems: "center", justifyContent: "center", marginVertical: 28 }}><View style={{ minWidth: 134, minHeight: 134, borderRadius: 67, backgroundColor: "white", alignItems: "center", justifyContent: "center" }}><Text style={{ color: green, fontFamily: font.heavy, textAlign: "center", fontSize: 38 }}><BreakTime owner={user?.id ?? ""} minutes={saved?.wellbeingTimerMinutes ?? 0} /></Text></View></View><Text style={{ color: ink, fontFamily: font.heavy, textAlign: "center", fontSize: 21 }}>Break reminder</Text><View style={{ flexDirection: "row", gap: 14, marginVertical: 28 }}><Text style={{ flex: 1, textAlign: "center", backgroundColor: garden.blue, color: "#286CB5", borderRadius: 16, padding: 8, fontFamily: font.bold, fontSize: 12 }}>Breathe in · 4 sec</Text><Text style={{ flex: 1, textAlign: "center", backgroundColor: garden.mint, color: green, borderRadius: 16, padding: 8, fontFamily: font.bold, fontSize: 12 }}>Breathe out · 6 sec</Text></View><Text style={{ color: garden.muted, fontFamily: font.body, textAlign: "center", marginBottom: 18 }}>Return when you feel ready.</Text>
+        <Copy>Time remaining uses your saved interval. Save changes to restart the timer.</Copy>
         <Choice title="Break reminder" value={String(draft.wellbeingTimerMinutes ?? "off")} choices={["off", "5", "15", "30", "60"].map(v => ({ value: v, label: v === "off" ? "Off" : v + " min" }))} onChange={v => set("wellbeingTimerMinutes", v === "off" ? null : Number(v))} />
-        <Copy>Custom interval (5–180 minutes)</Copy><Copy>The reminder appears after this much foreground time in Fluora. It pauses while the app is in the background.</Copy><TextInput style={ui.input} accessibilityLabel="Custom break interval" keyboardType="number-pad" value={draft.wellbeingTimerMinutes === null ? "" : String(draft.wellbeingTimerMinutes)} onChangeText={v => set("wellbeingTimerMinutes", v ? Number(v) : null)} />
+        <Copy>Custom interval (5–180 minutes)</Copy><Copy>The reminder appears after this much foreground time in Fluora. It pauses while the app is in the background.</Copy><TextInput style={ui.input} accessibilityLabel="Custom break interval" keyboardType="number-pad" value={draft.wellbeingTimerMinutes === null ? "" : String(draft.wellbeingTimerMinutes)} onChangeText={v => { if (/^\d{0,3}$/.test(v)) set("wellbeingTimerMinutes", v ? Number(v) : null); }} />
       </>}
 
       {section === "privacy" && <><GardenCaption>WHO CAN SEE YOUR LEARNING?</GardenCaption>
         <View style={{ flexDirection: "row", gap: 9, marginBottom: 22 }}>{([{ value: "private", label: "Only me", detail: "Private" }, { value: "friends", label: "Friends", detail: "Connected" }, { value: "public", label: "Everyone", detail: "Public" }] as const).map(option => <Pressable key={option.value} accessibilityRole="radio" accessibilityState={{ selected: draft.progressVisibility === option.value }} onPress={() => set("progressVisibility", option.value)} style={{ flex: 1, minHeight: 100, backgroundColor: draft.progressVisibility === option.value ? garden.mint : "#F7FAF6", borderRadius: 16, padding: 12 }}><Text style={{ color: green, fontFamily: font.bold, fontSize: 15 }}>{option.label}</Text><Text style={{ color: garden.muted, fontFamily: font.bold, fontSize: 12, marginTop: 8 }}>{option.detail}</Text></Pressable>)}</View>
         <GardenCaption>DATA PERMISSIONS</GardenCaption>
+        <GardenCard>
+          {[
+            ["Progress", "Store · Learning progress is saved to your account.", "Share · The audience selected above can see your progress."],
+            ["Voice samples", "Store · Recordings stay on this device.", "Share · Audio upload and sharing are unavailable."],
+            ["AI chats", "Store · Unsaved chats expire after 60 minutes of inactivity.", "Share · Raw transcripts are private."],
+          ].map(([category, store, share]) => <View key={category} style={{ paddingVertical: 8 }}>
+            <Heading>{category}</Heading>
+            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+              <View style={{ flexGrow: 1, flexBasis: 120 }}><Copy>{store}</Copy></View>
+              <View style={{ flexGrow: 1, flexBasis: 120 }}><Copy>{share}</Copy></View>
+            </View>
+          </View>)}
+        </GardenCard>
         <Toggle title="Find me in discovery" value={draft.discoverable} onChange={v => set("discoverable", v)} />
         <Toggle title="Save tutor history" detail="Keep past AI tutor conversations" value={draft.saveTutorHistory} onChange={v => set("saveTutorHistory", v)} />
         <Toggle title="Use chats for personalization" detail="Use earlier messages from this conversation." value={draft.useChatsForPersonalization} onChange={v => set("useChatsForPersonalization", v)} />
@@ -327,8 +412,13 @@ function Preferences({ section }: { section: string }) {
       </>}
 
       {section === "notifications" && <>
+        <Copy>Study reminders and promotional news appear inside Fluora. Device push is unavailable.</Copy>
         <Toggle title="Daily study reminder" value={draft.reminderEnabled} onChange={v => set("reminderEnabled", v)} />
         {draft.reminderEnabled && <><Copy>Reminder time (HH:MM)</Copy><TextInput style={ui.input} accessibilityLabel="Reminder time" value={draft.reminderTime || ""} onChangeText={v => set("reminderTime", v || null)} placeholder="19:00" /></>}
+        {draft.reminderEnabled && <><Copy>Reminder time zone</Copy><TextInput style={ui.input} accessibilityLabel="Reminder time zone" autoCapitalize="none" autoCorrect={false} placeholder="UTC" value={draft.timezone ?? ""} onChangeText={v => set("timezone", v.trim() || null)} /></>}
+        <Toggle title="Promotional news" detail="Announcements appear in your in-app inbox." value={draft.notifyPromotionalNews} onChange={v => set("notifyPromotionalNews", v)} />
+        <Toggle title="Weekly summary email" detail={capabilities?.notifyWeeklySummaryEmail === "implemented" ? "Weekly summaries go to the local demo mailbox." : "The local demo mailbox is not configured."} value={draft.notifyWeeklySummaryEmail} onChange={v => set("notifyWeeklySummaryEmail", v)} />
+        <Button label="View delivery status" onPress={() => router.push("/community/notifications")} />
         <Toggle title="Friend activity" value={draft.notifyFriendActivity} onChange={v => set("notifyFriendActivity", v)} />
         <Toggle title="Friend requests" value={draft.notifyFriendRequests} onChange={v => set("notifyFriendRequests", v)} />
         <Toggle title="Rewards" value={draft.notifyRewards} onChange={v => set("notifyRewards", v)} />
@@ -338,11 +428,14 @@ function Preferences({ section }: { section: string }) {
       {section === "goals" && <><Text style={ui.text}>Set your personal learning targets and companion.</Text>
         <Choice title="Daily learning goal" value={String(draft.dailyGoalMinutes ?? "none")} choices={minuteChoices(draft.dailyGoalMinutes, [5, 10, 15, 20, 30, 45, 60])} onChange={v => set("dailyGoalMinutes", v === "none" ? null : Number(v))} />
         <Choice title="Daily time budget" value={String(draft.dailyTimeBudgetMinutes ?? "none")} choices={minuteChoices(draft.dailyTimeBudgetMinutes, [5, 10, 15, 20, 30, 60])} onChange={v => set("dailyTimeBudgetMinutes", v === "none" ? null : Number(v))} />
-        <Choice title="Flo Companion" value={draft.floCompanion ?? "none"} choices={[{ value: "none", label: "None" }, { value: "flo-sprout", label: "Sprout Flo" }, { value: "flo-classic", label: "Classic Flo" }, { value: "flo-mentor", label: "Mentor Flo" }, ...(draft.floCompanion && !["flo-sprout", "flo-classic", "flo-mentor"].includes(draft.floCompanion) ? [{ value: draft.floCompanion, label: `Current: ${draft.floCompanion}` }] : [])]} onChange={v => set("floCompanion", v === "none" ? null : v)} />
+        <Choice title="Flo Companion" value={draft.floCompanion ?? "none"} choices={[{ value: "none", label: "None" }, ...COMPANIONS.map(c => ({ value: c.id, label: c.name })), ...(draft.floCompanion && !COMPANIONS.some(c => c.id === draft.floCompanion) ? [{ value: draft.floCompanion, label: `Current: ${draft.floCompanion}` }] : [])]} onChange={v => set("floCompanion", v === "none" ? null : v)} />
         <Copy>Learning promise</Copy><TextInput style={ui.input} accessibilityLabel="Learning promise" maxLength={200} value={draft.learningPromise ?? ""} onChangeText={v => set("learningPromise", v.trim() ? v : null)} placeholder="E.g. Practice 15 minutes before breakfast" />
       </>}
 
       {section === "wellbeing" && draft.wellbeingTimerMinutes !== null && (!Number.isInteger(draft.wellbeingTimerMinutes) || draft.wellbeingTimerMinutes < 5 || draft.wellbeingTimerMinutes > 180) && <Text style={ui.error}>Choose 5–180 minutes.</Text>}
+      {dirty && <Button label="Cancel changes" disabled={action.busy} onPress={() => {
+        setDraft(saved); setError(""); action.reset();
+      }} />}
       {!!error && <Text style={ui.error}>{error}</Text>}<ActionState action={action} />
     </>}
   </Page>;
@@ -363,18 +456,20 @@ function Security() {
     if (resource.data?.hasPassword && !currentPassword) return setValidation("Enter your current password.");
     if (newPassword.length < 8 || newPassword.length > 128) return setValidation("New password must be 8–128 characters.");
     setValidation("");
-    const updated = await action.run(async () => {
-      try {
-        await profileService.changePassword(currentPassword, newPassword);
-      } catch (cause) {
-        throw new Error(authErrorMessage(cause, "change"));
+    confirmAction("Change password?", "Other devices will be signed out.", async () => {
+      const updated = await action.run(async () => {
+        try {
+          await profileService.changePassword(currentPassword, newPassword);
+        } catch (cause) {
+          throw new Error(authErrorMessage(cause, "change"));
+        }
+      }, "Password changed. Other devices were signed out.");
+      if (updated) {
+        setCurrentPassword("");
+        setNewPassword("");
+        await sessions.refresh();
       }
-    }, "Password changed. Other devices were signed out.");
-    if (updated) {
-      setCurrentPassword("");
-      setNewPassword("");
-      await sessions.refresh();
-    }
+    });
   };
 
   const signOut = () => confirmAction("Sign out of Fluora?", "You will need to sign in again to access your account.", () => void action.run(async () => {

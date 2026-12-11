@@ -188,6 +188,22 @@ try {
   a = await register("identity-a");
   b = await register("identity-b");
 
+  const support = "/support/requests";
+  const evidence = "data:image/jpeg;base64,/9j/2Q==";
+  const ticket = (await call(a.token, "POST", support, {
+    message: "Attachment on Android", screenshot: evidence, deviceDetails: { platform: "android" },
+  }, 201)).request;
+  const ticketPath = support + "/" + ticket.id;
+  const summaries = (await call(a.token, "GET", support + "?view=summary")).requests;
+  assert.deepEqual(summaries, [{
+    id: ticket.id, message: ticket.message, status: "open", createdAt: ticket.createdAt, updatedAt: ticket.updatedAt,
+  }]);
+  assert.equal((await call(a.token, "GET", support)).requests[0].screenshot, evidence);
+  assert.deepEqual((await call(b.token, "GET", support + "?view=summary")).requests, []);
+  await call(b.token, "GET", ticketPath, undefined, 404);
+  await call(null, "GET", ticketPath, undefined, 401);
+  await call(a.token, "GET", support + "/bad-id", undefined, 400);
+
   const registeredUser = await call(a.token, "GET", "/users/me");
   assert.match(registeredUser.user.username, /^identity-a_[a-f0-9]{12}$/);
   assert.equal(registeredUser.user.profileSetupCompleted, false, "new accounts must complete frame 80 before normal app entry");
@@ -311,6 +327,8 @@ try {
 
   // --- Strict round-trip of every new field plus legacy fields. ------------------------------
   const patch = {
+    textSize: "extra_large", reducedMotion: true, captions: true, focusMode: true,
+    lowBandwidth: true, wellbeingTimerMinutes: 15,
     notifyFriendActivity: true,
     notifyPromotionalNews: true,
     notifyWeeklySummaryEmail: true,
@@ -323,6 +341,8 @@ try {
     onboardingCompleted: true,
     floCompanion: "flo",
   };
+  const profileEdit = { displayName: "Profile acceptance", username: "profile77fixture", bio: "A test learner", avatarUrl: "https://example.invalid/avatar.png" };
+  await call(a.token, "PATCH", "/users/me", profileEdit);
   const updated = await call(a.token, "PATCH", "/users/me/settings", patch);
   for (const [key, value] of Object.entries(patch)) assert.deepEqual(updated.settings[key], value, `${key} round-trips`);
   assert.equal(updated.settings.onboardingCompleted, true);
@@ -332,6 +352,14 @@ try {
   // Actually stop the process, restart against the same DB, and reuse the old bearer.
   await stopBackend();
   await startBackend();
+  assert.equal((await call(a.token, "GET", ticketPath)).request.screenshot, evidence);
+  assert.equal((await call(a.token, "PATCH", ticketPath, { screenshot: null })).request.screenshot, null);
+  assert.equal((await call(a.token, "GET", ticketPath)).request.message, ticket.message);
+  await call(a.token, "DELETE", ticketPath);
+  await call(a.token, "GET", ticketPath, undefined, 404);
+  const restoredProfile = (await call(a.token, "GET", "/users/me")).user;
+  for (const [key, value] of Object.entries(profileEdit)) assert.equal(restoredProfile[key], value);
+  assert.notEqual((await call(b.token, "GET", "/users/me")).user.username, profileEdit.username);
   const restarted = await call(a.token, "GET", "/users/me/settings");
   assert.deepEqual(await call(a.token, "POST", "/placement/attempts", submission, 201), scoreA);
   assert.deepEqual(await call(a.token, "POST", "/placement/attempts", figmaSubmission, 201), figmaScoreA);
@@ -512,6 +540,18 @@ try {
   const job = await call(a.token, "POST", "/users/me/data-exports", {}, 201);
   const exported = await call(a.token, "GET", `/users/me/data-exports/${job.exportId}/download`);
   await call(b.token, "GET", `/users/me/data-exports/${job.exportId}/download`, undefined, 404);
+  for (const field of ["enrollments", "placementAttempts", "answers", "lessonCompletions", "plannerEntries",
+    "learningEvidence", "missionCompletions", "misconceptionStates", "writingDrafts", "practiceSessions",
+    "supportRequests", "vocabularySets", "reviewItems", "bookmarks", "readingProgress", "dataExportRequests",
+    "sentFriendRequests", "receivedFriendRequests", "notifications", "groupMemberships", "groupPosts",
+    "groupComments", "challengeParticipations", "hostedRooms", "roomParticipations", "roomMessages",
+    "pollVotes", "peerReviewComments", "planTasks", "whiteboardNotes", "questClaims", "achievements", "redemptions",
+    "walletTransactions", "leagueMemberships", "weeklySummaryDeliveries", "tutorConversations", "tutorNotes"]) {
+    assert.ok(Array.isArray(exported.user[field]), `export includes the learner's ${field} collection`);
+  }
+  for (const forbidden of ["sessions", "authTokens", "vocabularyImports", "passwordHash", "googleSubject"]) {
+    assert.equal(Object.hasOwn(exported.user, forbidden), false);
+  }
   const serialized = JSON.stringify(exported);
   for (const secret of ["passwordHash", "tokenHash", "googleSubject", a.password, "changed-password-123"]) {
     assert.equal(serialized.includes(secret), false, `export must omit ${secret}`);
@@ -522,6 +562,11 @@ try {
   assert.equal(exported.user.settings.includePersonalDetails, true);
   assert.equal(exported.user.email.toLowerCase(), a.email.toLowerCase());
 
+  const cancelled = await call(a.token, "POST", "/users/me/data-exports", {}, 201);
+  assert.equal((await call(a.token, "GET", "/users/me/data-exports/" + cancelled.exportId)).export.status, cancelled.status);
+  await call(b.token, "DELETE", "/users/me/data-exports/" + cancelled.exportId, undefined, 404);
+  await call(a.token, "DELETE", "/users/me/data-exports/" + cancelled.exportId);
+  await call(a.token, "GET", "/users/me/data-exports/" + cancelled.exportId + "/download", undefined, 404);
   // --- Account deletion validates the confirmation and cascades preferences. -----------------
   await call(a.token, "DELETE", "/users/me", { confirmEmail: "wrong@example.invalid" }, 400);
   await call(a.token, "DELETE", "/users/me", { confirmEmail: a.email });

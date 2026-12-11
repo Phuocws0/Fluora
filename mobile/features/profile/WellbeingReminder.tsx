@@ -1,9 +1,9 @@
-import { useEffect, useRef, useState } from "react";
-import { AppState, StyleSheet, View } from "react-native";
+import { useEffect, useState } from "react";
+import { AppState, ScrollView, StyleSheet, View } from "react-native";
 import { useRouter } from "expo-router";
 import { useAuth } from "../auth/AuthContext";
 import { PreferenceModal } from "../../components/PreferenceModal";
-import { addStudyTime, breakIsDue } from "./learning-preferences";
+import { breakClock } from "./learning-preferences";
 import { font, garden } from "./garden-ui";
 import { LocalizedPressable as Pressable, LocalizedText as Text } from "../i18n/i18n";
 
@@ -11,40 +11,40 @@ export function WellbeingReminder() {
   const { user, settings } = useAuth();
   const router = useRouter();
   const [visible, setVisible] = useState(false);
-  const elapsed = useRef(0);
-  const reminding = useRef(false);
-  const interval = settings?.wellbeingTimerMinutes;
-  const reset = () => { elapsed.current = 0; reminding.current = false; setVisible(false); };
-
-  useEffect(() => {
-    elapsed.current = 0;
-    reminding.current = false;
+  const minutes = settings?.wellbeingTimerMinutes ?? 0;
+  const owner = user?.id ?? "";
+  const reset = () => {
+    breakClock.start(owner, minutes, AppState.currentState === "active", performance.now());
     setVisible(false);
-    if (!user || !interval) return;
+  };
+  useEffect(() => {
     let active = AppState.currentState === "active";
-    let last = Date.now();
-    const subscription = AppState.addEventListener("change", state => { active = state === "active"; last = Date.now(); });
-    const timer = setInterval(() => {
-      const now = Date.now();
-      elapsed.current = addStudyTime(elapsed.current, now - last, active, reminding.current);
-      last = now;
-      if (!reminding.current && breakIsDue(elapsed.current, interval)) { reminding.current = true; setVisible(true); }
-    }, 1000);
+    breakClock.start(owner, minutes, active, performance.now());
+    setVisible(false);
+    if (!owner || !minutes) return;
+    const tick = () => {
+      if (breakClock.advance(performance.now(), active) && active) setVisible(true);
+    };
+    const subscription = AppState.addEventListener("change", state => {
+      active = state === "active";
+      tick();
+    });
+    const timer = setInterval(tick, 1000);
     return () => { clearInterval(timer); subscription.remove(); };
-  }, [user?.id, interval]);
+  }, [owner, minutes]);
 
   return <PreferenceModal transparent visible={visible} animationType="fade" onRequestClose={reset}>
-    <View style={styles.backdrop}><View accessibilityViewIsModal style={styles.card}>
+    <ScrollView contentContainerStyle={styles.backdrop}><View accessibilityViewIsModal style={styles.card}>
       <Text accessibilityRole="header" style={styles.title}>Time for a little break</Text>
-      <Text style={styles.copy}>You have spent {interval} minutes learning in Fluora. Rest your eyes and take a breath.</Text>
+      <Text style={styles.copy}>You have spent {minutes} minutes learning in Fluora. Rest your eyes and take a breath.</Text>
       <Pressable accessibilityRole="button" onPress={() => { reset(); router.replace("/(tabs)/learn"); }} style={styles.primary}><Text style={styles.buttonText}>Take a break · return Home</Text></Pressable>
       <Pressable accessibilityRole="button" onPress={reset} style={styles.secondary}><Text style={styles.buttonText}>Continue learning</Text></Pressable>
-    </View></View>
+    </View></ScrollView>
   </PreferenceModal>;
 }
 
 const styles = StyleSheet.create({
-  backdrop: { flex: 1, backgroundColor: "rgba(0,0,0,0.35)", justifyContent: "center", padding: 24 },
+  backdrop: { flexGrow: 1, backgroundColor: "rgba(0,0,0,0.35)", justifyContent: "center", padding: 24 },
   card: { backgroundColor: "white", padding: 24, borderRadius: 20, gap: 18 },
   title: { color: garden.ink, fontFamily: font.heavy, fontSize: 24 },
   copy: { color: garden.muted, fontFamily: font.body, fontSize: 16, lineHeight: 24 },

@@ -11,6 +11,18 @@
 - Notes can resolve their owned original message directly and show whether it has changed since capture. Clearing history detaches the note while retaining the saved text. The API contract and regression tests cover changed, foreign and detached sources.
 - Backend and mobile typechecks, backend build, 140 unit tests and Android export passed. Android bundled 1646 modules and 117 assets. The HTTP suite uses an isolated PostgreSQL database and a controlled provider gateway for consent, timeout, unavailable-provider, retry, ownership and restart scenarios.
 - Live external inference, keyboard and large-text behavior on a device, and matched Figma/app overlays for the nine primary screens and supporting states remain pending.
+## 2026-12-08 — #77 acceptance audit
+
+The profile now reflects the saved Flo style, reloads the profile after reconnecting, and offers explicit cancellation of profile and preference edits. Native route removal is guarded while drafts or operations are pending. Low-bandwidth lessons defer remote audio until requested. Photo permission errors have a localized recovery path, and export and wellbeing modals can scroll at large font sizes. Verification covered 140 unit checks and 529 HTTP checks across identity, community and Tutor on disposable PostgreSQL, with actual local SMTP. See [the 12-screen review and outstanding native checks](qa/issue-77-profile.md).
+
+## 2026-12-08 — #77 profile, support and low-bandwidth follow-up
+
+- Edit Profile keeps locally edited fields through a refresh and sends only the changed fields on save. Unrelated profile fields can be updated independently from another device.
+- Help and Support list only ticket summaries. Opening or editing a ticket fetches its owned detail, including the attachment. The original full-list API remains available to existing callers. An edit returns its own database update result. The support composer confirms before abandoning a draft via its back button, Android Back, or switching to edit another ticket.
+- Help searches the displayed English or Vietnamese articles, including Vietnamese typed without diacritics. Accordion accessibility state follows the visible article.
+- Low-bandwidth settings show the actual completed download bytes recorded for the signed-in account on this device, relative to the 200 MiB local allowance. Loading and storage errors have explicit states. The download screen uses the same byte calculation and follows the saved media preference until the user changes the switch.
+- Verified backend build, mobile and backend TypeScript, 136 unit tests, and 171 HTTP checks on isolated PostgreSQL. HTTP coverage includes legacy and summary list shapes, cross-account access denial, restart persistence, attachment removal and cancelled tickets.
+- Native keyboard, screen-reader, picker and sharing interactions and the Figma comparisons at both required viewports remain open for device review.
 
 ## 2026-12-07 — #73 writing and language tools implementation candidate
 
@@ -275,3 +287,7 @@ Verification on this branch passed 139 unit/render tests, 233 real HTTP checks w
 ### Issue #76 integration on 2026-12-08
 
 Tutor entry actions route to chat, scenarios or the prompt composer. Lessons can attach a specific exercise or submitted answer. Saved notes resolve their source message across history pages with a version check. Native and visual acceptance remains pending.
+
+### Issue #77 integration on 2026-12-08
+
+Profile settings expose delivery capabilities, privacy options and the active break timer. Support attachments and export sharing handle file size, removal and temporary-file cleanup. Native and visual acceptance remains pending.
