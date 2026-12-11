@@ -1,7 +1,7 @@
 import { getAccessToken } from "../../services/session";
 import { pendingRedemption, redeemWithRetry } from "./reward-intents";
 import { useLiveResource } from "./useLiveResource";
-import { useLocalSearchParams } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import { useCallback } from "react";
 import { Ionicons } from "@expo/vector-icons";
 import { StyleSheet, useWindowDimensions, View } from "react-native";
@@ -22,7 +22,7 @@ import {
 import { font, garden, GardenSubtitle, Page as GardenPage } from "../profile/garden-ui";
 import { formatUiDate, LocalizedPressable as Pressable, LocalizedText as Text, useAppLanguage } from "../i18n/i18n";
 export default function RewardsScreen() {
-  const { redemptionId } = useLocalSearchParams<{ redemptionId?: string }>();
+  const { redemptionId, rewardId } = useLocalSearchParams<{ redemptionId?: string; rewardId?: string }>();
   const { language } = useAppLanguage();
   const { fontScale, width } = useWindowDimensions();
   const stacked = fontScale > 1.15 || width < 375;
@@ -55,12 +55,30 @@ export default function RewardsScreen() {
       const ownerId = r.data?.wallet.ownerId;
       if (!ownerId) throw new Error("Please refresh your wallet before redeeming.");
       try {
-        await redeemWithRetry(ownerId, reward.id, key => community.redeem(reward.id, key, r.data?.sessionToken), retryKey(reward));
+        const result = await redeemWithRetry(ownerId, reward.id, key => community.redeem(reward.id, key, r.data?.sessionToken), retryKey(reward));
+        router.replace({ pathname: "/community/rewards", params: { redemptionId: result.redemption.id } });
       } finally {
         await r.refresh();
       }
     }, "Reward redeemed."),
   );
+  const preview = (reward: Reward) => router.push({ pathname: "/community/rewards", params: { rewardId: reward.id } });
+  if (rewardId && !redemptionId) {
+    const reward = r.data?.rewards.find(item => item.id === rewardId);
+    return <GardenPage title="Redeem reward" activeTab="League" action={reward ? {
+      label: retryKey(reward) ? "Retry redemption" : "Redeem reward", disabled: unavailable(reward), onPress: () => redeem(reward),
+    } : undefined}>
+      <ResourceState resource={r} /><ActionState action={a} />
+      {reward && r.data ? <Card>
+        <Heading translate={false}>{reward.name}</Heading><Copy>{reward.description}</Copy>
+        <Heading>Wallet balance</Heading><Copy>{r.data.balance} gems</Copy>
+        <Heading>Cost</Heading><Copy>{reward.costGems} gems</Copy>
+        {retryKey(reward) ? <Copy>Check the result of your previous redemption?</Copy> :
+          reward.affordable ? <><Heading>Balance after redemption</Heading><Copy>{r.data.balance - reward.costGems} gems</Copy></> :
+          <Copy>More gems needed</Copy>}
+      </Card> : r.data && <Empty text="This reward is no longer available." />}
+    </GardenPage>;
+  }
   return (
     <GardenPage
       title="A little help to keep growing"
@@ -69,7 +87,7 @@ export default function RewardsScreen() {
       action={!redemptionId && primaryReward ? {
         label: retryKey(primaryReward) ? "Retry redemption" : primaryReward.name.toLowerCase().includes("streak") ? "Get streak protection" : `Get ${primaryReward.name}`,
         disabled: unavailable(primaryReward),
-        onPress: () => redeem(primaryReward),
+        onPress: () => preview(primaryReward),
       } : undefined}
     >
       <ResourceState resource={r} />
@@ -83,10 +101,11 @@ export default function RewardsScreen() {
             {r.data.rewards.slice(0, 4).map((reward, index) => <Pressable
               key={reward.id}
               accessibilityRole="button"
-              accessibilityLabel={`${reward.name}, ${reward.costGems} gems`}
+              accessibilityLabel={language === "vi" ? `${reward.name}, ${reward.costGems} ngọc` : `${reward.name}, ${reward.costGems} gems`}
+              accessibilityHint={retryKey(reward) ? "Check the result of your previous redemption?" : undefined}
               accessibilityState={{ disabled: unavailable(reward) }}
               disabled={unavailable(reward)}
-              onPress={() => redeem(reward)}
+              onPress={() => preview(reward)}
               style={[
                 styles.rewardTile,
                 index === 0 && styles.rewardFeature,
@@ -97,7 +116,7 @@ export default function RewardsScreen() {
                 index === 1 && styles.rewardBlue,
                 index === 3 && styles.rewardBlue,
                 stacked && { position: "relative", top: 0, left: 0, width: "100%", height: "auto", minHeight: 68 },
-                !reward.affordable && styles.rewardUnavailable,
+                unavailable(reward) && styles.rewardUnavailable,
               ]}
             >
               <Text numberOfLines={stacked ? undefined : 2} style={styles.rewardName}>{reward.name}</Text>
@@ -110,7 +129,7 @@ export default function RewardsScreen() {
           {r.data.rewards.slice(4).map(reward => <Card key={reward.id}>
             <Heading>{reward.name}</Heading><Copy>{reward.description}</Copy>
             <Copy>{reward.costGems} gems · {reward.fulfillment === "instant" ? "Available immediately" : "Fulfilled later"}</Copy>
-            <Button label={retryKey(reward) ? "Retry redemption" : reward.affordable ? "Redeem" : "More gems needed"} disabled={unavailable(reward)} onPress={() => redeem(reward)} />
+            <Button label={retryKey(reward) ? "Retry redemption" : reward.affordable ? "Redeem" : "More gems needed"} disabled={unavailable(reward)} onPress={() => preview(reward)} />
           </Card>)}
           </>}
           <Button label="Refresh" disabled={a.busy || r.loading} onPress={() => void r.refresh()} />
@@ -142,6 +161,7 @@ export default function RewardsScreen() {
               )}
             </Card>
           ))}
+          {redemptions.length > 0 && <Button label="Learning calendar" onPress={() => router.push("/learning/calendar")} />}
           <Heading>Wallet activity</Heading>
           {!r.data.wallet.transactions.length && <Empty />}
           {r.data.wallet.transactions.map((t) => (

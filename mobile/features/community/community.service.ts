@@ -41,7 +41,7 @@ export const community = {
   achievement: (achievementId: string) =>
     getJson<{ achievement: Achievement }>(`/achievements/${id(achievementId)}`),
   rewards: () => getJson<{ balance: number; rewards: Reward[] }>("/rewards"),
-  redeem: (rewardId: string, clientMutationId: string, sessionToken?: string | null) => postJson(`/rewards/${id(rewardId)}/redeem`, { clientMutationId }, undefined, sessionToken),
+  redeem: (rewardId: string, clientMutationId: string, sessionToken?: string | null) => postJson<{ redemption: Redemption; balance: number; replayed: boolean }>(`/rewards/${id(rewardId)}/redeem`, { clientMutationId }, undefined, sessionToken),
   redemptions: () => getJson<{ redemptions: Redemption[] }>("/redemptions"),
   cancelRedemption: (redemptionId: string) =>
     deleteJson(`/redemptions/${id(redemptionId)}`),
@@ -127,8 +127,8 @@ export const community = {
     taskId: string,
     body: Record<string, unknown>,
   ) => patchJson(`/study-groups/${id(groupId)}/plan/tasks/${id(taskId)}`, body),
-  deleteTask: (groupId: string, taskId: string) =>
-    deleteJson(`/study-groups/${id(groupId)}/plan/tasks/${id(taskId)}`),
+  deleteTask: (groupId: string, taskId: string, expectedVersion: number) =>
+    deleteJson(`/study-groups/${id(groupId)}/plan/tasks/${id(taskId)}`, { expectedVersion }),
   notes: (groupId: string) =>
     getJson<{ notes: BoardNote[] }>(
       `/study-groups/${id(groupId)}/whiteboard/notes`,
@@ -144,8 +144,8 @@ export const community = {
       `/study-groups/${id(groupId)}/whiteboard/notes/${id(noteId)}`,
       body,
     ),
-  deleteNote: (groupId: string, noteId: string) =>
-    deleteJson(`/study-groups/${id(groupId)}/whiteboard/notes/${id(noteId)}`),
+  deleteNote: (groupId: string, noteId: string, expectedVersion: number) =>
+    deleteJson(`/study-groups/${id(groupId)}/whiteboard/notes/${id(noteId)}`, { expectedVersion }),
   deliveryStatus: () => getJson<{ configured: boolean; enabled: boolean; channel: string; deliveries: { id: string; periodStart: string; status: string }[] }>("/notifications/delivery"),
   notices: (cursor?: string | null, unreadOnly = false) => {
     const paging = before(cursor);

@@ -44,10 +44,11 @@ export function PostFeed({
   const [reply, setReply] = useState<Post | null>(null);
   const [editor, setEditor] = useState<EditorSpec | null>(null);
   useEffect(() => {
-    if (r.error && !r.data) { setEditor(null); setReply(null); }
+    if (r.error && !r.data) { setEditor(null); setReply(null); setBody(""); }
   }, [r.error, r.data]);
   const cursor = r.data?.nextBefore ?? null;
   useEffect(() => { if (!writable) setReply(null); }, [writable]);
+  useEffect(() => { if (!editable) setEditor(null); }, [editable]);
   const items = r.data?.items ?? [];
   return (
     <>
@@ -208,6 +209,9 @@ export default function DiscussionScreen({
 }) {
   return (
     <Page activeTab="League" title={postId ? "Comments" : "Group discussion"} back>
+      {!postId && <Button label="Group challenge" onPress={() => router.push({
+        pathname: "/community/groups/[groupId]", params: { groupId, section: "challenge" },
+      })} />}
       <PostFeed
         key={`${groupId}/${postId ?? ""}`}
         parentId={groupId}

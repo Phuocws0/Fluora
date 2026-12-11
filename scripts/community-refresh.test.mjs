@@ -53,3 +53,51 @@ test("reconnect bypasses transient backoff but cannot reopen an unauthorized res
   state="online";loop.reconnect();t.mock.timers.tick(60000);await flush();assert.equal(calls,3);
   loop.stop();
 });
+
+test("two writes during a slow poll share a fresh read and wait for its result", async () => {
+  const requests = [];
+  const seen = [];
+  const loop = createRefreshLoop({
+    intervalMs: 0, load: () => new Promise(resolve => requests.push(resolve)),
+    onValue: value => seen.push(value), onError: assert.fail, onLoading() {},
+  });
+  loop.resume();
+  await flush();
+  const first = loop.refresh();
+  const second = loop.refresh();
+  assert.equal(first, second);
+  let finished = false;
+  void first.then(() => { finished = true; });
+  requests[0]("before writes");
+  await flush();
+  assert.deepEqual(seen, []);
+  assert.equal(finished, false);
+  assert.equal(requests.length, 2);
+  requests[1]("after writes");
+  await Promise.all([first, second]);
+  assert.deepEqual(seen, ["after writes"]);
+  loop.stop();
+});
+
+test("a queued read cannot reopen an inaccessible group until the next explicit retry", async () => {
+  let rejectFirst;
+  let count = 0;
+  const errors = [];
+  const seen = [];
+  const loop = createRefreshLoop({
+    intervalMs: 0, load: () => ++count === 1 ? new Promise((_, reject) => { rejectFirst = reject; }) : "restored",
+    onValue: value => seen.push(value), onError: (_, forbidden) => errors.push(forbidden), onLoading() {},
+  });
+  loop.resume();
+  await flush();
+  const waiting = loop.refresh();
+  rejectFirst({ status: 403 });
+  await waiting;
+  loop.reconnect();
+  await flush();
+  assert.equal(count, 1);
+  assert.deepEqual(errors, [true]);
+  await loop.refresh();
+  assert.deepEqual(seen, ["restored"]);
+  loop.stop();
+});
