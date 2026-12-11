@@ -8,6 +8,7 @@ import type { Chat, ChatDetail, SendResult, TutorMessage } from "./tutor.types";
  * newest messages. Dropping it here would hide "Load older messages" in a long chat.
  */
 export function appendSendResult(detail: ChatDetail, result: SendResult): ChatDetail {
+  if (result.restoredChat) return result.restoredChat;
   const tutorMessage: TutorMessage = {
     ...result.tutorMessage,
     feedback: result.tutorMessage.feedback ?? result.feedback,

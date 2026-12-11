@@ -25,6 +25,7 @@ tutorRouter.get(`${chat}/hints`, requireUser, controller.getHint);
 
 tutorRouter.get("/tutor/notes", requireUser, controller.listNotes);
 tutorRouter.post("/tutor/notes", requireUser, controller.createNote);
+tutorRouter.get(`${note}/source`, requireUser, controller.getNoteSource);
 tutorRouter.get(note, requireUser, controller.getNote);
 tutorRouter.patch(note, requireUser, controller.updateNote);
 tutorRouter.delete(note, requireUser, controller.deleteNote);

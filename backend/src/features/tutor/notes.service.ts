@@ -75,6 +75,23 @@ export async function getNote(userId: string, noteId: string) {
   return { note: toNote(await loadNote(userId, noteId)) };
 }
 
+export async function getNoteSource(userId: string, noteId: string) {
+  await purgeExpiredChats(userId);
+  const note = await prisma.tutorNote.findFirst({
+    where: { id: noteId, userId, message: { conversation: { userId } } },
+    select: {
+      conversationId: true, sourceMessageVersion: true,
+      message: { select: { id: true, body: true, version: true, conversationId: true } },
+    },
+  });
+  if (!note?.message || note.conversationId !== note.message.conversationId) {
+    throw new HttpError(404, "NOT_FOUND", "The original message is no longer available.");
+  }
+  const { id, body, version } = note.message;
+  return { source: { id, content: body, version },
+    sourceChanged: note.sourceMessageVersion !== null && note.sourceMessageVersion !== version };
+}
+
 export async function updateNote(userId: string, noteId: string, input: NoteUpdate) {
   await loadNote(userId, noteId);
   const note = await prisma.tutorNote.update({ where: { id: noteId }, data: input, select: noteSelect });

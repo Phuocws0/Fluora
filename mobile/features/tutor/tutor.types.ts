@@ -32,6 +32,7 @@ export type TutorMessage = {
   provenance?: { source: string; contextKind: string; rubricVersion: string | null } | null;
 };
 export type Chat = {
+  createdAt?: string;
   id: string;
   title: string;
   scenarioId?: string;
@@ -62,6 +63,7 @@ export type MessageContext = {
 };
 export type ChatDetail = { chat: Chat; messages: TutorMessage[]; nextCursor?: string | null };
 export type SendResult = {
+  restoredChat?: ChatDetail;
   userMessage: TutorMessage;
   tutorMessage: TutorMessage;
   feedback?: Feedback;
@@ -69,6 +71,7 @@ export type SendResult = {
   chat?: Chat;
 };
 export interface TutorService {
+  status?(): Promise<{ available: boolean; provider: string }>;
   scenarios(): Promise<{ scenarios: Scenario[] }>;
   chats(cursor?: string): Promise<{ chats: Chat[]; nextCursor?: string | null }>;
   createChat(scenarioId?: string): Promise<{ chat: Chat }>;
@@ -91,6 +94,7 @@ export interface TutorService {
   deleteChat(chatId: string): Promise<unknown>;
   clearHistory(): Promise<unknown>;
   notes(cursor?: string): Promise<{ notes: TutorNote[]; nextCursor?: string | null }>;
+  noteSource?(noteId: string): Promise<{ source: Pick<TutorMessage, "id" | "content" | "version">; sourceChanged: boolean }>;
   saveNote(note: Omit<TutorNote, "id">): Promise<unknown>;
   editNote(noteId: string, note: Omit<TutorNote, "id">): Promise<unknown>;
   deleteNote(noteId: string): Promise<unknown>;

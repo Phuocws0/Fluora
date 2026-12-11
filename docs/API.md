@@ -451,6 +451,7 @@ All tutor routes require a session (`401` without one). Chats, messages, and not
 | `GET /api/tutor/notes?before=&limit=` | Implemented | Read saved tutor notes, newest first → `{notes:[...],nextBefore}` | `400`, `401` |
 | `POST /api/tutor/notes` | Implemented | Save a phrase/pattern; `{chatId?,messageId?,sourceMessageVersion?,phrase,pattern,personalExample?}` → `201 {note}`. `messageId` requires `chatId` and must be in that chat. | `400`, `401`, `404` |
 | `GET /api/tutor/notes/:noteId` | Implemented | Read one saved note → `{note}` | `400`, `401`, `404` |
+| `GET /api/tutor/notes/:noteId/source` | Implemented | Resolve the current original reply for an owned note → `{source:{id,content,version},sourceChanged}`. The saved note retains its original text. | `400`, `401`, `404` for missing, detached or unowned sources |
 | `PATCH /api/tutor/notes/:noteId` | Implemented | Edit `phrase`, `pattern`, or `personalExample` → `{note}` | `400`, `401`, `404` |
 | `DELETE /api/tutor/notes/:noteId` | Implemented | Delete one saved note → `{deleted:true}` | `400`, `401`, `404` |
 
