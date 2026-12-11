@@ -3,8 +3,8 @@ export type WordCard = { id: string; setId: string; front: string; back: string;
 export type CardInput = { front: string; back: string; tag?: string | null; example?: string | null };
 export type ReviewItem = { id: string; front: string; back: string; kind: "custom" | "mistake"; sourceExerciseId?: string | null; nextReviewAt: string; mistakeCount?: number; dismissed?: boolean; recall?: { attempts: number; lastCorrect: boolean | null; lastReviewedAt: string | null; rememberedStreak?: number } };
 export type StorySummary = { id: string; slug: string; title: string; kind: string };
-export type Story = StorySummary & { content: unknown };
-export type ReadingProgress = { position: number; completed: boolean };
+export type Story = StorySummary & { content: unknown; contentVersion: number; gradedQuestions?: number[] };
+export type ReadingProgress = { position: number; completed: boolean; updatedAt?: string; contentVersion?: number | null };
 export type Bookmark = { id: string; targetType: "story" | "word"; targetId: string; note: string | null; tag: string | null; readingProgress?: ReadingProgress | null };
 export type Tool = { id: string; title: string; kind: string; contentVersion?: number; content?: unknown };
 export type WordComparison = { expected: string | null; actual: string | null; status: "match" | "replace" | "missing" | "extra" };
@@ -19,3 +19,6 @@ export type WritingAssessment = { source: "self_assessment"; version: number; ru
 export type WritingReview = WritingAssessment | { source: "guided_sample"; version: number; contentVersion: number; annotations: WritingAnnotation[]; revision: string };
 export type WritingVersion = { id: string; draftId: string; version: number; text: string; review: WritingReview | null; selfAssessment?: WritingAssessment | null };
 export type WritingDraft = { id: string; title: string; version: number; versions?: WritingVersion[] };
+
+export type ReadingCondition = { contentVersion: number; expectedUpdatedAt: string | null };
+export type ComprehensionResult = { answerCorrect: boolean; evidenceCorrect: boolean; explanation: string };

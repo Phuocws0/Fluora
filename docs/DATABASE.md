@@ -98,7 +98,7 @@ User
 - **vocabulary_sets:** Learner-owned decks with full CRUD.
 - **vocabulary_cards:** Front/back terms, tags, and optional examples within a deck.
 - **bookmarks:** Learner bookmarks for vocabulary or stories, with optional editable note/tag.
-- **reading_progress:** Current position/completion for a story.
+- **reading_progress:** Current position/completion for a story, its content version and the update timestamp used for synchronization. The reader migration backfills existing rows from their published story version.
 - **review_items:** Learner-created custom review items and persisted schedules for reviewed mistakes. Mistake entries reference their source exercise; recurring mistakes are derived from the learner's append-only `user_answers` and can be dismissed through `misconception_states`.
 - **review_outcomes:** Append-only correct/incorrect outcomes linked to a review item. The current next-review time is stored on `review_items`.
 - **offline downloads:** Device-local files, queue, and progress. Do not store downloaded binary content in PostgreSQL for the local demo.

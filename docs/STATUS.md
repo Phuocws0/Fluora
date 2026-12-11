@@ -1,5 +1,10 @@
 # Current Status
 
+## 2026-12-11 — PR #113 review / issue #111
+
+- A versionless pending offline reading position now has an explicit, confirmed recovery action on the current online story. Cancel keeps the local record; recovery binds the current content version and server revision before saving. Known stale versions keep their conflict protection. Failed transfers retain the recovered pending record for retry.
+- Regression coverage checks retained local records across serialization/reload, account isolation, unchanged-version recovery, stale-version rejection and the final position through the real HTTP/PostgreSQL adapter. Native upgrade acceptance remains part of #74/#85.
+
 ## 2026-12-07 — #73 writing and language tools implementation candidate
 
 - The private writing buffer retains the account version that was current when editing began. If another device saves a newer revision, reopening the buffer preserves local text and requires the learner to load the newer revision or save a copy.
@@ -242,3 +247,6 @@ Replaced study-tool live TTS references with checked-in synthesized en-US PCM re
 
 ## 2026-12-07 — #73 audit fixes
 Grammar now opens the misconceptions section. Session restore requests tool/mode/contentVersion filters applied server-side before the100-row limit; malformed/partial/repeated filters fail validation and owner isolation remains mandatory. Real PostgreSQL regression creates101 newer listening sessions, restores the older word-family session before and after backend restart, and rejects foreign-account access. Actual mobile-service filtered requests and both CTA destinations are covered. Expanded DB suite passes537 HTTP checks, mobile-service102 and demo83. No migration or production-data reset. Device/visual acceptance remains unclaimed.
+## Issue #74 — story reader and offline progress
+
+The reader provides article, dialogue, reading path, comprehension and reading-shelf flows for published stories. Graded questions submit the original question, option and evidence indices with the content version. Versioned progress writes detect concurrent edits and allow safe retries. Offline packages and pending changes are scoped to the learner. The first-conversation fixture includes downloadable audio. Android cold-start and device layout sign-off remain open.

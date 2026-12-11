@@ -305,7 +305,7 @@ async function seedLearningContent() {
 
   const storyContent = {
     paragraphs: [
-      { speaker: "Mia", text: "Good morning! My name is Mia." },
+      { speaker: "Mia", text: "Good morning! My name is Mia.", audioUrl: "/media/stories/mia-greeting.mp3" },
       { speaker: "Leo", text: "Good morning, Mia. I am Leo." },
       { speaker: "Mia", text: "Nice to meet you, Leo." },
     ],

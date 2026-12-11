@@ -84,8 +84,11 @@ export async function listStories() {
 }
 
 export async function getStory(id: string) {
-  const story = await prisma.story.findFirst({ where: { id, isPublished: true }, select: { id: true, slug: true, title: true, kind: true, content: true, contentVersion: true, updatedAt: true } });
-  return story ? { story } : null;
+  const story = await prisma.story.findFirst({ where: { id, isPublished: true }, select: { id: true, slug: true, title: true, kind: true, content: true, contentVersion: true, updatedAt: true, assessment: true } });
+  if (!story) return null;
+  const { assessment, ...published } = story;
+  const gradedQuestions = Array.isArray(assessment) ? assessment.flatMap((key, index) => key ? [index] : []) : [];
+  return { story: { ...published, gradedQuestions } };
 }
 
 export async function getReadingProgress(userId: string, storyId: string) {
@@ -94,22 +97,34 @@ export async function getReadingProgress(userId: string, storyId: string) {
   return { progress: await prisma.readingProgress.findUnique({ where: { userId_storyId: { userId, storyId } } }) };
 }
 
-export async function saveReadingProgress(userId: string, storyId: string, position: number, completed?: boolean) {
-  const story = await prisma.story.findFirst({ where: { id: storyId, isPublished: true }, select: { id: true } });
-  if (!story) return null;
-  const progress = await prisma.readingProgress.upsert({
-    where: { userId_storyId: { userId, storyId } },
-    create: { userId, storyId, position, completed: completed ?? false },
-    update: { position, ...(completed !== undefined ? { completed } : {}) },
-  });
-  return { progress };
-}
+export type ReadingCondition = { contentVersion: number; expectedUpdatedAt: string | null };
 
-export async function resetReadingProgress(userId: string, storyId: string) {
-  const story = await prisma.story.findFirst({ where: { id: storyId, isPublished: true }, select: { id: true } });
-  if (!story) return null;
-  await prisma.readingProgress.deleteMany({ where: { userId, storyId } });
-  return { deleted: true };
+export async function changeReadingProgress(userId: string, storyId: string, change: { position: number; completed?: boolean } | null, condition?: ReadingCondition) {
+  return prisma.$transaction(async tx => {
+    // Serialize progress changes with story publication and concurrent saves, including the first insert.
+    const [story] = await tx.$queryRaw<{ contentVersion: number }[]>`
+      SELECT "contentVersion" FROM stories WHERE id = ${storyId}::uuid AND "isPublished" FOR UPDATE`;
+    if (!story) return null;
+    if (condition && story.contentVersion !== condition.contentVersion) {
+      throw new ActivityError(409, "CONTENT_VERSION_MISMATCH", "The story changed. Reopen the current version.");
+    }
+    const where = { userId_storyId: { userId, storyId } };
+    const previous = await tx.readingProgress.findUnique({ where });
+    if (condition && condition.expectedUpdatedAt !== (previous?.updatedAt.toISOString() ?? null)) {
+      // A client may retry after a committed response was lost.
+      if (!change && !previous) return { deleted: true };
+      if (change && previous?.contentVersion === story.contentVersion && previous.position === change.position && previous.completed === change.completed) return { progress: previous };
+      throw new ActivityError(409, "READING_PROGRESS_CONFLICT", "Your saved position changed on another device.");
+    }
+    if (!change) {
+      await tx.readingProgress.deleteMany({ where: { userId, storyId } });
+      return { deleted: true };
+    }
+    const updatedAt = new Date(Math.max(Date.now(), (previous?.updatedAt.getTime() ?? 0) + 1));
+    const data = { ...change, contentVersion: story.contentVersion, updatedAt };
+    const progress = await tx.readingProgress.upsert({ where, create: { userId, storyId, ...data }, update: data });
+    return { progress };
+  });
 }
 
 export async function listBookmarks(userId: string) {
