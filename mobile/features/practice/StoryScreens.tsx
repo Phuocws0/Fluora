@@ -10,7 +10,7 @@ import { useSpeechPrompt } from "../learning/audio/useSpeechPrompt";
 import { practiceApi } from "./practice.service";
 import { ApiError } from "../../services/api";
 import { StoryQuestion } from "./StoryQuestion";
-import { readingCondition, resumePosition, type LocalProgress } from "./reader-progress";
+import { readingCondition, recoverLegacyProgress, resumePosition, type LocalProgress } from "./reader-progress";
 import { parseReading } from "./reading";
 import { DictionaryPanel } from "./DictionaryPanel";
 import { isConnectionError, offlineStory } from "./downloads";
@@ -173,6 +173,16 @@ function Reader({ id, forceOffline }: { id: string; forceOffline: boolean }) {
     return () => { focused = false; subscription.remove(); };
   }, [pending, conflict, progressReady]));
   const reset = () => confirmAction("Reset reading progress?", "This removes your saved position for this story.", () => save(0, false, true));
+  const recover = () => void action.run(async () => {
+    if (!user || !pending || !resource.data || resource.data.offline) return;
+    const saved = await practiceApi.reading(id);
+    const recovered = recoverLegacyProgress(pending, resource.data.story.contentVersion, content.paragraphs.length, saved?.updatedAt);
+    confirmAction("Apply pending reading position?", "This applies your pending position to the current story and replaces its saved server position. Cancel keeps your pending position on this device.", () => void action.run(async () => {
+      writeDraft(user.id, `reading-${id}`, recovered);
+      setPending(recovered); setPosition(recovered.position); setConflict(false);
+      await persist(recovered);
+    }, "Reading progress synchronized."));
+  }, "");
   const restore = () => confirmAction("Use current server position?", "Discard the pending position on this device?", () => void action.run(async () => {
     if (!user) return;
     const saved = await practiceApi.reading(id);
@@ -202,6 +212,7 @@ function Reader({ id, forceOffline }: { id: string; forceOffline: boolean }) {
       {speechError && <Text style={s.error}>{speechError}</Text>}
       {progressError ? <Card><Text style={s.error}>{progressError}</Text><Button label="Retry" onPress={() => void resource.refresh()} /></Card> : null}
       {pending && <Card><Text style={s.caption}>Reading position is saved on this device and pending sync.</Text>{conflict ? <><Text style={s.error}>The story or its saved position has changed. Connect to load the current version.</Text>
+        {pending.contentVersion == null && <Button label="Recover pending reading position" disabled={action.busy || resource.data.offline} onPress={recover} />}
         <Button label="Use current server position" disabled={action.busy} onPress={restore} /></> :
         <Button label="Sync saved position" disabled={action.busy} onPress={sync} />}</Card>}
       <Choice value={mode} options={[{ id: "reader", label: "Story reader" }, { id: "path", label: "Reading path" }, { id: "article", label: "Article" }, { id: "dialogue", label: "Dialogue comic" }, { id: "comprehension", label: "Check meaning" }]} onChange={v => { stop(); setMode(v); }} />

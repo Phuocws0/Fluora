@@ -1,5 +1,10 @@
 # Current Status
 
+## 2026-12-11 — PR #113 review / issue #111
+
+- A versionless pending offline reading position now has an explicit, confirmed recovery action on the current online story. Cancel keeps the local record; recovery binds the current content version and server revision before saving. Known stale versions keep their conflict protection. Failed transfers retain the recovered pending record for retry.
+- Regression coverage checks retained local records across serialization/reload, account isolation, unchanged-version recovery, stale-version rejection and the final position through the real HTTP/PostgreSQL adapter. Native upgrade acceptance remains part of #74/#85.
+
 ## 2026-12-07 — #73 writing and language tools implementation candidate
 
 - The private writing buffer retains the account version that was current when editing began. If another device saves a newer revision, reopening the buffer preserves local text and requires the learner to load the newer revision or save a copy.

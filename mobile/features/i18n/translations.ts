@@ -4,6 +4,9 @@ let selectedLanguage: AppLanguage = "en";
 
 /** UI copy only. Course, exercise, story, and learner-authored content stays as stored. */
 const VI: Record<string, string> = {
+  "Recover pending reading position": "Khôi phục vị trí đọc chưa đồng bộ",
+  "Apply pending reading position?": "Áp dụng vị trí đọc chưa đồng bộ?",
+  "This applies your pending position to the current story and replaces its saved server position. Cancel keeps your pending position on this device.": "Thao tác này áp dụng vị trí chưa đồng bộ vào truyện hiện tại và thay thế vị trí đã lưu trên máy chủ. Hủy để giữ vị trí chưa đồng bộ trên thiết bị.",
   "Save my writing as a new copy": "Lưu bài viết thành bản sao mới",
   "A newer version was saved to your account. Open it or save your local text as a new copy.": "Tài khoản đã có phiên bản mới hơn. Hãy mở phiên bản đó hoặc lưu nội dung trên thiết bị thành bản sao mới.",
   "Story reader": "Đọc truyện",

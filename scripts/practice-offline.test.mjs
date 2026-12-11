@@ -4,7 +4,7 @@ import test from "node:test";
 import vm from "node:vm";
 import ts from "typescript";
 import { parseImport } from "../mobile/features/practice/import.ts";
-import { readingCondition, resumePosition } from "../mobile/features/practice/reader-progress.ts";
+import { readingCondition, recoverLegacyProgress, resumePosition } from "../mobile/features/practice/reader-progress.ts";
 import { parseReading } from "../mobile/features/practice/reading.ts";
 
 test("CSV imports preserve quoted commas, quotes, CRLF and multiline fields", () => {
@@ -266,6 +266,23 @@ test("offline reading keeps the story version and last server revision through r
   assert.equal(resumePosition(draft, 3, 5), 2);
   assert.equal(resumePosition(draft, 4, 5), 0);
   assert.throws(() => readingCondition({ ...draft, contentVersion: undefined }), /no story version/);
+});
+
+test("legacy pending reading survives restart until explicit recovery; known stale versions stay protected", async () => {
+  const { storage } = await offlineRuntime();
+  const legacy = { position: 2, completed: false, dirty: true };
+  storage.writeDraft("alice", "reading-one", legacy);
+  const restored = JSON.parse(JSON.stringify(await storage.readDraft("alice", "reading-one")));
+  assert.deepEqual(restored, legacy);
+  assert.throws(() => readingCondition(restored), /no story version/);
+  const recovered = recoverLegacyProgress(restored, 3, 5, "2026-12-11T01:00:00.000Z");
+  assert.equal(recovered.position, 2);
+  assert.deepEqual(readingCondition(recovered), { contentVersion: 3, expectedUpdatedAt: "2026-12-11T01:00:00.000Z" });
+  assert.deepEqual(JSON.parse(JSON.stringify(await storage.readDraft("alice", "reading-one"))), legacy, "Preparing recovery must not discard the pending record");
+  assert.throws(() => recoverLegacyProgress({ ...legacy, contentVersion: 2 }, 3, 5), /versionless/);
+  assert.throws(() => recoverLegacyProgress(legacy, 3, 0), /readable/);
+  assert.equal(recoverLegacyProgress({ ...legacy, position: 100 }, 3, 5).position, 4);
+  assert.equal(await storage.readDraft("bob", "reading-one"), null);
 });
 
 test("grading uses published indices even with filtered entries or duplicate choices", () => {
