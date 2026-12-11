@@ -275,6 +275,15 @@ try {
   const group=(await call(a.token,"POST","/study-groups",{name:"Concurrency garden",goal:"Learn together",topic:"english"},201)).group;
   const gp=`/study-groups/${group.id}`;
   await call(b.token,"POST",`${gp}/membership`,{},201);
+  await call(b.token,"PATCH",gp,{ownerId:c.id},403);
+  await call(a.token,"PATCH",gp,{ownerId:b.id});
+  const inboxFor = async (learner) => (await call(learner.token,"GET","/notifications")).notifications
+    .filter(n => n.type === "group_ownership_transferred" && n.data.groupId === group.id);
+  assert.equal((await inboxFor(b)).length,1);
+  assert.equal((await inboxFor(c)).length,0);
+  assert.equal((await call(b.token,"GET",gp)).group.myRole,"owner");
+  await call(b.token,"PATCH",gp,{ownerId:a.id});
+  assert.equal((await inboxFor(a)).length,1);
   const discussion = gp + "/discussion";
   const post = (await call(a.token, "POST", discussion, {body: "Group practice"}, 201)).post;
   assert((await call(b.token, "GET", discussion)).posts.some(item => item.id === post.id));
@@ -351,6 +360,19 @@ try {
   await call(b.token,"PATCH",`${gp}/whiteboard/notes/${note.id}`,{x:240,y:360,expectedVersion:note.version});
   await call(b.token,"PATCH",`${gp}/whiteboard/notes/${note.id}`,{text:"stale",expectedVersion:note.version},409);
 
+  for (const [path, oldVersion] of [
+    [`${gp}/plan/tasks/${move.id}`, move.version],
+    [`${gp}/whiteboard/notes/${note.id}`, note.version],
+  ]) {
+    const conflict = await call(a.token, "DELETE", path, { expectedVersion: oldVersion }, 409);
+    assert.equal(conflict.error.code, "STALE_VERSION");
+    await call(a.token, "DELETE", path, { expectedVersion: 0 }, 400);
+  }
+  const disposableTask = (await call(a.token, "POST", `${gp}/plan/tasks`, { title: "Remove this task" }, 201)).task;
+  const disposableNote = (await call(a.token, "POST", `${gp}/whiteboard/notes`, { text: "Remove this note" }, 201)).note;
+  await call(b.token, "DELETE", `${gp}/whiteboard/notes/${disposableNote.id}`, { expectedVersion: disposableNote.version + 1 }, 403);
+  await call(a.token, "DELETE", `${gp}/plan/tasks/${disposableTask.id}`, { expectedVersion: disposableTask.version });
+  await call(a.token, "DELETE", `${gp}/whiteboard/notes/${disposableNote.id}`);
   const poll=(await call(a.token,"POST",`${rp}/polls`,{question:"Choose a topic",choices:["Travel","Food"]},201)).poll;
   const votes=await Promise.all([raw(b.token,"POST",`${rp}/polls/${poll.id}/votes`,{choiceId:poll.choices[0].id}),raw(b.token,"POST",`${rp}/polls/${poll.id}/votes`,{choiceId:poll.choices[1].id})]);
   assert.deepEqual(votes.map(r=>r.status).sort(),[201,409]);
@@ -552,6 +574,12 @@ try {
   // Zero-XP peers remain at their tier; callers cannot set it through settings.
   const zeroRolled=await leagueContext(c.id,future);assert.equal(zeroRolled.cohort.tierKey,zero.cohort.tierKey);
   await call(c.token,"PATCH","/users/me/settings",{tierKey:"forest"},400);
+  await call(a.token, "PATCH", gp, { visibility: "private" });
+  await call(b.token, "GET", gp, undefined, 404);
+  assert((await inboxFor(b)).length >= 1);
+  await call(a.token, "DELETE", gp);
+  await call(a.token, "GET", gp, undefined, 404);
+  assert((await inboxFor(a)).length >= 1);
   await call(a.token,"DELETE","/users/me",{confirmEmail:a.email});
   for(const table of ["league_states","league_memberships","weekly_summary_deliveries","user_settings","sessions"]) assert.equal((await db.query(`SELECT count(*)::int n FROM "${table}" WHERE "userId"=$1`,[a.id])).rows[0].n,0);
   assert.equal((await call(b.token,"GET","/users/me")).user.id,b.id);

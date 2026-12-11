@@ -131,6 +131,16 @@ export function getProgress(request: Request, response: Response) {
   const storyId = id(request.params.storyId, response);
   return storyId ? run(response, () => service.getReadingProgress(userId(response), storyId)) : undefined;
 }
+function readingCondition(body: Record<string, unknown>, response: Response): service.ReadingCondition | undefined | false {
+  const { contentVersion, expectedUpdatedAt } = body;
+  if (contentVersion === undefined && expectedUpdatedAt === undefined) return undefined;
+  if (typeof contentVersion !== "number" || !Number.isSafeInteger(contentVersion) || contentVersion < 1 ||
+      (expectedUpdatedAt !== null && (typeof expectedUpdatedAt !== "string" || !Number.isFinite(Date.parse(expectedUpdatedAt))))) {
+    error(response, 400, "VALIDATION_ERROR", "Provide a content version and the last known progress timestamp or null.");
+    return false;
+  }
+  return { contentVersion, expectedUpdatedAt };
+}
 export function saveProgress(request: Request, response: Response) {
   const storyId = id(request.params.storyId, response);
   if (!storyId) return;
@@ -138,11 +148,15 @@ export function saveProgress(request: Request, response: Response) {
   if (!body || !Number.isSafeInteger(body.position) || (body.position as number) < 0 || (body.completed !== undefined && typeof body.completed !== "boolean")) {
     error(response, 400, "VALIDATION_ERROR", "Provide a nonnegative position and optional completion flag."); return;
   }
-  return run(response, () => service.saveReadingProgress(userId(response), storyId, body.position as number, body.completed as boolean | undefined));
+  const condition = readingCondition(body, response);
+  if (condition === false) return;
+  return run(response, () => service.changeReadingProgress(userId(response), storyId, { position: body.position as number, completed: body.completed as boolean | undefined }, condition));
 }
 export function resetProgress(request: Request, response: Response) {
   const storyId = id(request.params.storyId, response);
-  return storyId ? run(response, () => service.resetReadingProgress(userId(response), storyId)) : undefined;
+  if (!storyId) return;
+  const condition = readingCondition(object(request.body) ?? {}, response);
+  if (condition !== false) return run(response, () => service.changeReadingProgress(userId(response), storyId, null, condition));
 }
 export function bookmarks(_request: Request, response: Response) { return run(response, () => service.listBookmarks(userId(response))); }
 export function createBookmark(request: Request, response: Response) {

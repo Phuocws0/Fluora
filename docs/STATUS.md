@@ -4,6 +4,17 @@
 
 - Fixed answer-attempt equality to compare JSON values independently of object key order. PostgreSQL JSONB reorders speaking-answer keys; string comparison incorrectly rejected unchanged speaking retries with `409 ANSWER_ATTEMPT_CONFLICT`.
 - Added concurrent replay checks for every seeded exercise, with one persisted answer row per attempt. The regression fails against the original candidate and is verified against real PostgreSQL. Native acceptance of the integrated candidate remains part of #85.
+## 2026-12-11 — PR #113 review / issue #111
+
+- A versionless pending offline reading position now has an explicit, confirmed recovery action on the current online story. Cancel keeps the local record; recovery binds the current content version and server revision before saving. Known stale versions keep their conflict protection. Failed transfers retain the recovered pending record for retry.
+- Regression coverage checks retained local records across serialization/reload, account isolation, unchanged-version recovery, stale-version rejection and the final position through the real HTTP/PostgreSQL adapter. Native upgrade acceptance remains part of #74/#85.
+## 2026-12-08 — #76 Flo Tutor conversation, composer, history and notes
+
+- The composer preserves unsent text when a feedback question would replace it and flags overlong topics. Lesson and feedback entry points retain their target. Android Back closes the active conversation from the chat tab.
+- Sends are serialized per chat on the client. Retrying a committed turn after a lost response reloads the server transcript before clearing the retry key. History and notes deduplicate overlapping pages and stop on a repeated cursor. The chat detail API reads conversation state and the message page in one repeatable-read transaction.
+- Notes can resolve their owned original message directly and show whether it has changed since capture. Clearing history detaches the note while retaining the saved text. The API contract and regression tests cover changed, foreign and detached sources.
+- Backend and mobile typechecks, backend build, 140 unit tests and Android export passed. Android bundled 1646 modules and 117 assets. The HTTP suite uses an isolated PostgreSQL database and a controlled provider gateway for consent, timeout, unavailable-provider, retry, ownership and restart scenarios.
+- Live external inference, keyboard and large-text behavior on a device, and matched Figma/app overlays for the nine primary screens and supporting states remain pending.
 
 ## 2026-12-07 — #73 writing and language tools implementation candidate
 
@@ -218,7 +229,7 @@ The League screen exposes Friends, Groups, Rewards, Notifications and Peer Revie
 
 Verified in the issue branch: mobile/backend typecheck, backend build, Android bundle export and 61 unit tests. The existing community acceptance suite executed 171 HTTP checks with PostgreSQL 17 and a real local Mailpit, including concurrent changes and backend restart. In the test environment the seed used the same TypeScript module via node --import tsx because the tsx CLI's IPC socket was unavailable. Docker-container restarts were not exercised.
 
-Native sign-off remains pending: capture all 19 Figma/app pairs at 390×844 and 360dp/large type, compare the supporting states, and repeat the cross-client flows on two devices. The baseline API supplies request/profile/quest/redemption references. It does not currently produce a group notification with a specified target contract.
+Native sign-off remains pending: capture all 19 Figma/app pairs at 390×844 and 360dp/large type, compare the supporting states, and repeat the cross-client flows on two devices. The baseline API supplies request/profile/quest/redemption references. The December 8 follow-up adds the group ownership transfer notification.
 
 ## Issue #67 post-merge acceptance follow-up
 
@@ -300,3 +311,24 @@ Replaced study-tool live TTS references with checked-in synthesized en-US PCM re
 
 ## 2026-12-07 — #73 audit fixes
 Grammar now opens the misconceptions section. Session restore requests tool/mode/contentVersion filters applied server-side before the100-row limit; malformed/partial/repeated filters fail validation and owner isolation remains mandatory. Real PostgreSQL regression creates101 newer listening sessions, restores the older word-family session before and after backend restart, and rejects foreign-account access. Actual mobile-service filtered requests and both CTA destinations are covered. Expanded DB suite passes537 HTTP checks, mobile-service102 and demo83. No migration or production-data reset. Device/visual acceptance remains unclaimed.
+## Issue #74 — story reader and offline progress
+
+The reader provides article, dialogue, reading path, comprehension and reading-shelf flows for published stories. Graded questions submit the original question, option and evidence indices with the content version. Versioned progress writes detect concurrent edits and allow safe retries. Offline packages and pending changes are scoped to the learner. The first-conversation fixture includes downloadable audio. Android cold-start and device layout sign-off remain open.
+
+### Issue #75 integration on 2026-12-08
+
+Reward tiles announce the price in the active language and expose the pending redemption retry to screen readers. The tile stays actionable when the original purchase used the remaining gems. Native and visual acceptance remains pending.
+
+### Issue #75 requirement review on December 8
+
+The League overview, group challenge, peer review and reward confirmation now connect to their downstream screens. Group ownership changes create an actionable notice for the new owner. The reward preview distinguishes a new charge from an unresolved purchase. Board tasks expose their actions on selection, and tap-to-place covers the board coordinate range. See the [requirement-by-requirement review and verification results](qa/issue-75-community-followup.md#december-8-implementation-review). Native device comparisons and final visual acceptance remain open.
+
+### Issue #75 concurrent updates
+
+Manual refresh after a mutation waits for a read started after the mutation. Concurrent callers share that follow-up. Revoked access clears the view and suppresses queued reads. Notification and discussion pagination retain the first copy of an overlapping row and stop at a repeated cursor. Task and whiteboard deletion confirmations submit the displayed version so a concurrent edit survives a stale confirmation.
+
+Verification on this branch passed 139 unit/render tests, 233 real HTTP checks with PostgreSQL and Mailpit, workspace type checks, backend build and Android bundle export. Native visual and two-device acceptance remain open in the issue inventory.
+
+### Issue #76 integration on 2026-12-08
+
+Tutor entry actions route to chat, scenarios or the prompt composer. Lessons can attach a specific exercise or submitted answer. Saved notes resolve their source message across history pages with a version check. Native and visual acceptance remains pending.

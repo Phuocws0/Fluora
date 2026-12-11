@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import vm from "node:vm";
 import ts from "typescript";
+import { readingCondition, recoverLegacyProgress } from "../mobile/features/practice/reader-progress.ts";
 import { listeningContent, pronunciationContent } from "../mobile/features/practice/audio-tools/audio-content.ts";
 const base = process.env.FLUORA_API_URL ?? "http://localhost:4000";
 let checks = 0;
@@ -16,16 +17,17 @@ async function request(method, path, body, token, expected = null) {
 }
 async function client(token) {
   const code = ts.transpileModule(await readFile(new URL("../mobile/features/practice/practice.service.ts", import.meta.url), "utf8"), { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText;
-  const context = vm.createContext({});
+  const context = vm.createContext({ URL });
   const module = new vm.SourceTextModule(code, { context });
   const bound = expected => { if (expected !== undefined && expected !== token) throw new Error("Session changed before request."); };
   const api = {
     getJson: (path, expected) => { bound(expected); return request("GET", path, undefined, token); },
     postJson: (path, body, _timeout, expected) => { bound(expected); return request("POST", path, body, token); },
     patchJson: (path, body, _timeout, expected) => { bound(expected); return request("PATCH", path, body, token); },
-    putJson: (path, body) => request("PUT", path, body, token),
+    putJson: (path, body, expected) => { bound(expected); return request("PUT", path, body, token); },
     deleteJson: (path, body, expected) => { bound(expected); return request("DELETE", path, body, token); },
   };
+  api.apiBaseUrl = base;
   await module.link(() => new vm.SyntheticModule(Object.keys(api), function () { for (const [key, value] of Object.entries(api)) this.setExport(key, value); }, { context }));
   await module.evaluate(); return module.namespace.practiceApi;
 }
@@ -126,7 +128,49 @@ try {
   assert.equal((await b.toolSessions(users[1].token)).length, 0);
   await request("POST", "/practice/sessions", { toolId: "pronunciation", contentVersion: pronunciation.contentVersion, input: { mode: "studio", text: pronunciationData.phrase, score: 85, audioUri: "file:///private/voice.m4a" } }, users[0].token, 400);
   const challengeStory = stories.find(s => s.slug === "first-conversation"); assert.ok(challengeStory);
-  const challenge = (await a.story(challengeStory.id)).content.challenge;
+  const beforeReading = await request("GET", "/progress", undefined, users[0].token);
+  const published = await a.story(challengeStory.id);
+  assert.ok(published.gradedQuestions.includes(0));
+  assert.equal("assessment" in published, false);
+  const media = await fetch(published.content.paragraphs[0].audioUrl);
+  assert.equal(media.status, 200);
+  assert.ok((await media.arrayBuffer()).byteLength > 0);
+  const correct = await a.checkComprehension(published.id, published.contentVersion, 0, 0, 1);
+  assert.equal(correct.answerCorrect, true);
+  assert.equal(correct.evidenceCorrect, true);
+  const wrongEvidence = await a.checkComprehension(published.id, published.contentVersion, 0, 0, 2);
+  assert.equal(wrongEvidence.evidenceCorrect, false);
+  const first = { contentVersion: published.contentVersion, expectedUpdatedAt: null };
+  const saved = (await a.saveReading(published.id, 1, false, first)).progress;
+  assert.equal(saved.contentVersion, published.contentVersion);
+  assert.equal((await a.saveReading(published.id, 1, false, first)).progress.updatedAt, saved.updatedAt);
+  const progressPath = `/stories/${published.id}/progress`;
+  for (const method of ["PUT", "DELETE"]) {
+    const change = method === "PUT" ? { position: 2, completed: false } : {};
+    const stale = await request(method, progressPath, { ...change, ...first }, users[0].token, 409);
+    assert.equal(stale.error.code, "READING_PROGRESS_CONFLICT");
+    const changed = await request(method, progressPath, { ...change, ...first, contentVersion: published.contentVersion + 1 }, users[0].token, 409);
+    assert.equal(changed.error.code, "CONTENT_VERSION_MISMATCH");
+  }
+  assert.equal((await a.reading(published.id)).position, 1);
+  assert.equal(await b.reading(published.id), null);
+  await a.resetReading(published.id, { ...first, expectedUpdatedAt: saved.updatedAt });
+  const outcomes = await Promise.all([1, 2].map(position => fetch(`${base}/api${progressPath}`, {
+    method: "PUT", headers: { "Content-Type": "application/json", Authorization: `Bearer ${users[0].token}` },
+    body: JSON.stringify({ position, completed: false, ...first }),
+  })));
+  assert.deepEqual(outcomes.map(response => response.status).sort(), [200, 409]);
+  checks += outcomes.length;
+  const currentProgress = await a.reading(published.id);
+  const legacy = JSON.parse(JSON.stringify({ position: 0, completed: false, dirty: true }));
+  const recovered = recoverLegacyProgress(legacy, published.contentVersion, published.content.paragraphs.length, currentProgress.updatedAt);
+  await a.saveReading(published.id, recovered.position, recovered.completed, readingCondition(recovered));
+  assert.equal((await a.reading(published.id)).position, 0, "Explicit legacy recovery reaches PostgreSQL");
+  assert.throws(() => recoverLegacyProgress({ ...legacy, contentVersion: published.contentVersion + 1 }, published.contentVersion, 3), /versionless/);
+  const afterReading = await request("GET", "/progress", undefined, users[0].token);
+  assert.equal(afterReading.xp, beforeReading.xp);
+  assert.equal(afterReading.completedLessons, beforeReading.completedLessons);
+  const challenge = published.content.challenge;
   let wrong;
   for (const option of challenge.options) {
     const result = await request("POST", `/exercises/${challenge.exerciseId}/answers`, { answer: { kind: "choice", optionId: option.id } }, users[0].token);

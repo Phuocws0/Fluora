@@ -1,6 +1,6 @@
 import { useLiveResource } from "./useLiveResource";
 import { useCallback, useEffect, useState } from "react";
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import { View } from "react-native";
 import { progressPercent } from "./community-display";
 import { community } from "./community.service";
@@ -23,6 +23,8 @@ import {
 import type { Challenge, Group } from "./community.types";
 import { formatUiDate, LocalizedText as Text, useAppLanguage } from "../i18n/i18n";
 export default function GroupScreen({ groupId }: { groupId: string }) {
+  const { section } = useLocalSearchParams<{ section?: string }>();
+  const challengeOnly = section === "challenge";
   const { language } = useAppLanguage();
   const [editor, setEditor] = useState<EditorSpec | null>(null);
   const a = useAction();
@@ -41,7 +43,8 @@ export default function GroupScreen({ groupId }: { groupId: string }) {
       return { group, ...members, ...challenge };
     }, [groupId]),
   );
-  useEffect(() => { if (r.error && !r.data) setEditor(null); }, [r.error, r.data]);
+  const role = r.data?.group.myRole;
+  useEffect(() => { if (role !== "owner") setEditor(null); }, [role]);
   const g = r.data?.group;
   const c = r.data?.challenge;
   const owner = g?.myRole === "owner";
@@ -140,11 +143,12 @@ export default function GroupScreen({ groupId }: { groupId: string }) {
       },
     });
   return (
-    <Page activeTab="League" title={g?.name ?? "Study group"} translateTitle={!g?.name} back>
+    <Page activeTab="League" title={challengeOnly ? "Group challenge" : g?.name ?? "Study group"} translateTitle={challengeOnly || !g?.name} back>
       <ResourceState resource={r} />
       <ActionState action={a} />
       {g && (
         <>
+          {(!challengeOnly || !g.myRole) && <>
           <Copy translate={false}>{g.goal}</Copy>
           <Copy>
             {g.topic} · {g.memberCount} members · {g.visibility}
@@ -234,8 +238,10 @@ export default function GroupScreen({ groupId }: { groupId: string }) {
               </>
             )}
           </View>
+          </>}
           {g.myRole && (
             <>
+              {!challengeOnly && <>
               <Heading>Members</Heading>
               {r.data?.members.map((m) => (
                 <Card key={m.id}>
@@ -263,6 +269,7 @@ export default function GroupScreen({ groupId }: { groupId: string }) {
                   )}
                 </Card>
               ))}
+              </>}
               <Heading>Group challenge</Heading>
               {c ? (
                 <Card>
@@ -347,6 +354,8 @@ export default function GroupScreen({ groupId }: { groupId: string }) {
                   )}
                 </>
               )}
+              <Button label="Notifications" onPress={() => router.push("/community/notifications")} />
+              {!challengeOnly && <>
               <Heading>Study rooms</Heading>
               {!g.rooms?.length && <Empty />}
               {g.rooms?.map((room) => (
@@ -393,6 +402,7 @@ export default function GroupScreen({ groupId }: { groupId: string }) {
                   }
                 />
               )}
+              </>}
             </>
           )}
         </>

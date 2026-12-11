@@ -4,7 +4,7 @@ import { translateApiError } from "../features/i18n/translations";
 
 const defaultHost =
   Platform.OS === "android" ? "http://10.0.2.2:4000" : "http://localhost:4000";
-const apiBaseUrl = (process.env.EXPO_PUBLIC_API_URL ?? defaultHost).replace(
+export const apiBaseUrl = (process.env.EXPO_PUBLIC_API_URL ?? defaultHost).replace(
   /\/$/,
   "",
 );
@@ -102,8 +102,8 @@ export function patchJson<T>(path: string, body: unknown, timeoutMs?: number, ex
   return requestJson<T>(path, { method: "PATCH", body: JSON.stringify(body) }, timeoutMs, expectedSessionToken);
 }
 
-export function putJson<T>(path: string, body: unknown): Promise<T> {
-  return requestJson<T>(path, { method: "PUT", body: JSON.stringify(body) });
+export function putJson<T>(path: string, body: unknown, expectedSessionToken?: string | null): Promise<T> {
+  return requestJson<T>(path, { method: "PUT", body: JSON.stringify(body) }, undefined, expectedSessionToken);
 }
 
 export function deleteJson<T>(path: string, body?: unknown, expectedSessionToken?: string | null): Promise<T> {

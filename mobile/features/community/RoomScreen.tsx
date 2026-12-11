@@ -227,6 +227,7 @@ export default function RoomScreen({ roomId }: { roomId: string }) {
           </>}
           {showPolls && <>
           <Heading translate={false}>{room.name}</Heading>
+          <Button label="Peer review" onPress={() => router.push({ pathname: "/community/peer-review", params: { groupId: room.groupId } })} />
           {!r.data?.polls.length && <Empty text="No polls yet." />}
           {r.data?.polls.map((p) => (
             <Card key={p.id}>

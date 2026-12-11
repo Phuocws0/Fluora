@@ -1,3 +1,4 @@
+import { fileURLToPath } from "node:url";
 import express from "express";
 import { prisma } from "./db/prisma.js";
 import { identityRouter } from "./features/identity/identity.routes.js";
@@ -14,6 +15,7 @@ import { authenticate } from "./http/auth.js";
 import { apiNotFound, jsonErrorHandler } from "./http/errors.js";
 
 const app = express();
+app.use("/media/stories", express.static(fileURLToPath(new URL("../media/", import.meta.url))));
 
 // A support request may include one PNG/JPEG screenshot of up to 5 MB (base64 encoded).
 app.use("/api/support/requests", express.json({ limit: "7mb" }));

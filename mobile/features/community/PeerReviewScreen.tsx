@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { router, useLocalSearchParams } from "expo-router";
 import { View } from "react-native";
 import { community, postFeed } from "./community.service";
 import {
@@ -19,6 +20,7 @@ import {
 } from "../shared/feature-ui";
 import { LocalizedTextInput as TextInput } from "../i18n/i18n";
 export default function PeerReviewScreen() {
+  const { groupId } = useLocalSearchParams<{ groupId?: string }>();
   const [submissionId, setSubmissionId] = useState<string | undefined>();
   const [body, setBody] = useState("");
   const [editor, setEditor] = useState<EditorSpec | null>(null);
@@ -36,6 +38,7 @@ export default function PeerReviewScreen() {
   };
   return (
     <Page title="Peer review" back>
+      {groupId && <Button label="Group plan" onPress={() => router.push({ pathname: "/community/groups/[groupId]/plan", params: { groupId } })} />}
       <ResourceState resource={r} />
       <ActionState action={a} />
       {s && (
@@ -57,7 +60,7 @@ export default function PeerReviewScreen() {
             />
             <Button
               label="Next suggested sample"
-              disabled={a.busy || r.loading || !r.data?.remaining}
+              disabled={a.busy || r.loading || !r.data?.remaining || !s.comments.some(comment => comment.canEdit)}
               onPress={() => {
                 if (submissionId) setSubmissionId(undefined);
                 else void r.refresh();

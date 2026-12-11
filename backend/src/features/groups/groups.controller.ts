@@ -234,9 +234,15 @@ export async function updateTask(request: Request, response: Response): Promise<
   response.json(await board.updateTask(currentUserId(response), groupId(request), taskId, input));
 }
 
+function deletionVersion(request: Request) {
+  if (request.body === undefined) return undefined;
+  const body = readBody(request.body, ["expectedVersion"]);
+  return readOptionalInt(body, "expectedVersion", { min: 1, max: 2147483647 });
+}
+
 export async function deleteTask(request: Request, response: Response): Promise<void> {
   const taskId = readUuidParam(request.params.taskId, "taskId");
-  response.json(await board.deleteTask(currentUserId(response), groupId(request), taskId));
+  response.json(await board.deleteTask(currentUserId(response), groupId(request), taskId, deletionVersion(request)));
 }
 
 function readNoteFields(body: JsonBody): Partial<board.NoteInput> {
@@ -272,5 +278,5 @@ export async function updateNote(request: Request, response: Response): Promise<
 
 export async function deleteNote(request: Request, response: Response): Promise<void> {
   const noteId = readUuidParam(request.params.noteId, "noteId");
-  response.json(await board.deleteNote(currentUserId(response), groupId(request), noteId));
+  response.json(await board.deleteNote(currentUserId(response), groupId(request), noteId, deletionVersion(request)));
 }

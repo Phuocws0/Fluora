@@ -11,6 +11,7 @@ export function noticeTarget(notice: Pick<Notice, "type" | "data">) {
   const mappings = {
     friend_request_received: ["request", "requestId"],
     friend_request_accepted: ["profile", "userId"],
+    group_ownership_transferred: ["group", "groupId"],
     friend_activity: ["profile", "actorId"],
     reward_earned: ["quest", "questId"],
     reward_redeemed: ["redemption", "redemptionId"],

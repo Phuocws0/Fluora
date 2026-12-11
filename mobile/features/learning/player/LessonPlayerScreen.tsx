@@ -32,18 +32,19 @@ import type {
 import { LocalizedAlert as Alert, LocalizedPressable as Pressable } from "../../i18n/i18n";
 
 export function LessonPlayerScreen() {
-  const { lessonId = "", offline } = useLocalSearchParams<{ lessonId: string; offline?: string }>();
+  const { lessonId = "", offline, exerciseId } = useLocalSearchParams<{ lessonId: string; offline?: string; exerciseId?: string }>();
   const router = useRouter();
   const { isAuthenticated, user, settings } = useAuth();
   const focusMode = settings?.focusMode ?? false;
   const [preferOffline, setPreferOffline] = useState(offline === "1");
   const [offlinePractice, setOfflinePractice] = useState(false);
   const loadLesson = useCallback(async (id: string) => {
+    if (exerciseId) { const lesson = await getLesson(id); setOfflinePractice(false); return lesson; }
     if (!preferOffline) try { const lesson = await getLesson(id); setOfflinePractice(false); return lesson; } catch (cause) { if (!isConnectionError(cause)) throw cause; }
     const cached = user ? await offlineLesson(user.id, id) : null;
     if (!cached) throw new Error("This lesson is not available on this device. Connect and download it first.");
     setOfflinePractice(true); return cached;
-  }, [preferOffline, user?.id]);
+  }, [preferOffline, user?.id, exerciseId]);
   const { data: lesson, loading, error, refresh } = useLearningResource(lessonId, loadLesson);
 
   const [currentIndex, setCurrentIndex] = useState(0);
@@ -137,7 +138,7 @@ export function LessonPlayerScreen() {
     );
   }
 
-  const exercises = lesson.exercises;
+  const exercises = exerciseId ? lesson.exercises.filter(item => item.id === exerciseId) : lesson.exercises;
   const currentExercise = exercises[currentIndex];
 
   if (!currentExercise) {
@@ -145,7 +146,7 @@ export function LessonPlayerScreen() {
       <SafeAreaView edges={["top"]} style={styles.errorContainer}>
         <ContentState
           title="No exercises found"
-          message="This lesson does not currently contain any exercises."
+          message={exerciseId ? "This exercise is no longer available in this lesson." : "This lesson does not currently contain any exercises."}
           actionLabel="Return"
           onAction={() => router.back()}
         />
@@ -248,6 +249,7 @@ export function LessonPlayerScreen() {
   const handleContinue = async () => {
     if (actionLock.current) return;
     setSubmitError(null);
+    if (exerciseId) { router.back(); return; }
     if (currentIndex + 1 < exercises.length) {
       setFeedback(null);
       setCurrentIndex(currentIndex + 1);
@@ -510,7 +512,7 @@ export function LessonPlayerScreen() {
                   ]}
                 >
                   <Text style={feedback.isCorrect ? styles.continueButtonText : styles.continueButtonTextNeutral}>
-                    {submitting ? "Saving…" : currentIndex + 1 < exercises.length ? "Continue" : "Complete Lesson"}
+                    {submitting ? "Saving…" : exerciseId ? "Back to reading" : currentIndex + 1 < exercises.length ? "Continue" : "Complete Lesson"}
                   </Text>
                 </Pressable>
               </View>
@@ -537,6 +539,9 @@ export function LessonPlayerScreen() {
         </>
         )}
 
+        {isAuthenticated && !offlinePractice && !feedback && <Pressable accessibilityRole="button" style={styles.tryAgainButton}
+          onPress={() => router.push({ pathname: "/tutor-help", params: { exerciseId: exId } })}>
+          <Text style={styles.tryAgainText}>Ask Flo about this exercise</Text></Pressable>}
         {/* Modals */}
         <HintLadderModal
           visible={hintModalVisible}
@@ -553,6 +558,10 @@ export function LessonPlayerScreen() {
         />
 
         <AnswerHistoryModal
+          onExplain={isAuthenticated && !offlinePractice ? answerId => {
+            setHistoryModalVisible(false);
+            router.push({ pathname: "/tutor-help", params: { answerId } });
+          } : undefined}
           visible={historyModalVisible}
           lessonId={lesson.id}
           exercises={lesson.exercises}

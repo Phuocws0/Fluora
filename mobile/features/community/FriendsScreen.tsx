@@ -210,22 +210,22 @@ export function FriendProfileScreen({ userId }: { userId: string }) {
   const a = useAction();
   const u = r.data?.user;
   return (
-    <Page activeTab="League" title="Learner profile" back>
+    <Page activeTab="League" title={u?.displayName ?? "Learner profile"} translateTitle={!u?.displayName} back>
       <ResourceState resource={r} />
       <ActionState action={a} />
       {u && (
         <>
-          <Heading translate={!u.displayName}>{u.displayName ?? "Learner"}</Heading>
+          <View style={{ backgroundColor: "#eaf8de", borderRadius: 16, alignItems: "center", padding: 16 }}>
+            <Image source={require("../../assets/fluora-flo-sprout.png")} accessible={false} resizeMode="contain" style={{ width: 96, height: 96 }} />
+          </View>
           <Copy translate={!u.bio}>{u.bio ?? "No bio yet."}</Copy>
           <Copy>{relationshipLabel[u.relationship]}</Copy>
-          <Card>
-            {u.progress && <Copy translate={false}>CEFR: {u.progress.startingLevel ?? "—"}</Copy>}
-            <Copy>
-              {u.progress
-                ? `${u.progress.totalXp} XP · ${u.progress.weeklyXp} weekly XP · ${u.progress.currentStreak} day streak`
-                : "Progress is private."}
-            </Copy>
-          </Card>
+          {u.progress ? <View style={ui.row}>
+            <Card><Heading>{u.progress.currentStreak}</Heading><Copy>Current streak</Copy></Card>
+            <Card><Heading>{u.progress.totalXp}</Heading><Copy>Total XP</Copy></Card>
+            <Card><Heading>{u.progress.startingLevel ?? "—"}</Heading><Copy>Level</Copy></Card>
+            <Copy>{u.progress.weeklyXp} weekly XP</Copy>
+          </View> : <Copy>Progress is private.</Copy>}
           {u.relationship === "none" && (
             <Button
               label="Add friend"

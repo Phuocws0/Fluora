@@ -12,6 +12,7 @@ export type NotificationType =
   | "friend_request_accepted"
   | "reward_earned"
   | "reward_redeemed"
+  | "group_ownership_transferred"
   | "study_reminder";
 
 export type NotificationInput = {
@@ -33,6 +34,7 @@ export async function notify(input: NotificationInput, db: Prisma.TransactionCli
     promotional_news: p?.notifyPromotionalNews ?? false,
     reward_earned: p?.notifyRewards ?? true,
     reward_redeemed: p?.notifyRewards ?? true,
+    group_ownership_transferred: true,
     study_reminder: p?.notifyReminders ?? true,
   };
   const allowed = gates[input.type];
