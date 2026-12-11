@@ -295,6 +295,9 @@ try {
         graded = await call(accounts.new, "POST", `/api/exercises/${exercise.id}/answers`, submitBody, 201);
       }
       assert.equal(graded.isCorrect, true, `${exercise.type} fixture must be answerable`);
+      const retries = await Promise.all([0, 1].map(() => call(accounts.new, "POST", `/api/exercises/${exercise.id}/answers`, submitBody, 201)));
+      for (const result of retries) assert.deepEqual(result, graded, `${exercise.type} replay must ignore JSON object key order`);
+      assert.equal((await db.query('SELECT count(*) FROM user_answers WHERE "clientMutationId"=$1 AND "userId"=(SELECT id FROM "User" WHERE email=$2)', [clientMutationId, "demo.new@fluora.local"])).rows[0].count, "1");
       if (answer.kind === "choice") assert.equal(graded.correctOptionId, answer.optionId);
       if (answer.kind === "speaking") {
         assert.equal(answer.transcript, "");

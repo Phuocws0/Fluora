@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from "node:util";
 import { notifyFriendActivity } from "../community/notifications.service.js";
 import type { Prisma } from "../../generated/prisma/client.js";
 import { prisma } from "../../db/prisma.js";
@@ -58,7 +59,7 @@ export async function submitAnswer(userId: string, exerciseId: string, answer: A
     ? await prisma.userAnswer.findUnique({ where: { userId_clientMutationId: { userId, clientMutationId } } })
     : null;
   if (existingAttempt) {
-    if (existingAttempt.exerciseId !== exerciseId || JSON.stringify(existingAttempt.answer) !== JSON.stringify(answer)) {
+    if (existingAttempt.exerciseId !== exerciseId || !isDeepStrictEqual(existingAttempt.answer, answer)) {
       throw new ActivityError(409, "ANSWER_ATTEMPT_CONFLICT", "This attempt ID was already used for a different answer.");
     }
     if (existingAttempt.responseSnapshot) return existingAttempt.responseSnapshot as Prisma.JsonObject;
@@ -120,7 +121,7 @@ export async function submitAnswer(userId: string, exerciseId: string, answer: A
     if (clientMutationId && typeof cause === "object" && cause !== null && "code" in cause && cause.code === "P2002") {
       const winner = await prisma.userAnswer.findUnique({ where: { userId_clientMutationId: { userId, clientMutationId } } });
       if (winner) {
-        if (winner.exerciseId !== exerciseId || JSON.stringify(winner.answer) !== JSON.stringify(answer)) {
+        if (winner.exerciseId !== exerciseId || !isDeepStrictEqual(winner.answer, answer)) {
           throw new ActivityError(409, "ANSWER_ATTEMPT_CONFLICT", "This attempt ID was already used for a different answer.");
         }
         if (winner.responseSnapshot) return winner.responseSnapshot as Prisma.JsonObject;

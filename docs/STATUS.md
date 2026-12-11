@@ -1,5 +1,10 @@
 # Current Status
 
+## 2026-12-11 — PR #117 retry review
+
+- Fixed answer-attempt equality to compare JSON values independently of object key order. PostgreSQL JSONB reorders speaking-answer keys; string comparison incorrectly rejected unchanged speaking retries with `409 ANSWER_ATTEMPT_CONFLICT`.
+- Added concurrent replay checks for every seeded exercise, with one persisted answer row per attempt. The regression fails against the original candidate and is verified against real PostgreSQL. Native acceptance of the integrated candidate remains part of #85.
+
 ## 2026-12-07 — #73 writing and language tools implementation candidate
 
 - The private writing buffer retains the account version that was current when editing began. If another device saves a newer revision, reopening the buffer preserves local text and requires the learner to load the newer revision or save a copy.
