@@ -67,8 +67,23 @@ export function articles(request: Request, response: Response) {
   response.json(service.listArticles(category, query));
 }
 
-export function requests(_request: Request, response: Response) {
-  return run(response, async () => { response.json(await service.listRequests(userId(response))); });
+export function requests(request: Request, response: Response) {
+  return run(response, async () => {
+    const owner = userId(response);
+    response.json(request.query.view === "summary"
+      ? await service.listRequestSummaries(owner)
+      : await service.listRequests(owner));
+  });
+}
+
+export function getRequest(request: Request, response: Response) {
+  const id = routeId(request.params.requestId, response);
+  if (!id) return;
+  return run(response, async () => {
+    const item = await service.getRequest(userId(response), id);
+    if (!item) { error(response, 404, "NOT_FOUND", "Support request not found."); return; }
+    response.json({ request: item });
+  });
 }
 
 export function createRequest(request: Request, response: Response) {
