@@ -65,8 +65,8 @@ async function startBackend(provider = "openai", overrides = {}) {
   }
   throw new Error("Acceptance backend did not start");
 }
-async function raw(token, method, path, body) {
-  const response = await fetch(base + path, { method, headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) }, ...(body === undefined ? {} : { body: JSON.stringify(body) }), signal: AbortSignal.timeout(20000) });
+async function raw(token, method, path, body, timeoutMs = 20000) {
+  const response = await fetch(base + path, { method, headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) }, ...(body === undefined ? {} : { body: JSON.stringify(body) }), signal: AbortSignal.timeout(timeoutMs) });
   const data = await response.json(); checks++;
   if (!response.ok) {
     assert.deepEqual(Object.keys(data), ["error"]);
@@ -92,8 +92,8 @@ await admin.connect();
 try {
   await admin.query(`CREATE DATABASE "${database}"`);
   run(["node_modules/prisma/build/index.js", "migrate", "deploy", "--config", "backend/prisma.config.ts"], "Fresh migration");
-  run(["node_modules/tsx/dist/cli.mjs", "backend/src/db/seed.ts"], "Seed1");
-  run(["node_modules/tsx/dist/cli.mjs", "backend/src/db/seed.ts"], "Seed2");
+  run(["--import", "tsx", "backend/src/db/seed.ts"], "Seed1");
+  run(["--import", "tsx", "backend/src/db/seed.ts"], "Seed2");
   db = new Client({ connectionString: target.href }); await db.connect();
   // Apply the migration to a populated historical schema, without resetting the configured DB.
   await db.query("BEGIN");
@@ -148,9 +148,16 @@ try {
   await call(a.token, "POST", chatPath(chat) + "/messages", { message: "other question", clientMutationId: key }, 409);
   const note = (await call(a.token, "POST", "/tutor/notes", { chatId: chat.id, messageId: turn.tutorMessage.id, sourceMessageVersion: 1, phrase: "phrase", pattern: "pattern" }, 201)).note;
   assert.equal(note.sourceChanged, false);
+  const sourcePath = `/tutor/notes/${note.id}/source`;
+  const initialSource = await call(a.token, "GET", sourcePath);
+  assert.deepEqual(initialSource, { source: { id: turn.tutorMessage.id, content: turn.tutorMessage.body, version: 1 }, sourceChanged: false });
+  await call(b.token, "GET", sourcePath, undefined, 404);
   const edited = await call(a.token, "PATCH", chatPath(chat) + `/messages/${turn.userMessage.id}`, { message: "edited synthetic question" });
   assert.equal(edited.tutorMessage.id, turn.tutorMessage.id); assert.equal(edited.tutorMessage.version, 2);
   assert.equal((await call(a.token, "GET", `/tutor/notes/${note.id}`)).note.sourceChanged, true);
+  const changedSource = await call(a.token, "GET", sourcePath);
+  assert.equal(changedSource.sourceChanged, true);
+  assert(changedSource.source.version > initialSource.source.version);
   await call(a.token, "POST", "/tutor/notes", { chatId: chat.id, messageId: turn.tutorMessage.id, sourceMessageVersion: 1, phrase: "stale", pattern: "pattern" }, 409);
   await call(a.token, "POST", chatPath(chat) + "/messages", { message: "idempotent synthetic question", clientMutationId: key }, 409);
   const doomed = await send(a.token, chat, "will be deleted", { clientMutationId: randomUUID() });
@@ -234,6 +241,17 @@ try {
   await call(a.token, "PATCH", chatPath(contextChat) + `/messages/${nonCurated.userMessage.id}`, { message: "gateway fails" }, 503);
   assert.deepEqual((await call(a.token, "GET", chatPath(contextChat))).messages, beforeFailure);
   mode = "ok";
+  // Keep the gateway silent until the real provider deadline elapses, then retry the same intent.
+  const timeoutBody = { message: "retry after provider timeout", clientMutationId: randomUUID() };
+  mode = "hold";
+  const timedOut = await raw(a.token, "POST", chatPath(contextChat) + "/messages", timeoutBody, 75000);
+  assert.equal(timedOut.status, 503);
+  release();
+  assert.deepEqual((await call(a.token, "GET", chatPath(contextChat))).messages, beforeFailure);
+  const retried = await send(a.token, contextChat, timeoutBody.message, { clientMutationId: timeoutBody.clientMutationId });
+  const replayed = await send(a.token, contextChat, timeoutBody.message, { clientMutationId: timeoutBody.clientMutationId });
+  assert.equal(replayed.tutorMessage.id, retried.tutorMessage.id);
+  assert.equal((await call(a.token, "GET", chatPath(contextChat))).messages.length, beforeFailure.length + 2);
   // A failing second insert must roll back the learner message AND conversation revision.
   const beforeRollback = await call(a.token, "GET", chatPath(contextChat));
   await db.query(`CREATE FUNCTION qa_tutor_failure() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN IF NEW.role='tutor' AND NEW."conversationId"='${contextChat.id}'::uuid THEN RAISE EXCEPTION 'synthetic private failure'; END IF; RETURN NEW; END $$`);
@@ -249,7 +267,7 @@ try {
   assert.equal((await inFlightDeletion).status, 404);
   await call(a.token, "PATCH", "/users/me/settings", { saveTutorHistory: false });
   const temporary = (await call(a.token, "POST", "/tutor/chats", {}, 201)).chat;
-  await db.query('UPDATE tutor_conversations SET "lastActivityAt"=NOW()-interval \'61 minutes\' WHERE id=$1', [temporary.id]);
+  await db.query('UPDATE tutor_conversations SET "lastActivityAt"=$2 WHERE id=$1', [temporary.id, new Date(Date.now() - 61 * 60_000).toISOString()]);
   await call(a.token, "GET", chatPath(temporary), undefined, 404);
   await call(a.token, "PATCH", "/users/me/settings", { saveTutorHistory: true });
   // Equal timestamps must not skip rows, even after deleting the cursor boundary.
@@ -276,6 +294,19 @@ try {
   assert(exported.user.tutorConversations.some(c => Number.isInteger(c.version) && c.messages.some(m => m.provenance && Number.isInteger(m.version))));
   assert(!JSON.stringify(exported).includes("requestHash")); assert(!JSON.stringify(exported).includes("passwordHash"));
   await call(b.token, "GET", `/users/me/data-exports/${exportJob.exportId}/download`, undefined, 404);
+  const savedRole = (await call(b.token, "POST", "/tutor/chats", { scenarioId: scenario.id }, 201)).chat;
+  const originalTurn = await send(b.token, savedRole, savedRole.currentTurn.choices[0].label);
+  assert(originalTurn.feedback.verdict);
+  const source = originalTurn.tutorMessage;
+  const linkedNote = (await call(b.token, "POST", "/tutor/notes", {
+    chatId: savedRole.id, messageId: source.id, sourceMessageVersion: source.version,
+    phrase: "A saved café phrase", pattern: "Polite request",
+  }, 201)).note;
+  const editedTurn = await call(b.token, "PATCH", chatPath(savedRole) + "/messages/" + originalTurn.userMessage.id, { message: "I am not sure." });
+  assert.equal(editedTurn.tutorMessage.id, source.id);
+  const regenerated = await call(b.token, "PATCH", chatPath(savedRole) + "/messages/" + originalTurn.userMessage.id, { message: "I am not sure." });
+  assert.equal(regenerated.tutorMessage.replyToId, originalTurn.userMessage.id);
+  assert(regenerated.tutorMessage.version > editedTurn.tutorMessage.version);
   await stopBackend();
   const pgContainer = process.env.FLUORA_TEST_POSTGRES_CONTAINER;
   if (pgContainer) {
@@ -288,6 +319,21 @@ try {
   }
   await startBackend("off");
   assert.equal((await call(a.token, "GET", "/tutor/status")).available, false);
+  const reopened = await call(b.token, "GET", chatPath(savedRole));
+  const restoredReply = reopened.messages.find(message => message.id === source.id);
+  assert.equal(restoredReply.replyToId, originalTurn.userMessage.id);
+  assert.equal(restoredReply.version, regenerated.tutorMessage.version);
+  const restoredNote = (await call(b.token, "GET", "/tutor/notes/" + linkedNote.id)).note;
+  assert.equal(restoredNote.messageId, restoredReply.id);
+  assert.equal(restoredNote.sourceChanged, true);
+  await call(a.token, "GET", "/tutor/notes/" + linkedNote.id, undefined, 404);
+  await call(b.token, "DELETE", "/tutor/chats", { confirm: true });
+  await call(b.token, "GET", chatPath(savedRole), undefined, 404);
+  await call(b.token, "GET", `/tutor/notes/${linkedNote.id}/source`, undefined, 404);
+  const detached = (await call(b.token, "GET", "/tutor/notes/" + linkedNote.id)).note;
+  assert.equal(detached.chatId, null);
+  assert.equal(detached.messageId, null);
+  assert.equal(detached.phrase, linkedNote.phrase);
   const offChat = (await call(a.token, "POST", "/tutor/chats", {}, 201)).chat;
   await call(a.token, "POST", chatPath(offChat) + "/messages", { message: "off" }, 503);
   assert.equal((await call(a.token, "GET", chatPath(offChat))).messages.length, 0);

@@ -1,7 +1,8 @@
-import { useFocusEffect, useLocalSearchParams } from "expo-router";
+import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { BackHandler, Image, Keyboard, ScrollView, StyleSheet, Switch, View, type ScrollViewInstance } from "react-native";
 import { tutorApi } from "./tutor.service";
+import { loadTutorPages, readNoteSource } from "./tutor-navigation";
 import { createTutorPreview } from "./tutor.preview";
 import { useAuth } from "../auth/AuthContext";
 import type {
@@ -30,43 +31,57 @@ import {
   type EditorSpec,
 } from "../shared/feature-ui";
 import { font, garden, GardenSubtitle, Page } from "../profile/garden-ui";
-import { LocalizedPressable as Pressable, LocalizedText as Text, LocalizedTextInput as TextInput } from "../i18n/i18n";
+import { formatUiDate, useAppLanguage, LocalizedPressable as Pressable, LocalizedText as Text, LocalizedTextInput as TextInput } from "../i18n/i18n";
+
+type TutorEntry = "chat" | "scenarios" | "composer";
+
+const tabLabels = {
+  chat: "Chat", scenarios: "Role-play scenarios", composer: "Build a prompt",
+  history: "Chat history", notes: "Saved learning notes", privacy: "Privacy",
+} as const;
 
 export default function TutorScreen() {
   const { answerId } = useLocalSearchParams<{ answerId?: string }>();
-  const requestedContext: LearningContext = answerId && /^[0-9a-f-]{36}$/i.test(answerId) ? { kind: "mistake", answerId } : { kind: "question" };
+  const requestedContext: LearningContext | undefined = answerId && /^[0-9a-f-]{36}$/i.test(answerId) ? { kind: "mistake", answerId } : undefined;
   const { isAuthenticated } = useAuth();
-  const [mode, setMode] = useState<"api" | "preview" | null>(null);
-  const startTutor = () => setMode(isAuthenticated ? "api" : "preview");
-  if (mode === "api")
+  const params = useLocalSearchParams<{ entry?: string; mode?: string }>();
+  const mode = params.mode;
+  const entry = params.entry === "scenarios" || params.entry === "composer" ? params.entry : "chat";
+  const close = () => router.setParams({ entry: "", mode: "" });
+  const startTutor = (next: TutorEntry) => {
+    router.setParams({ entry: next, mode: isAuthenticated ? "api" : "preview" });
+  };
+  if (mode === "api" || (mode === "preview" && isAuthenticated))
     return (
-      <SessionGate onCancel={() => setMode(null)}>
+      <SessionGate onCancel={close}>
         {(user) => (
           <TutorWorkspace
-            key={user.id + (answerId ?? "")}
+            key={JSON.stringify([user.id, entry, answerId])}
             initialContext={requestedContext}
             service={tutorApi}
             preview={false}
-            exit={() => setMode(null)}
+            entry={entry}
+            exit={close}
           />
         )}
       </SessionGate>
     );
-  if (mode === "preview") return <TutorPreview exit={() => setMode(null)} />;
+  if (mode === "preview") return <TutorPreview key={entry} entry={entry} exit={close} />;
   return <Page title="Meet your AI tutor" back={false} eyebrow="YOUR PERSONAL SPACE" activeTab="Tutor" footer="navigator"
-    action={{ label: "Chat with Flo", onPress: startTutor }}>
+    action={{ label: isAuthenticated ? "Chat with Flo" : "Preview Flo Tutor", onPress: () => startTutor("chat") }}>
+    {!isAuthenticated && <Copy>Guest preview uses example replies on this device.</Copy>}
     <GardenSubtitle>Ask questions, practice conversations and learn from mistakes.</GardenSubtitle>
     <Image source={require("../../assets/fluora-flo-sprout.png")} style={styles.homeMascot} resizeMode="contain" accessibilityLabel="Flo, the Fluora garden mascot" />
     <Text style={styles.promptTitle}>What shall we grow today?</Text>
-    <Pressable accessibilityRole="button" onPress={startTutor} style={styles.askCard}>
+    <Pressable accessibilityRole="button" onPress={() => startTutor("chat")} style={styles.askCard}>
       <Text style={styles.askTitle}>Ask Flo anything…</Text>
       <Text style={styles.askDetail}>Grammar, words or a tricky sentence</Text>
     </Pressable>
     <View style={styles.quickActions}>
-      <Pressable accessibilityRole="button" onPress={startTutor} style={[styles.quickCard, styles.quickBlue]}>
+      <Pressable accessibilityRole="button" onPress={() => startTutor("scenarios")} style={[styles.quickCard, styles.quickBlue]}>
         <Text style={styles.quickTitle}>Practice a scene</Text><Text style={styles.quickDetail}>A café · A new friend</Text>
       </Pressable>
-      <Pressable accessibilityRole="button" onPress={startTutor} style={styles.quickCard}>
+      <Pressable accessibilityRole="button" onPress={() => startTutor("composer")} style={styles.quickCard}>
         <Text style={styles.quickTitle}>Build a prompt</Text><Text style={styles.quickDetail}>Get a specific answer</Text>
       </Pressable>
     </View>
@@ -74,6 +89,9 @@ export default function TutorScreen() {
 }
 
 const styles = StyleSheet.create({
+  bubble: { maxWidth: "94%", borderRadius: 18, padding: 14, gap: 8, marginVertical: 5 },
+  learnerBubble: { alignSelf: "flex-end", backgroundColor: garden.blue },
+  floBubble: { alignSelf: "flex-start", backgroundColor: garden.mint },
   homeMascot: { alignSelf: "center", height: 122, marginVertical: 8, width: 128 },
   promptTitle: { color: garden.forest, fontFamily: font.bold, fontSize: 17, lineHeight: 24, marginBottom: 22 },
   askCard: { backgroundColor: garden.mint, borderRadius: 18, minHeight: 86, justifyContent: "center", paddingHorizontal: 14, paddingVertical: 12 },
@@ -85,33 +103,40 @@ const styles = StyleSheet.create({
   quickTitle: { color: garden.forest, fontFamily: font.bold, fontSize: 14, lineHeight: 20 },
   quickDetail: { color: garden.muted, fontFamily: font.bold, fontSize: 11, lineHeight: 16, marginTop: 5 },
 });
-function TutorPreview({ exit }: { exit: () => void }) {
+function TutorPreview({ entry, exit }: { entry: TutorEntry; exit: () => void }) {
   const service = useMemo(() => createTutorPreview(), []);
-  return <TutorWorkspace service={service} preview exit={exit} />;
+  return <TutorWorkspace service={service} preview entry={entry} exit={exit} />;
 }
-function TutorWorkspace({
+export function TutorWorkspace({
+  entry,
+  initialContext,
   service,
   preview,
   exit,
-  initialContext = { kind: "question" },
 }: {
+  entry: TutorEntry;
+  initialContext?: LearningContext;
   service: TutorService;
   preview: boolean;
   exit: () => void;
-  initialContext?: LearningContext;
 }) {
+  const { language } = useAppLanguage();
   const chatScrollRef = useRef<ScrollViewInstance | null>(null);
   const messageFieldFocused = useRef(false);
-  const [tab, setTab] = useState<"chat" | "history" | "notes">("chat");
+  const [tab, setTab] = useState<TutorEntry | "history" | "notes" | "privacy">(entry);
   const [active, setActive] = useState<ChatDetail | null>(null);
   const [message, setMessage] = useState("");
+  const [failedText, setFailedText] = useState<string | null>(null);
+  const [sourceMessage, setSourceMessage] = useState<{ noteId: string; content: string; changed: boolean } | null>(null);
   const [topic, setTopic] = useState("");
-  const [learningContext, setLearningContext] = useState<LearningContext>(initialContext);
+  const [learningContext, setLearningContext] = useState<LearningContext>(initialContext ?? { kind: "question" });
   const [chatPages, setChatPages] = useState(1);
   const [notePages, setNotePages] = useState(1);
   const [editor, setEditor] = useState<EditorSpec | null>(null);
   const [hintSteps, setHintSteps] = useState<Record<string, number>>({});
-  const [liveHints, setLiveHints] = useState<Record<string, string[]>>({});
+  const [liveHints, setLiveHints] = useState<Record<string, { text: string; lastStep: boolean }[]>>({});
+  const hintKey = active ? JSON.stringify([active.chat.id, active.chat.version, active.chat.nextTurn?.id]) : "";
+  const turnHints = liveHints[hintKey] ?? [];
   const a = useAction();
   useEffect(() => {
     const subscription = Keyboard.addListener("keyboardDidShow", () => {
@@ -123,21 +148,13 @@ function TutorWorkspace({
   }, []);
   const r = useResource(
     useCallback(async () => {
-      const [scenarios, firstHistory, firstNotes, privacy, tutorPrivacy] = await Promise.all([
-        service.scenarios(), service.chats(), service.notes(), service.privacy(),
-        service.privacyPreferences?.() ?? Promise.resolve(null),
+      const [scenarios, history, notes, tutorPrivacy, status] = await Promise.all([
+        service.scenarios(), loadTutorPages("chats", service.chats, chatPages), loadTutorPages("notes", service.notes, notePages),
+        service.privacyPreferences ? service.privacyPreferences() : service.privacy().then(saveTutorHistory => ({ saveTutorHistory, useChatsForPersonalization: false, includePersonalDetails: false })),
+        service.status?.().catch(() => undefined),
       ]);
-      const history = firstHistory, notes = firstNotes;
-      for (let page = 1; page < chatPages && history.nextCursor; page++) {
-        const next = await service.chats(history.nextCursor);
-        history.chats = [...history.chats, ...next.chats]; history.nextCursor = next.nextCursor;
-      }
-      for (let page = 1; page < notePages && notes.nextCursor; page++) {
-        const next = await service.notes(notes.nextCursor);
-        notes.notes = [...notes.notes, ...next.notes]; notes.nextCursor = next.nextCursor;
-      }
-      return { ...scenarios, chats: history.chats, notes: notes.notes, nextChatsCursor: history.nextCursor, nextNotesCursor: notes.nextCursor, privacy, tutorPrivacy };
-    }, [service, chatPages, notePages]),
+      return { ...scenarios, status, chats: history.items, notes: notes.items, nextChatsCursor: history.nextCursor, nextNotesCursor: notes.nextCursor, privacy: tutorPrivacy.saveTutorHistory, tutorPrivacy: preview ? null : tutorPrivacy };
+    }, [service, chatPages, notePages, preview]),
   );
   useFocusEffect(
     useCallback(() => {
@@ -145,7 +162,7 @@ function TutorWorkspace({
         "hardwareBackPress",
         () => {
           if (a.busy) return true;
-          if (active) {
+          if (tab === "chat" && active) {
             const close = () => {
               setActive(null);
               setMessage("");
@@ -159,19 +176,24 @@ function TutorWorkspace({
             else close();
             return true;
           }
+          if (message.trim()) {
+            confirmAction("Leave this draft?", "Your unsent text will be discarded.", exit);
+            return true;
+          }
           return false;
         },
       );
       return () => subscription.remove();
-    }, [active, a.busy, message]),
+    }, [active, a.busy, message, tab, exit]),
   );
-  const start = (scenarioId?: string) =>
+  const start = (scenarioId?: string, draft = "") =>
     void a.run(async () => {
+      setFailedText(null);
       const { chat } = await service.createChat(scenarioId);
       setActive(await service.chat(chat.id));
-      setMessage("");
+      setMessage(draft);
       setTopic("");
-      setLearningContext(scenarioId ? { kind: "question" } : initialContext);
+      setLearningContext(scenarioId ? { kind: "question" } : initialContext ?? (tab === "composer" ? learningContext : { kind: "question" }));
       setHintSteps({});
       setLiveHints({});
       setTab("chat");
@@ -179,6 +201,7 @@ function TutorWorkspace({
     }, "");
   const open = (chatId: string) =>
     void a.run(async () => {
+      setFailedText(null);
       setActive(await service.chat(chatId));
       setMessage("");
       setTopic("");
@@ -192,6 +215,7 @@ function TutorWorkspace({
     const text = choice?.label ?? message.trim();
     if (!text) return;
     const current = active;
+    setFailedText(null);
     void a.run(async () => {
       const turn = current.chat.nextTurn;
       const result = await service.send(current.chat.id, text, {
@@ -207,7 +231,14 @@ function TutorWorkspace({
       setMessage("");
       setLearningContext({ kind: "question" });
       await r.refresh();
-    }, "Reply received.");
+    }, "Reply received.").then(ok => { if (!ok) setFailedText(text); });
+  };
+  const regenerate = async (chat: ChatDetail, original: TutorMessage, text: string) => {
+    await service.editMessage(chat.chat.id, original.id, text, chat.chat.version);
+    setActive(await service.chat(chat.chat.id));
+    setHintSteps({});
+    setLiveHints({});
+    await r.refresh();
   };
   const noteEditor = (note?: TutorNote, source?: TutorMessage) =>
     setEditor({
@@ -254,16 +285,22 @@ function TutorWorkspace({
       },
     });
   const changeView = (next: typeof tab) => {
+    if (next === tab) return;
+    const navigate = () => {
+      if (next === "composer") setLearningContext(initialContext ?? { kind: "question" });
+      setSourceMessage(null);
+      setTab(next);
+    };
     if (message.trim())
       confirmAction(
         "Leave this draft?",
         "Your unsent text will be discarded.",
         () => {
           setMessage("");
-          setTab(next);
+          navigate();
         },
       );
-    else setTab(next);
+    else navigate();
   };
   const leave = () =>
     confirmAction(
@@ -281,12 +318,12 @@ function TutorWorkspace({
     <Page
       title="Flo Tutor"
       back={false}
-      footer="navigator"
+      footer={initialContext ? "none" : "navigator"}
       scrollRef={chatScrollRef}
       action={
         composerVisible
           ? {
-              label: a.busy ? "Waiting for Flo…" : "Send",
+              label: a.busy ? "Waiting for Flo…" : failedText === message.trim() ? "Retry send" : "Send",
               onPress: () => send(),
               disabled: a.busy || !message.trim(),
             }
@@ -296,10 +333,11 @@ function TutorWorkspace({
       {preview && <Text style={ui.error}>PREVIEW · These example chats are not saved to your account.</Text>}
       <View style={ui.row}>
         <Button label="Exit" disabled={a.busy} onPress={leave} />
-        {(["chat", "history", "notes"] as const).map((t) => (
+        {(["chat", "scenarios", "composer", "history", "notes", "privacy"] as const).map((t) => (
           <Button
             key={t}
-            label={`${t === tab ? "✓ " : ""}${t}`}
+            label={tabLabels[t]}
+            primary={t === tab}
             disabled={a.busy}
             onPress={() => changeView(t)}
           />
@@ -309,28 +347,30 @@ function TutorWorkspace({
           disabled={a.busy || r.loading}
           onPress={() =>
             void a.run(async () => {
+              setSourceMessage(null);
               if (active) setActive(await service.chat(active.chat.id));
               await r.refresh();
             }, "")
           }
         />
       </View>
+      {r.data?.status?.available === false && <Card>
+        <Heading>Tutor unavailable</Heading>
+        <Copy>Flo cannot reply right now. You can still read saved chats and notes. Tap Refresh to check again.</Copy>
+      </Card>}
       <ActionState action={a} />
       <ResourceState resource={r} />
       {r.error && (
         <Card>
           <Heading>Tutor unavailable</Heading>
           <Copy>
-            Flo is unavailable right now. You can continue ordinary lessons from
-            Learn. Try again later
-            {preview
-              ? "."
-              : ", or exit and explicitly choose interface preview."}
+            Try refreshing Tutor. Your saved conversations will be available when the connection returns.
           </Copy>
         </Card>
       )}
       {r.data && (
         <>
+          {tab === "privacy" && <>
           <View style={ui.row}>
             <Copy>Save future chat history</Copy>
             <Switch
@@ -365,6 +405,7 @@ function TutorWorkspace({
               ? "Preview data disappears on exit regardless of this switch."
               : "Voice recordings remain on your device."}
           </Text>
+          </>}
           {tab === "chat" && (
             <>
               {active ? (
@@ -472,11 +513,15 @@ function TutorWorkspace({
                     setActive(value => value?.chat.id === current.chat.id ? { ...value, messages: [...new Map([...older.messages, ...value.messages].map(item => [item.id, item])).values()], nextCursor: older.nextCursor } : value);
                   }, "")} />}
                   {active.messages.map((m) => (
-                    <Card key={m.id}>
-                      <Text style={ui.small}>
-                        {m.role === "user" ? "YOU" : "FLO"}
-                      </Text>
+                    <View key={m.id} style={[styles.bubble, m.role === "user" ? styles.learnerBubble : styles.floBubble]}>
+                      <View style={ui.row}>
+                        {m.role === "tutor" && <Image accessible={false} source={require("../../assets/fluora-flo-sprout.png")} style={{ width: 24, height: 24 }} />}
+                        <Text style={ui.small}>{m.role === "user" ? "YOU" : "FLO"}</Text>
+                        <Text translate={false} style={ui.small}>{formatUiDate(m.createdAt, language, { timeStyle: "short" })}</Text>
+                      </View>
                       <Copy translate={false}>{m.content}</Copy>
+                      {m.provenance?.source === "local_rules" && <Copy>Rule-based reply</Copy>}
+                      {m.provenance?.source === "llm" && <Copy>AI-generated reply</Copy>}
                       {m.provenance?.source === "seed_example" && <Copy>Example reply</Copy>}
                       {m.provenance?.source === "curated_exercise_hint" && <Copy>Guided exercise hint.</Copy>}
                       {m.feedback && (
@@ -484,7 +529,12 @@ function TutorWorkspace({
                           <Heading>Feedback</Heading>
                           {m.feedback.source && <Copy>{m.feedback.source === "curated_roleplay" ? "Based on the scenario choices." : "Based on your submitted exercise answer."}</Copy>}
                           {!preview && <Button label="Explain feedback" disabled={a.busy} onPress={() => {
-                            setLearningContext({ kind: "explain", messageId: m.id }); setMessage("Explain this feedback.");
+                            const explain = () => {
+                              setLearningContext({ kind: "explain", messageId: m.id });
+                              setMessage("Explain this feedback.");
+                            };
+                            if (message.trim()) confirmAction("Replace your draft?", "Your unsent text will be replaced by a feedback question.", explain);
+                            else explain();
                           }} />}
                           <Copy translate={false}>{m.feedback.summary}</Copy>
                           {m.feedback.explanation && (
@@ -522,6 +572,10 @@ function TutorWorkspace({
                         />
                         {m.role === "user" && m.canEdit !== false && (
                           <>
+                            <Button label="Regenerate reply" disabled={a.busy} onPress={() => confirmAction(
+                              "Regenerate reply?", "Flo will respond again to this message.",
+                              () => void a.run(() => regenerate(active, m, m.content), "Reply updated."),
+                            )} />
                             <Button
                               label="Edit"
                               disabled={a.busy}
@@ -539,18 +593,7 @@ function TutorWorkspace({
                                     },
                                   ],
                                   save: async (v) => {
-                                    await service.editMessage(
-                                      active.chat.id,
-                                      m.id,
-                                      v.message,
-                                      active.chat.version,
-                                    );
-                                    setActive(
-                                      await service.chat(active.chat.id),
-                                    );
-                                    setHintSteps({});
-                                    setLiveHints({});
-                                    await r.refresh();
+                                    await regenerate(active, m, v.message);
                                   },
                                 })
                               }
@@ -583,7 +626,7 @@ function TutorWorkspace({
                           </>
                         )}
                       </View>
-                    </Card>
+                    </View>
                   ))}
                   {active.chat.nextTurn && (
                     <Card>
@@ -596,31 +639,31 @@ function TutorWorkspace({
                       {active.chat.nextTurn.choices.map((choice) => (
                         <Button
                           key={choice.id}
-                          label={choice.label}
+                          label={failedText === choice.label ? (language === "vi" ? "Gửi lại: " : "Retry: ") + choice.label : choice.label}
                           disabled={a.busy}
                           onPress={() => send(choice)}
                         />
                       ))}
                       {!preview && !active.chat.nextTurn.completed && (
                         <>
-                          {(liveHints[active.chat.id] ?? []).map((hint, index) => (
+                          {turnHints.map((hint, index) => (
                             <Copy key={`${active.chat.id}-hint-${index}`}>
-                              Hint {index + 1}: {hint}
+                              Hint {index + 1}: {hint.text}
                             </Copy>
                           ))}
                           <Button
                             label="Next hint"
-                            disabled={a.busy || !service.hint || (hintSteps[active.chat.id] ?? 0) >= 3}
+                            disabled={a.busy || !service.hint || turnHints.at(-1)?.lastStep === true}
                             onPress={() =>
                               void a.run(async () => {
                                 if (!service.hint) return;
-                                const step = (hintSteps[active.chat.id] ?? 0) + 1;
+                                const step = turnHints.length + 1;
                                 const hint = await service.hint(active.chat.id, step);
-                            if (hint.chatVersion !== undefined && hint.chatVersion !== active.chat.version) throw new Error("The conversation changed. Refresh before using another hint.");
-                                setHintSteps((v) => ({ ...v, [active.chat.id]: hint.step }));
+                                if (hint.chatVersion !== undefined && hint.chatVersion !== active.chat.version) throw new Error("The conversation changed. Refresh before using another hint.");
+                                if (hint.step !== step || (hint.turnKey && hint.turnKey !== active.chat.nextTurn?.id)) throw new Error("The conversation changed. Refresh before using another hint.");
                                 setLiveHints((v) => ({
                                   ...v,
-                                  [active.chat.id]: [...(v[active.chat.id] ?? []), hint.text],
+                                  [hintKey]: [...(v[hintKey] ?? []), { text: hint.text, lastStep: hint.lastStep }],
                                 }));
                               }, "Hint ready.")
                             }
@@ -631,11 +674,11 @@ function TutorWorkspace({
                   )}
                   {(!active.chat.nextTurn?.completed || learningContext.kind === "explain") && (
                     <>
-                      {learningContext.kind === "explain" ? <View style={ui.row}><Copy>Feedback attached</Copy><Button label="Remove context" onPress={() => setLearningContext({ kind: "question" })} /></View> : !active.chat.scenarioId && <View style={ui.row}>
+                      {["explain", "exercise", "mistake"].includes(learningContext.kind) ? <View style={ui.row}><Copy>{learningContext.kind === "exercise" ? "Current exercise attached" : learningContext.kind === "mistake" ? "Submitted answer attached" : "Feedback attached"}</Copy><Button label="Remove context" onPress={() => setLearningContext({ kind: "question" })} /></View> : !active.chat.scenarioId && <View style={ui.row}>
                         <Button label={learningContext.kind === "question" ? "✓ General question" : "General question"} onPress={() => setLearningContext({ kind: "question" })} />
                         <Button label={learningContext.kind === "grammar" ? "✓ Grammar question" : "Grammar question"} onPress={() => setLearningContext({ kind: "grammar" })} />
                       </View>}
-                      <TextInput
+                      {!active.chat.scenarioId && <TextInput
                         accessibilityLabel="Prompt context"
                         placeholder="Optional topic to focus your question on"
                         value={topic}
@@ -643,7 +686,7 @@ function TutorWorkspace({
                         maxLength={200}
                         style={ui.input}
                         editable={!a.busy}
-                      />
+                      />}
                       <TextInput
                         accessibilityLabel="Message to Flo"
                         placeholder="Write to Flo…"
@@ -676,6 +719,12 @@ function TutorWorkspace({
                       onPress={() => start()}
                     />
                   </Card>
+
+                </>
+              )}
+            </>
+          )}
+          {tab === "scenarios" && <>
                   <Heading>Role-play scenarios</Heading>
                   {!r.data.scenarios.length && (
                     <Empty text="No scenarios are available yet." />
@@ -691,10 +740,18 @@ function TutorWorkspace({
                       />
                     </Card>
                   ))}
-                </>
-              )}
-            </>
-          )}
+          </>}
+          {tab === "composer" && <Card>
+            <Heading>Build a prompt</Heading>
+            {initialContext ? <Copy>{initialContext.kind === "exercise" ? "Current exercise attached" : "Submitted answer attached"}</Copy> :
+              <View style={ui.row}>
+                <Button label={learningContext.kind === "grammar" ? "✓ Grammar question" : "Grammar question"} onPress={() => setLearningContext({ kind: "grammar" })} />
+                <Button label={learningContext.kind === "question" ? "✓ General question" : "General question"} onPress={() => setLearningContext({ kind: "question" })} />
+              </View>}
+            <TextInput accessibilityLabel="Message to Flo" placeholder="Write to Flo…" value={message} onChangeText={setMessage}
+              multiline editable={!a.busy} maxLength={1000} style={ui.input} />
+            <Button label="Review before sending" disabled={a.busy || !message.trim()} onPress={() => start(undefined, message.trim())} />
+          </Card>}
           {tab === "history" && (
             <>
               <Heading>Your conversations</Heading>
@@ -705,11 +762,12 @@ function TutorWorkspace({
                 disabled={a.busy || (!r.data.chats.length && !active)}
                 onPress={() =>
                   confirmAction(
-                    "Clear all tutor history?",
-                    "All your chats and messages will be removed. Saved notes follow the backend's documented deletion policy.",
+                    language === "vi" ? "Xóa toàn bộ lịch sử Flo Tutor?" : "Clear all tutor history?",
+                    language === "vi" ? "Các cuộc trò chuyện và tin nhắn sẽ bị xóa. Bạn vẫn giữ được ghi chú đã lưu." : "Your chats and messages will be deleted. Your saved notes will be kept.",
                     () =>
                       void a.run(async () => {
                         await service.clearHistory();
+                        setSourceMessage(null);
                         setActive(null);
                         setMessage("");
                         await r.refresh();
@@ -720,8 +778,12 @@ function TutorWorkspace({
               {!r.data.chats.length && (
                 <Empty text="No conversations yet. Start a chat with Flo." />
               )}
-              {r.data.chats.map((c) => (
-                <Card key={c.id}>
+              {r.data.chats.map((c, index, chats) => {
+                const date = c.createdAt && formatUiDate(c.createdAt, language, { dateStyle: "long" });
+                const previous = chats[index - 1]?.createdAt;
+                return <View key={c.id}>
+                  {date && (!previous || date !== formatUiDate(previous, language, { dateStyle: "long" })) && <Heading translate={false}>{date}</Heading>}
+                  <Card>
                   <Heading translate={false}>{c.title}</Heading>
                   <Copy>{c.saveHistory ? "Saved history" : "Temporary conversation"}</Copy>
                   <View style={ui.row}>
@@ -778,13 +840,14 @@ function TutorWorkspace({
                       }
                     />
                   </View>
-                </Card>
-              ))}
+                </Card></View>;
+              })}
             </>
           )}
           {tab === "notes" && (
             <>
               <Heading>Saved learning notes</Heading>
+
               {r.data.nextNotesCursor && <Button label="Load older notes" disabled={r.loading || a.busy} onPress={() => setNotePages(value => value + 1)} />}
               <Button label="Add a note" onPress={() => noteEditor()} />
               {!r.data.notes.length && (
@@ -794,7 +857,19 @@ function TutorWorkspace({
                 <Card key={n.id}>
                   <Heading translate={false}>{n.phrase}</Heading>
                   <Copy translate={false}>{n.pattern}</Copy>
-                  {n.sourceChanged && <Copy>Original reply has changed. Your saved note is unchanged.</Copy>}
+                  {n.chatId && n.messageId && <Button label="View original message" disabled={a.busy} onPress={() => void a.run(async () => {
+                    setSourceMessage(null);
+                    if (service.noteSource) {
+                      const result = await service.noteSource(n.id);
+                      setSourceMessage({ noteId: n.id, content: result.source.content, changed: result.sourceChanged });
+                    } else {
+                      const source = await readNoteSource(service, n.chatId!, n.messageId!);
+                      setSourceMessage({ noteId: n.id, content: source.content, changed: Boolean(n.sourceChanged) });
+                    }
+                  }, "")} />}
+                  {n.chatId && n.messageId && sourceMessage?.noteId === n.id && <View><Heading>Original message</Heading>
+                    <Copy translate={false}>{sourceMessage.content}</Copy><Button label="Close" onPress={() => setSourceMessage(null)} /></View>}
+                  {(sourceMessage?.noteId === n.id ? sourceMessage.changed : n.sourceChanged) && <Copy>Original reply has changed. Your saved note is unchanged.</Copy>}
                   <Copy translate={!n.personalExample}>{n.personalExample || "No personal example yet."}</Copy>
                   <View style={ui.row}>
                     <Button

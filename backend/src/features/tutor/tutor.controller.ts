@@ -173,6 +173,10 @@ export async function getNote(request: Request, response: Response): Promise<voi
   response.json(await notes.getNote(currentUserId(response), noteId(request)));
 }
 
+export async function getNoteSource(request: Request, response: Response): Promise<void> {
+  response.json(await notes.getNoteSource(currentUserId(response), noteId(request)));
+}
+
 export async function updateNote(request: Request, response: Response): Promise<void> {
   const body = readBody(request.body, ["phrase", "pattern", "personalExample"]);
   requireSomeField(body);

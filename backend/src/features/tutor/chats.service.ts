@@ -80,8 +80,8 @@ export async function purgeExpiredChats(userId: string): Promise<void> {
   });
 }
 
-export async function loadChat(userId: string, chatId: string): Promise<ChatRow> {
-  const chat = await prisma.tutorConversation.findFirst({ where: { id: chatId, userId }, select: chatSelect });
+export async function loadChat(userId: string, chatId: string, db: Prisma.TransactionClient = prisma): Promise<ChatRow> {
+  const chat = await db.tutorConversation.findFirst({ where: { id: chatId, userId }, select: chatSelect });
   if (!chat) throw chatNotFound();
   return chat;
 }
@@ -142,22 +142,25 @@ export async function listChats(userId: string, page: PageQuery) {
 
 export async function getChat(userId: string, chatId: string, page: PageQuery) {
   await purgeExpiredChats(userId);
-  const chat = await loadChat(userId, chatId);
-  const rows = await prisma.tutorMessage.findMany({
-    where: { conversationId: chat.id, ...createdBefore(page) },
-    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
-    take: page.limit + 1,
-    select: messageSelect,
-  });
-  const result = toPage(rows, page);
-  const latest = chat.kind === "role_play" ? await prisma.tutorMessage.findFirst({
-    where: { conversationId: chat.id, role: "learner" },
-    orderBy: [{ createdAt: "desc" }, { id: "desc" }], select: { id: true },
-  }) : null;
-  return { chat: toChat(chat), messages: result.items.map(row => {
-    const editable = row.role === "learner" && (chat.kind !== "role_play" || row.id === latest?.id);
-    return { ...toMessage(row), canEdit: editable, canDelete: editable };
-  }), nextBefore: result.nextBefore, nextCursor: result.nextCursor };
+  // Page rows, edit permissions and chat revision must describe the same snapshot.
+  return prisma.$transaction(async tx => {
+    const chat = await loadChat(userId, chatId, tx);
+    const rows = await tx.tutorMessage.findMany({
+      where: { conversationId: chat.id, ...createdBefore(page) },
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+      take: page.limit + 1,
+      select: messageSelect,
+    });
+    const result = toPage(rows, page);
+    const latest = chat.kind === "role_play" ? await tx.tutorMessage.findFirst({
+      where: { conversationId: chat.id, role: "learner" },
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }], select: { id: true },
+    }) : null;
+    return { chat: toChat(chat), messages: result.items.map(row => {
+      const editable = row.role === "learner" && (chat.kind !== "role_play" || row.id === latest?.id);
+      return { ...toMessage(row), canEdit: editable, canDelete: editable };
+    }), nextBefore: result.nextBefore, nextCursor: result.nextCursor };
+  }, { isolationLevel: "RepeatableRead" });
 }
 
 export async function updateChat(userId: string, chatId: string, input: { title?: string; saved?: boolean; expectedVersion?: number }) {

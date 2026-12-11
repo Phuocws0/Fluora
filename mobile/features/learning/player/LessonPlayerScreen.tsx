@@ -448,6 +448,9 @@ export function LessonPlayerScreen() {
         </>
         )}
 
+        {isAuthenticated && !offlinePractice && !feedback && <Pressable accessibilityRole="button" style={styles.tryAgainButton}
+          onPress={() => router.push({ pathname: "/tutor-help", params: { exerciseId: exId } })}>
+          <Text style={styles.tryAgainText}>Ask Flo about this exercise</Text></Pressable>}
         {/* Modals */}
         <HintLadderModal
           visible={hintModalVisible}
@@ -467,6 +470,10 @@ export function LessonPlayerScreen() {
         />
 
         <AnswerHistoryModal
+          onExplain={isAuthenticated && !offlinePractice ? answerId => {
+            setHistoryModalVisible(false);
+            router.push({ pathname: "/tutor-help", params: { answerId } });
+          } : undefined}
           visible={historyModalVisible}
           lessonId={lesson.id}
           onClose={() => setHistoryModalVisible(false)}

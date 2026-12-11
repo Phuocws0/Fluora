@@ -4,6 +4,13 @@
 
 - A versionless pending offline reading position now has an explicit, confirmed recovery action on the current online story. Cancel keeps the local record; recovery binds the current content version and server revision before saving. Known stale versions keep their conflict protection. Failed transfers retain the recovered pending record for retry.
 - Regression coverage checks retained local records across serialization/reload, account isolation, unchanged-version recovery, stale-version rejection and the final position through the real HTTP/PostgreSQL adapter. Native upgrade acceptance remains part of #74/#85.
+## 2026-12-08 — #76 Flo Tutor conversation, composer, history and notes
+
+- The composer preserves unsent text when a feedback question would replace it and flags overlong topics. Lesson and feedback entry points retain their target. Android Back closes the active conversation from the chat tab.
+- Sends are serialized per chat on the client. Retrying a committed turn after a lost response reloads the server transcript before clearing the retry key. History and notes deduplicate overlapping pages and stop on a repeated cursor. The chat detail API reads conversation state and the message page in one repeatable-read transaction.
+- Notes can resolve their owned original message directly and show whether it has changed since capture. Clearing history detaches the note while retaining the saved text. The API contract and regression tests cover changed, foreign and detached sources.
+- Backend and mobile typechecks, backend build, 140 unit tests and Android export passed. Android bundled 1646 modules and 117 assets. The HTTP suite uses an isolated PostgreSQL database and a controlled provider gateway for consent, timeout, unavailable-provider, retry, ownership and restart scenarios.
+- Live external inference, keyboard and large-text behavior on a device, and matched Figma/app overlays for the nine primary screens and supporting states remain pending.
 
 ## 2026-12-07 — #73 writing and language tools implementation candidate
 
@@ -264,3 +271,7 @@ The League overview, group challenge, peer review and reward confirmation now co
 Manual refresh after a mutation waits for a read started after the mutation. Concurrent callers share that follow-up. Revoked access clears the view and suppresses queued reads. Notification and discussion pagination retain the first copy of an overlapping row and stop at a repeated cursor. Task and whiteboard deletion confirmations submit the displayed version so a concurrent edit survives a stale confirmation.
 
 Verification on this branch passed 139 unit/render tests, 233 real HTTP checks with PostgreSQL and Mailpit, workspace type checks, backend build and Android bundle export. Native visual and two-device acceptance remain open in the issue inventory.
+
+### Issue #76 integration on 2026-12-08
+
+Tutor entry actions route to chat, scenarios or the prompt composer. Lessons can attach a specific exercise or submitted answer. Saved notes resolve their source message across history pages with a version check. Native and visual acceptance remains pending.

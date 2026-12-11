@@ -11,9 +11,10 @@ type Props = {
   visible: boolean;
   lessonId: string;
   onClose: () => void;
+  onExplain?: (answerId: string) => void;
 };
 
-export function AnswerHistoryModal({ visible, lessonId, onClose }: Props) {
+export function AnswerHistoryModal({ visible, lessonId, onClose, onExplain }: Props) {
   const [answers, setAnswers] = useState<UserAnswerHistoryItem[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -63,6 +64,9 @@ export function AnswerHistoryModal({ visible, lessonId, onClose }: Props) {
                   key={item.id}
                   style={[styles.answerCard, item.isCorrect ? styles.correctCard : styles.incorrectCard]}
                 >
+                  {!item.isCorrect && onExplain && <Pressable accessibilityRole="button" onPress={() => onExplain(item.id)}>
+                    <Text style={styles.cardIndex}>Explain my mistake</Text>
+                  </Pressable>}
                   <View style={styles.cardHeader}>
                     <Text style={styles.cardIndex}>ATTEMPT {index + 1}</Text>
                     <View style={styles.statusRow}>
