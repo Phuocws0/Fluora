@@ -1,6 +1,6 @@
 import { useLiveResource } from "./useLiveResource";
 import { useCallback, useEffect, useState } from "react";
-import { Pressable, ScrollView, View } from "react-native";
+import { Pressable, ScrollView, useWindowDimensions, View } from "react-native";
 import { community } from "./community.service";
 import type { BoardNote, Task } from "./community.types";
 import {
@@ -37,6 +37,10 @@ export default function BoardScreen({ groupId }: { groupId: string }) {
     ),
   );
   const a = useAction();
+  const { width, fontScale } = useWindowDimensions();
+  const laneWidth = width >= 375 && fontScale <= 1 ? Math.floor((width - 72) / 3) : 250;
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const selected = r.data?.tasks.find(task => task.id === selectedId);
   const [showNotes, setShowNotes] = useState(false);
   const [editor, setEditor] = useState<EditorSpec | null>(null);
   useEffect(() => { if (r.error && !r.data) setEditor(null); }, [r.error, r.data]);
@@ -135,9 +139,9 @@ export default function BoardScreen({ groupId }: { groupId: string }) {
       </View>
       {r.data && (
         <>
-          {!showNotes ? <ScrollView horizontal nestedScrollEnabled contentContainerStyle={{ gap: 12, alignItems: "flex-start" }}>
+          {!showNotes ? <><ScrollView horizontal nestedScrollEnabled contentContainerStyle={{ gap: 12, alignItems: "flex-start" }}>
           {(["todo", "doing", "done"] as const).map((lane) => (
-            <View key={lane} style={{ width: 268, padding: 12, backgroundColor: lane === "done" ? "#eaf8de" : lane === "doing" ? "#eaf4ff" : "#f5f8f4", borderRadius: 16 }}>
+            <View key={lane} style={{ width: laneWidth, padding: 8, backgroundColor: lane === "done" ? "#eaf8de" : lane === "doing" ? "#eaf4ff" : "#f5f8f4", borderRadius: 16 }}>
               <Heading>{laneLabels[lane]}</Heading>
               {!r.data?.tasks.some((t) => t.lane === lane) && (
                 <Empty text="No tasks in this lane." />
@@ -145,14 +149,20 @@ export default function BoardScreen({ groupId }: { groupId: string }) {
               {r.data?.tasks
                 .filter((t) => t.lane === lane)
                 .map((t) => (
-                  <Card key={t.id}>
-                    <Copy translate={false}>{t.title}</Copy>
+                  <Button key={t.id} label={t.title} translateLabel={false}
+                    onPress={() => setSelectedId(selectedId === t.id ? null : t.id)} />
+                ))}
+            </View>
+          ))}
+          </ScrollView>
+          {selected && <Card>
+            <Heading translate={false}>{selected.title}</Heading>
                     <Text style={ui.small}>
-                      By {t.createdBy.displayName ?? "Learner"}
+                      By {selected.createdBy.displayName ?? "Learner"}
                     </Text>
                     <View style={ui.row}>
                       {(["todo", "doing", "done"] as const)
-                        .filter((l) => l !== lane)
+                        .filter((l) => l !== selected.lane)
                         .map((target) => (
                           <Button
                             key={target}
@@ -160,8 +170,8 @@ export default function BoardScreen({ groupId }: { groupId: string }) {
                             disabled={a.busy}
                             onPress={() =>
                               void a.run(async () => {
-                                await community.updateTask(groupId, t.id, {
-                                  lane: target, expectedVersion: t.version,
+                                await community.updateTask(groupId, selected.id, {
+                                  lane: target, expectedVersion: selected.version,
                                 });
                                 await r.refresh();
                               }, "Task moved.")
@@ -173,17 +183,17 @@ export default function BoardScreen({ groupId }: { groupId: string }) {
                         disabled={a.busy}
                         onPress={() =>
                           void a.run(async () => {
-                            await community.updateTask(groupId, t.id, {
-                              order: 0, expectedVersion: t.version,
+                            await community.updateTask(groupId, selected.id, {
+                              order: 0, expectedVersion: selected.version,
                             });
                             await r.refresh();
                           }, "Task order updated.")
                         }
                       />
-                      {t.canEdit && (
-                        <Button label="Rename" onPress={() => taskEditor(t)} />
+                      {selected.canEdit && (
+                        <Button label="Rename" onPress={() => taskEditor(selected)} />
                       )}
-                      {t.canDelete && (
+                      {selected.canDelete && (
                         <Button
                           label="Delete"
                           danger
@@ -191,22 +201,22 @@ export default function BoardScreen({ groupId }: { groupId: string }) {
                           onPress={() =>
                             confirmAction(
                               "Delete task?",
-                              t.title,
+                              selected.title,
                               () =>
                                 void a.run(async () => {
-                                  await community.deleteTask(groupId, t.id);
-                                  await r.refresh();
+                                  try {
+                                    await community.deleteTask(groupId, selected.id, selected.version);
+                                  } finally {
+                                    await r.refresh();
+                                  }
                                 }),
                             )
                           }
                         />
                       )}
                     </View>
-                  </Card>
-                ))}
-            </View>
-          ))}
-          </ScrollView> : <>
+          </Card>}
+          </> : <>
           <Copy>
             Scroll the board. Use Edit / move to change your note's text,
             position or color.
@@ -219,8 +229,8 @@ export default function BoardScreen({ groupId }: { groupId: string }) {
           <ScrollView horizontal nestedScrollEnabled>
             <View
               style={{
-                width: Math.max(moving ? Math.min(4240, moving.x + 500) : 340, ...r.data.notes.map((n) => n.x + 240)),
-                height: Math.max(moving ? Math.min(4200, moving.y + 480) : 200, ...r.data.notes.map((n) => n.y + (noteHeights[n.id] ?? 200) + 12)),
+                width: Math.max(moving ? 4240 : 340, ...r.data.notes.map((n) => n.x + 240)),
+                height: Math.max(moving ? 4200 : 200, ...r.data.notes.map((n) => n.y + (noteHeights[n.id] ?? 200) + 12)),
                 backgroundColor: "#f5f8f4",
                 borderRadius: 12,
               }}
@@ -275,8 +285,11 @@ export default function BoardScreen({ groupId }: { groupId: string }) {
                         n.text,
                         () =>
                           void a.run(async () => {
-                            await community.deleteNote(groupId, n.id);
-                            await r.refresh();
+                            try {
+                              await community.deleteNote(groupId, n.id, n.version);
+                            } finally {
+                              await r.refresh();
+                            }
                           }),
                       )
                     }

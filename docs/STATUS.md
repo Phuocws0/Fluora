@@ -218,7 +218,7 @@ The League screen exposes Friends, Groups, Rewards, Notifications and Peer Revie
 
 Verified in the issue branch: mobile/backend typecheck, backend build, Android bundle export and 61 unit tests. The existing community acceptance suite executed 171 HTTP checks with PostgreSQL 17 and a real local Mailpit, including concurrent changes and backend restart. In the test environment the seed used the same TypeScript module via node --import tsx because the tsx CLI's IPC socket was unavailable. Docker-container restarts were not exercised.
 
-Native sign-off remains pending: capture all 19 Figma/app pairs at 390×844 and 360dp/large type, compare the supporting states, and repeat the cross-client flows on two devices. The baseline API supplies request/profile/quest/redemption references. It does not currently produce a group notification with a specified target contract.
+Native sign-off remains pending: capture all 19 Figma/app pairs at 390×844 and 360dp/large type, compare the supporting states, and repeat the cross-client flows on two devices. The baseline API supplies request/profile/quest/redemption references. The December 8 follow-up adds the group ownership transfer notification.
 
 ## Issue #67 post-merge acceptance follow-up
 
@@ -250,3 +250,17 @@ Grammar now opens the misconceptions section. Session restore requests tool/mode
 ## Issue #74 — story reader and offline progress
 
 The reader provides article, dialogue, reading path, comprehension and reading-shelf flows for published stories. Graded questions submit the original question, option and evidence indices with the content version. Versioned progress writes detect concurrent edits and allow safe retries. Offline packages and pending changes are scoped to the learner. The first-conversation fixture includes downloadable audio. Android cold-start and device layout sign-off remain open.
+
+### Issue #75 integration on 2026-12-08
+
+Reward tiles announce the price in the active language and expose the pending redemption retry to screen readers. The tile stays actionable when the original purchase used the remaining gems. Native and visual acceptance remains pending.
+
+### Issue #75 requirement review on December 8
+
+The League overview, group challenge, peer review and reward confirmation now connect to their downstream screens. Group ownership changes create an actionable notice for the new owner. The reward preview distinguishes a new charge from an unresolved purchase. Board tasks expose their actions on selection, and tap-to-place covers the board coordinate range. See the [requirement-by-requirement review and verification results](qa/issue-75-community-followup.md#december-8-implementation-review). Native device comparisons and final visual acceptance remain open.
+
+### Issue #75 concurrent updates
+
+Manual refresh after a mutation waits for a read started after the mutation. Concurrent callers share that follow-up. Revoked access clears the view and suppresses queued reads. Notification and discussion pagination retain the first copy of an overlapping row and stop at a repeated cursor. Task and whiteboard deletion confirmations submit the displayed version so a concurrent edit survives a stale confirmation.
+
+Verification on this branch passed 139 unit/render tests, 233 real HTTP checks with PostgreSQL and Mailpit, workspace type checks, backend build and Android bundle export. Native visual and two-device acceptance remain open in the issue inventory.

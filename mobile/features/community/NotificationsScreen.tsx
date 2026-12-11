@@ -85,6 +85,7 @@ export default function NotificationsScreen() {
               <View style={ui.row}>
                 {target && <Button label="Open details" onPress={() => {
                   switch (target.kind) {
+                    case "group": return router.push({ pathname: "/community/groups/[groupId]", params: { groupId: target.id } });
                     case "request": return router.push({ pathname: "/community/friends/find", params: { requestId: target.id } });
                     case "profile": return router.push({ pathname: "/community/users/[userId]", params: { userId: target.id } });
                     case "quest": return router.push({ pathname: "/(tabs)/league", params: { questId: target.id } });

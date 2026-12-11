@@ -28,11 +28,11 @@ function LeagueHome() {
   const { language } = useAppLanguage();
   const { fontScale, width } = useWindowDimensions();
   const [scope, setScope] = useState<"league" | "friends">("league");
-  const [detailsVisible, setDetailsVisible] = useState(false);
+  const [showAllRanks, setShowAllRanks] = useState(false);
   const [achievementId, setAchievementId] = useState<string | null>(null);
   const [receipt, setReceipt] = useState<{ title: string; gems: number; balance: number } | null>(null);
   const { questId, section } = useLocalSearchParams<{ questId?: string; section?: string }>();
-  const showSection = (next: "quests" | "achievements") =>
+  const showSection = (next: "quests" | "achievements" | "overview") =>
     router.push({ pathname: "/(tabs)/league", params: { section: next, questId: "" } });
   const action = useAction();
   const resource = useLiveResource(
@@ -103,22 +103,46 @@ function LeagueHome() {
       </Modal>}
     </Page>;
   }
+  if (section === "overview") return <Page title={d ? `${d.league.tier.name} League` : "League"} activeTab="League"
+    action={{ label: "Daily quests", onPress: () => showSection("quests") }}>
+    <ResourceState resource={resource} />
+    {d && <>
+        <Heading>Season ends</Heading><Copy translate={false}>{formatUiDate(d.league.period.endsAt, language, { dateStyle: "medium" })}</Copy>
+        <GardenCard tint={garden.mint}>
+          <Heading>Your rank</Heading>
+          <Copy>#{d.league.rank ?? "—"} · {d.league.weeklyXp.toLocaleString()} XP this week</Copy>
+          {d.league.nextTier && <Copy>{d.league.inPromotionZone ? "Currently in the promotion zone" : "Currently outside the promotion zone"}</Copy>}
+          <Copy>{d.league.nextTier ? `Top ${d.league.rules.cutoff} with weekly XP advance to ${d.league.nextTier.name}` : "You reached the highest league. Keep growing!"}</Copy>
+        </GardenCard>
+
+        {d.league.previousSeason && <Card>
+          <Heading>Previous season</Heading>
+          <Copy>{`Rank ${d.league.previousSeason.rank} · ${d.league.previousSeason.weeklyXp} XP`}</Copy>
+          <Copy>{d.league.previousSeason.promotedTier ? `Promoted to ${d.league.previousSeason.promotedTier.name}` : "Your tier stayed the same."}</Copy>
+        </Card>}
+    </>}
+  </Page>;
   return <Page title="Grow with your community" back={false} eyebrow="GROW TOGETHER" activeTab="League" footer="navigator"
-    action={d ? { label: detailsVisible ? "Hide league details" : "View league details", onPress: () => setDetailsVisible((visible) => !visible) } : undefined}>
+    action={d ? { label: "View league details", onPress: () => showSection("overview") } : undefined}>
     {d ? <>
       <ResourceState resource={resource} />
       <Text style={styles.leagueSubtitle}>{d.league.tier.name.toLocaleUpperCase()} LEAGUE · {daysLeft} {daysLeft === 1 ? "DAY" : "DAYS"} LEFT</Text>
       <View style={styles.rankPill}><Text style={styles.rankPillText}>{currentRank ? (scope === "friends" ? `FRIENDS · YOUR RANK: ${currentRank}` : d.league.nextTier ? `TOP ${d.league.rules.cutoff} ADVANCE · YOUR RANK: ${currentRank}` : `HIGHEST LEAGUE · YOUR RANK: ${currentRank}`) : "No rank yet"}</Text></View>
 
+      <View style={styles.detailControls}>
+        <Button label="League" disabled={scope === "league"} onPress={() => setScope("league")} />
+        <Button label="Friends leaderboard" disabled={scope === "friends"} onPress={() => setScope("friends")} />
+      </View>
       <View style={styles.board}>
         {!d.entries.length && <Empty text="No visible standings yet." />}
-        {d.entries.slice(0, detailsVisible ? d.entries.length : 5).map((row) => <View key={row.user.id} style={[styles.entryRow, row.isCurrentUser && styles.entryCurrent]}>
+        {(showAllRanks ? d.entries : d.entries.slice(0, 5)).map((row) => <View key={row.user.id} style={[styles.entryRow, row.isCurrentUser && styles.entryCurrent]}>
           <Text numberOfLines={1} style={[styles.entryRank, { width: 24 * Math.max(1, fontScale) }]}>{String(row.rank).padStart(2, "0")}</Text>
           <Pressable accessibilityRole="button" disabled={row.isCurrentUser} onPress={() => router.push({ pathname: "/community/users/[userId]", params: { userId: row.user.id } })} style={styles.entryNameButton}>
             <Text numberOfLines={1} style={styles.entryName}>{row.user.displayName ?? "Learner"}{row.isCurrentUser ? " · You" : ""}</Text>
           </Pressable>
           <Text style={styles.entryXp}>{row.weeklyXp.toLocaleString()} XP</Text>
         </View>)}
+        {d.entries.length > 5 && <Button label={showAllRanks ? "Show fewer rankings" : "Show all rankings"} onPress={() => setShowAllRanks(!showAllRanks)} />}
       </View>
 
         <Heading>More ways to grow together</Heading>
@@ -132,27 +156,6 @@ function LeagueHome() {
           <Button label="Peer review" onPress={() => router.push("/community/peer-review")} />
         </View>
 
-      {detailsVisible && <View style={styles.details}>
-        <View style={styles.detailControls}>
-          <Button label={scope === "league" ? "✓ League" : "League"} onPress={() => setScope("league")} disabled={resource.loading} />
-          <Button label={scope === "friends" ? "✓ Friends" : "Friends"} onPress={() => setScope("friends")} disabled={resource.loading} />
-          <Button label="Refresh" onPress={() => void resource.refresh()} disabled={resource.loading || action.busy} />
-        </View>
-        <ActionState action={action} />
-
-        <GardenCard tint={garden.mint}>
-          <Heading>{d.league.tier.name} League</Heading>
-          <Copy>#{d.league.rank ?? "—"} · {d.league.weeklyXp.toLocaleString()} XP this week</Copy>
-          {d.league.nextTier && <Copy>{d.league.inPromotionZone ? "Currently in the promotion zone" : "Currently outside the promotion zone"}</Copy>}
-          <Copy>{d.league.nextTier ? `Top ${d.league.rules.cutoff} with weekly XP advance to ${d.league.nextTier.name}` : "You reached the highest league. Keep growing!"}</Copy>
-        </GardenCard>
-
-        {d.league.previousSeason && <Card>
-          <Heading>Previous season</Heading>
-          <Copy>{`Rank ${d.league.previousSeason.rank} · ${d.league.previousSeason.weeklyXp} XP`}</Copy>
-          <Copy>{d.league.previousSeason.promotedTier ? `Promoted to ${d.league.previousSeason.promotedTier.name}` : "Your tier stayed the same."}</Copy>
-        </Card>}
-      </View>}
     </> : <ResourceState resource={resource} />}
   </Page>;
 }
@@ -171,6 +174,5 @@ const styles = StyleSheet.create({
   entryNameButton: { flex: 1 },
   entryName: { color: garden.ink, fontFamily: font.bold, fontSize: 14, lineHeight: 20 },
   entryXp: { color: garden.forest, fontFamily: font.bold, fontSize: 14, lineHeight: 20 },
-  details: { marginTop: 16, paddingBottom: 20 },
   detailControls: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginVertical: 10 },
 });
