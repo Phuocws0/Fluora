@@ -1,0 +1,90 @@
+{
+  "sourceCommit": "1ef0c2bd6c7e9ddf0cc81590cbf4fff26bca8c31",
+  "device": "Android 15 / API 35, sdk_gphone64_x86_64 emulator",
+  "viewportDp": [
+    390,
+    844
+  ],
+  "fontScale": 1.0,
+  "legacyApk": "fluora-main-3335878.apk",
+  "legacyApkSha256": "fdc30b2d7122444f5fd1e5a5f0d7318d6bda4df6327b44d4b7ef227ae733d267",
+  "storyId": "6fbe0785-6116-4bb8-bff2-821a649e48a9",
+  "storyVersion": 1,
+  "localBeforeUpgrade": {
+    "position": 1,
+    "completed": false,
+    "dirty": true
+  },
+  "serverBeforeUpgrade": {
+    "position": 2,
+    "completed": true,
+    "contentVersion": 1
+  },
+  "cases": [
+    {
+      "id": "111-legacy-pending-process-restart",
+      "result": "pass",
+      "evidence": "legacy-pending-after-restart.png",
+      "steps": "Old standalone APK: download market story as text-only, airplane mode, remove API reverse, save paragraph 2, force-stop, reopen offline; pending local record survives without contentVersion."
+    },
+    {
+      "id": "111-install-upgrade-offline",
+      "result": "pass",
+      "evidence": "upgraded-pending-offline.png",
+      "steps": "adb install -r retained the legacy pending record; cold start with airplane mode and no reverse mapping showed paragraph 2/3."
+    },
+    {
+      "id": "111-explicit-confirm-cancel",
+      "result": "pass",
+      "evidence": "recovery-confirmation.png",
+      "steps": "Cancel preserved the exact versionless record. Confirm then stored paragraph 2/3, completed=false, contentVersion=1 in PostgreSQL; device record became dirty=false."
+    },
+    {
+      "id": "111-versioned-reconnect-sync",
+      "result": "pass",
+      "evidence": "versioned-sync-result.json",
+      "steps": "Saved paragraph 3 offline with contentVersion=1; force-stop retained it; reconnection automatically synchronized it before the manual Sync action was needed."
+    },
+    {
+      "id": "111-known-stale-protection",
+      "result": "pass",
+      "evidence": "known-stale-protected.png",
+      "steps": "Constructed a pending local record at version 2 against current story version 1. Native UI had no legacy rebind action, kept progress controls disabled and left PostgreSQL unchanged at paragraph 3/version 1. Explicit Use current server position + Confirm restored the clean version 1 device record."
+    }
+  ],
+  "apk": "fluora-main-1ef0c2b-x86_64.apk",
+  "apkSha256": "42b5a6058e7bb62bc05a43de303a1a0c66c522bfd82d9aab8593dd15296cc352",
+  "apkBytes": 41475895,
+  "signatureVerified": true,
+  "nativeSmoke": [
+    {
+      "id": "five-tabs",
+      "result": "pass",
+      "evidence": "tab-smoke.json"
+    },
+    {
+      "id": "current-language-confirmation",
+      "result": "pass",
+      "evidence": "confirm-current-language.png"
+    },
+    {
+      "id": "tutor-keyboard-local-rule-reply",
+      "result": "pass",
+      "evidence": "tutor-reply.png"
+    },
+    {
+      "id": "community-native-plus-http-peer",
+      "result": "pass",
+      "evidence": "community-peer.json"
+    },
+    {
+      "id": "vi-360-large-selected-captures",
+      "result": "captured-and-reviewed",
+      "evidence": [
+        "language-vi-360-large.png",
+        "profile-vi-360-large.png"
+      ],
+      "limits": "Selected samples only; no full Figma overlay or all-screen verdict."
+    }
+  ]
+}

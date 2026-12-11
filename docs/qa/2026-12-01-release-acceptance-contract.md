@@ -37,6 +37,14 @@ Issue #66's current emulator acceptance target is **BlueStacks 5.22.296.1002 on 
 | D66-08 | Use an Android 9 / API 28 emulator for issue #66 acceptance. | Product owner selected API 28 in chat on 2026-12-02. API 35 was a prior QA environment, not a requirement. Device selection is superseded by D66-09. |
 | D66-09 | Use the user-provided BlueStacks 5.22.296.1002 instance for the API 28 emulator pass. Record 540×960 px physical at 240 dpi (360×640 dp), and use 585×1266 px (390×844 dp) only as the design-comparison override. | User selected BlueStacks in chat on 2026-12-02; ADB reports Android 9/API 28, model profile SM-G998B, build G998BXXU4BULF. This changes the emulator used for evidence and keeps API 28 as the target. |
 
+### December 11 owner disposition
+
+| ID | Decision | Status and source |
+| --- | --- | --- |
+| D85-01 | End the current device-verification pass at the standalone Android emulator result and close remaining tracking issues at the owner's request. Physical Samsung testing is not required for this pass. | Owner's chat instruction on 2026-12-11: “bỏ qua đi, làm được trên máy ảo rồi thì thôi”, following the instruction to merge and close issues. [Current evidence and limits](2026-12-11-native-acceptance.md). |
+
+This disposition supersedes the physical-phone gate for this pass. Administrative closure does not mark the original exhaustive visual/control checklist complete: unperformed Figma, native capability and iOS cases remain explicitly unverified, and their manifest rows retain their existing status.
+
 ### Switch capability dispositions
 
 | Figma variant | Mapping | Status |
