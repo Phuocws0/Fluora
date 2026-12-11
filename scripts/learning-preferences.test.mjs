@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { ONBOARDING_LEVELS } from "../mobile/features/onboarding/onboarding-levels.ts";
 import { firstUnfinishedLesson } from "../mobile/features/learning/next-lesson.ts";
-import { lessonTextScale, addStudyTime, breakIsDue } from "../mobile/features/profile/learning-preferences.ts";
+import { lessonAudioSource, lessonTextScale, addStudyTime, breakIsDue, createBreakClock } from "../mobile/features/profile/learning-preferences.ts";
 import { ADDITIONAL_COURSES } from "../backend/dist/db/demo-content.js";
 import { demoId } from "../backend/dist/db/seed-demo.js";
 
@@ -57,4 +57,47 @@ test("demo IDs are stable valid UUIDs and do not collapse independent fixtures",
   assert.equal(demoId("same"), demoId("same"));
   assert.notEqual(demoId("same"), demoId("different"));
   assert.match(demoId("same"), /^[a-f\d]{8}-[a-f\d]{4}-5[a-f\d]{3}-[89ab][a-f\d]{3}-[a-f\d]{12}$/);
+});
+
+test("the live countdown accounts for partial foreground ticks, pauses, and resets per account", () => {
+  const clock = createBreakClock();
+  const updates = [];
+  const unsubscribe = clock.subscribe(() => updates.push(clock.remaining("a", 5)));
+  clock.start("a", 5, true, 0);
+  clock.advance(1499, false);
+  assert.equal(clock.remaining("a", 5), 299);
+  clock.advance(60000, true);
+  assert.equal(clock.remaining("a", 5), 299);
+  assert.equal(clock.advance(358501, true), true);
+  assert.equal(clock.remaining("a", 5), 0);
+  assert.equal(clock.remaining("b", 5), 300);
+  clock.start("b", 15, true, 360000);
+  assert.equal(clock.remaining("b", 15), 900);
+  unsubscribe();
+  const count = updates.length;
+  clock.advance(361000, true);
+  assert.equal(updates.length, count);
+  clock.start("b", 0, false, 362000);
+  assert.equal(clock.advance(400000, true), false);
+});
+
+
+test("offline usage counts each completed package and excludes partial and stale transfer counters", async () => {
+  const { completedDownloadBytes } = await import("../mobile/features/practice/download-usage.ts");
+  assert.equal(completedDownloadBytes([]), 0);
+  assert.equal(completedDownloadBytes([
+    { status: "completed", bytes: 900 }, { status: "completed", bytes: 100 },
+    { status: "failed", bytes: 500 }, { status: "downloading", bytes: 200 },
+    { status: "cancelled", bytes: 50 }, { status: "queued", bytes: 10 },
+  ]), 1000);
+});
+
+test("data saver defers each remote prompt until requested and keeps local media available", () => {
+  const url = "https://example.test/prompt.mp3";
+  assert.equal(lessonAudioSource(url, true, null), null);
+  assert.equal(lessonAudioSource(url, true, url), url);
+  assert.equal(lessonAudioSource(url + "?next", true, url), null);
+  assert.equal(lessonAudioSource(url, false, null), url);
+  assert.equal(lessonAudioSource("file:///lesson.mp3", true, null), "file:///lesson.mp3");
+  assert.equal(lessonAudioSource(null, true, url), null);
 });

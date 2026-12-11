@@ -386,7 +386,7 @@ export function LessonPlayerScreen() {
           {offlinePractice && <View style={[styles.errorBanner, styles.offlineErrorBanner]}><Text style={[styles.errorText, styles.offlineErrorText]}>OFFLINE PRACTICE · Answers aren't graded or submitted. XP isn't earned.</Text><Pressable accessibilityRole="button" style={styles.offlineReconnect} onPress={() => { setFeedback(null); if (preferOffline) setPreferOffline(false); else void refresh(); }}><Text style={styles.hintButtonText}>Reconnect to submit answers and earn XP.</Text></Pressable></View>}
 
           {/* Exercise Mode Renderers */}
-          {["listening_choice", "transcript_gap", "dictation"].includes(exType) && <LessonAudioPrompt content={currentExercise.content} prompt={currentExercise.prompt} exerciseType={exType} />}
+          {["listening_choice", "transcript_gap", "dictation"].includes(exType) && <LessonAudioPrompt key={currentExercise.id} content={currentExercise.content} prompt={currentExercise.prompt} exerciseType={exType} />}
           {(exType === "multiple_choice" || exType === "listening_choice") && (
             <ChoiceExercise
               options={currentExercise.options}

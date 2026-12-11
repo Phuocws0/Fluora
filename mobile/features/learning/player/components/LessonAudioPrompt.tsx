@@ -8,6 +8,7 @@ import { useSpeechPrompt } from "../../audio/useSpeechPrompt";
 import { WaveformVisualizer } from "../../components/WaveformVisualizer";
 import { Button, s } from "../../../practice/practice-ui";
 import { LocalizedPressable as Pressable } from "../../../i18n/i18n";
+import { lessonAudioSource } from "../../../profile/learning-preferences";
 import { useAuth } from "../../../auth/AuthContext";
 import { captionsAllowedFor, formatAudioTime } from "../lesson-player-state";
 function contentObject(value: unknown): Record<string, unknown> { return value && typeof value === "object" ? value as Record<string, unknown> : {}; }
@@ -23,7 +24,10 @@ export function LessonAudioPrompt({ content, prompt, exerciseType }: { content: 
   const transcript = typeof data.transcript === "string" && data.transcript.trim() ? data.transcript.replace(/_+/g, "…") : null;
   const canShowTranscript = exerciseType === "listening_choice" && transcript !== null;
   const source = typeof data.audioUrl === "string" ? data.audioUrl : null;
-  const player = useAudioPlayer(source), status = useAudioPlayerStatus(player);
+  const [requested, setRequested] = useState<string | null>(null);
+  const playable = lessonAudioSource(source, settings?.lowBandwidth, requested);
+  const deferred = Boolean(source && !playable);
+  const player = useAudioPlayer(playable), status = useAudioPlayerStatus(player);
   const duration = Number.isFinite(status.duration) ? status.duration : 0;
   const progress = duration > 0 ? Math.min(1, Math.max(0, status.currentTime / duration)) : 0;
   const { speak, stop, isSpeaking } = useSpeechPrompt();
@@ -33,14 +37,14 @@ export function LessonAudioPrompt({ content, prompt, exerciseType }: { content: 
   }, [player, source, stop]);
   useStopOnInactive(stopPlayback);
   return <View style={{ marginVertical: 10 }}>
-    <Button label={status.playing || isSpeaking ? "Pause audio" : "Listen to prompt"} onPress={() => {
+    {deferred ? <Button label="Load lesson audio" onPress={() => setRequested(source)} /> : <Button label={status.playing || isSpeaking ? "Pause audio" : "Listen to prompt"} onPress={() => {
       if (source) { if (status.playing) player.pause(); else { if (status.didJustFinish) void player.seekTo(0); player.play(); } }
       else if (isSpeaking) stop(); else speak(promptAudioText(content, prompt));
-    }} />
+    }} />}
     <View style={styles.waveform}>
       <WaveformVisualizer active={status.playing || isSpeaking} meteringLevel={status.playing ? 0.75 : 0.15} barCount={20} height={48} />
     </View>
-    {source && <View style={styles.progressArea}>
+    {source && !deferred && <View style={styles.progressArea}>
       <Text style={s.caption}>{formatAudioTime(status.currentTime)} / {formatAudioTime(duration)}</Text>
       <Pressable
         accessibilityRole="adjustable"
@@ -59,7 +63,7 @@ export function LessonAudioPrompt({ content, prompt, exerciseType }: { content: 
       </Pressable>
     </View>}
     {!source && <Text style={s.caption}>This lesson provides a text prompt. Playback uses your installed device voice.</Text>}
-    {settings?.captions && captionsAllowedFor(exerciseType) && <Text accessibilityLabel="Audio captions" style={s.body}>Captions: {promptAudioText(content, prompt)}</Text>}
+    {(settings?.captions || deferred) && captionsAllowedFor(exerciseType) && <Text accessibilityLabel="Audio captions" style={s.body}>Captions: {promptAudioText(content, prompt)}</Text>}
     {canShowTranscript && <Button label="View transcript" accessibilityLabel="View transcript" onPress={() => setTranscriptVisible(true)} />}
     <Modal animationType="fade" transparent visible={transcriptVisible} onRequestClose={() => setTranscriptVisible(false)}>
       <View style={styles.overlay}>

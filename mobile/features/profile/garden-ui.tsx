@@ -1,5 +1,5 @@
 import { useRouter } from "expo-router";
-import type { ReactNode, RefObject } from "react";
+import { Fragment, type ReactNode, type RefObject } from "react";
 import { ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View, type ScrollViewInstance } from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { GardenButton, type GardenAction } from "../shared/GardenButton";
@@ -13,13 +13,13 @@ export { GardenButton, font, garden };
 
 export function ProfileAuthGate({ children, inTab = false }: { children: ReactNode; inTab?: boolean }) {
   const router = useRouter();
-  const { isAuthenticated, isLoading } = useAuth();
+  const { isAuthenticated, isLoading, user } = useAuth();
   if (isLoading) return <SafeAreaView style={styles.loading}><ActivityIndicator color={garden.forest} /></SafeAreaView>;
   if (!isAuthenticated) return <Page title="Welcome back" back={false} footer={inTab ? "navigator" : "local"} action={inTab ? undefined : { label: "Sign in", onPress: () => router.push("/(auth)/login") }}>
     <GardenSubtitle>Sign in to open your profile and settings.</GardenSubtitle>
     {inTab && <GardenButton label="Sign in" onPress={() => router.push("/(auth)/login")} />}
   </Page>;
-  return <>{children}</>;
+  return <Fragment key={user?.id}>{children}</Fragment>;
 }
 
 export function Page({ title, children, back = true, onBack, eyebrow = "YOUR PERSONAL SPACE", action, footer = "local", activeTab = "Profile", scrollRef, translateTitle = true, titleColor = garden.ink, titleBottomSpacing = gardenSpace.small }: {
