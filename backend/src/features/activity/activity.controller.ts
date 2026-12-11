@@ -42,9 +42,11 @@ export function answer(request: Request, response: Response) {
   const exerciseId = id(request.params.exerciseId, response);
   if (!exerciseId) return;
   const body = object(request.body);
-  const parsed = body && Object.keys(body).length === 1 ? activity.parseAnswer(body.answer) : null;
+  const validMutationId = body?.clientMutationId === undefined || (typeof body.clientMutationId === "string" && uuid.test(body.clientMutationId));
+  const validKeys = body && (Object.keys(body).length === 1 || (Object.keys(body).length === 2 && "clientMutationId" in body));
+  const parsed = validKeys && validMutationId ? activity.parseAnswer(body.answer) : null;
   if (!parsed) { error(response, 400, "VALIDATION_ERROR", "Provide an answer matching the exercise mode; raw audio is not accepted."); return; }
-  return run(response, () => activity.submitAnswer(currentUserId(response), exerciseId, parsed), 201);
+  return run(response, () => activity.submitAnswer(currentUserId(response), exerciseId, parsed, body?.clientMutationId as string | undefined), 201);
 }
 export function answers(request: Request, response: Response) {
   const lessonId = id(request.params.lessonId, response);

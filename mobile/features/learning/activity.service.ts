@@ -49,8 +49,10 @@ export async function getLessonAnswers(lessonId: string): Promise<LessonAnswersR
 export async function submitExerciseAnswer(
   exerciseId: string,
   answer: ExerciseAnswerPayload,
+  clientMutationId?: string,
+  signal?: AbortSignal,
 ): Promise<ExerciseAnswerResult> {
-  return postJson<ExerciseAnswerResult>(`/exercises/${exerciseId}/answers`, { answer });
+  return postJson<ExerciseAnswerResult>(`/exercises/${exerciseId}/answers`, { answer, ...(clientMutationId ? { clientMutationId } : {}) }, undefined, undefined, signal);
 }
 
 export async function getExerciseHint(
@@ -60,8 +62,8 @@ export async function getExerciseHint(
   return getJson<ExerciseHintResult>(`/exercises/${exerciseId}/hints?step=${step}`);
 }
 
-export async function completeLesson(lessonId: string): Promise<LessonCompletionResult> {
-  return postJson<LessonCompletionResult>(`/lessons/${lessonId}/complete`, {});
+export async function completeLesson(lessonId: string, signal?: AbortSignal): Promise<LessonCompletionResult> {
+  return postJson<LessonCompletionResult>(`/lessons/${lessonId}/complete`, {}, undefined, undefined, signal);
 }
 
 export async function getSkillBaseline(): Promise<SkillBaselineResult> {

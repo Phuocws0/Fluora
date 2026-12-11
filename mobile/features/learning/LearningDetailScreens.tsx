@@ -1,5 +1,5 @@
 import { LearningText as Text } from "../../components/LearningText";
-import { useLocalSearchParams, useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter, type Href } from "expo-router";
 import { ActivityIndicator, Image, StyleSheet, View, useWindowDimensions } from "react-native";
 import { ContentState } from "../../components/ContentState";
 import { LearningCard } from "../../components/LearningCard";
@@ -71,7 +71,7 @@ export function CourseScreen() {
       <View style={styles.levelLabels}>{levels.map(level => <Text key={level} style={styles.levelLabel}>{level}</Text>)}</View>
       {course.learningPaths.length > 0 && <SectionTitle>Learning paths</SectionTitle>}
       {course.learningPaths.map(path => <LearningCard key={path.id} title={path.title} subtitle={path.careerGoal} translateContent={false}
-        onPress={() => router.push({ pathname: "/learning-paths/[pathId]", params: { pathId: path.id } })} />)}
+        onPress={() => router.push({ pathname: "/learning-paths/[pathId]", params: { pathId: path.id } } as unknown as Href)} />)}
       <CourseSelection key={course.id} courseId={course.id} defaultPathId={course.learningPaths[0]?.id} />
     </> : !loading && !error ? <ContentState title="Course not found" message="This course may have been removed or is no longer published." /> : null}
   </Page>;

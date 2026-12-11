@@ -87,6 +87,7 @@ export const ui = StyleSheet.create({
 });
 export function Button({
   label,
+  accessibilityLabel,
   onPress,
   disabled,
   danger,
@@ -94,6 +95,7 @@ export function Button({
   translateLabel = true,
 }: {
   label: string;
+  accessibilityLabel?: string;
   onPress: () => void;
   disabled?: boolean;
   danger?: boolean;
@@ -103,6 +105,7 @@ export function Button({
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
       accessibilityState={{ disabled: !!disabled }}
       disabled={disabled}
       onPress={onPress}

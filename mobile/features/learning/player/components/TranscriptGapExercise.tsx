@@ -8,6 +8,7 @@ type Props = {
   text: string;
   onChange: (text: string) => void;
   disabled?: boolean;
+  result?: { isCorrect: boolean } | null;
 };
 
 function parseTranscript(content: unknown): string {
@@ -18,7 +19,7 @@ function parseTranscript(content: unknown): string {
   return "";
 }
 
-export function TranscriptGapExercise({ content, mode = "transcript_gap", text, onChange, disabled = false }: Props) {
+export function TranscriptGapExercise({ content, mode = "transcript_gap", text, onChange, disabled = false, result = null }: Props) {
   const transcript = parseTranscript(content);
 
   return (
@@ -40,7 +41,8 @@ export function TranscriptGapExercise({ content, mode = "transcript_gap", text, 
         multiline={mode === "dictation"}
         placeholder={mode === "dictation" ? "Type the sentence you hear…" : "Type the missing word here…"}
         placeholderTextColor="#8d9d94"
-        style={[styles.input, disabled && styles.disabled]}
+        accessibilityState={{ disabled, selected: result?.isCorrect }}
+        style={[styles.input, result && (result.isCorrect ? styles.inputCorrect : styles.inputIncorrect), disabled && styles.disabled]}
         value={text}
       />
     </View>
@@ -91,6 +93,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 12,
   },
+  inputCorrect: { borderColor: "#236c19", backgroundColor: "#eaf8de" },
+  inputIncorrect: { borderColor: "#c94738", backgroundColor: "#fff0ed" },
   disabled: {
     backgroundColor: "#f5f8f4",
     opacity: 0.6,

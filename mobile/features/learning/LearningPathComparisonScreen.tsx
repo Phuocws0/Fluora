@@ -1,5 +1,5 @@
 import { LearningText as Text } from "../../components/LearningText";
-import { useLocalSearchParams, useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter, type Href } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, StyleSheet, View } from "react-native";
 import { ContentState } from "../../components/ContentState";
@@ -84,7 +84,7 @@ export function LearningPathComparisonScreen() {
     try {
       await selectCourse(path.course.id, path.id, token);
       if (session.current === token) {
-        const syllabus = { pathname: "/learning-paths/[pathId]" as const, params: { pathId: path.id } };
+        const syllabus = { pathname: "/learning-paths/[pathId]" as const, params: { pathId: path.id } } as unknown as Href;
         if (pathId === path.id) router.dismissTo(syllabus);
         else router.replace(syllabus);
       }
@@ -135,7 +135,7 @@ export function LearningPathComparisonScreen() {
                     <Text style={styles.comparisonItem} translate={false}>{path.outcomes[0]}</Text></>}
                   <View style={styles.actions}>
                     <Pressable accessibilityRole="button" disabled={!!saving} style={styles.syllabusLink}
-                      onPress={() => router.push({ pathname: "/learning-paths/[pathId]", params: { pathId: path.id } })}>
+                      onPress={() => router.push({ pathname: "/learning-paths/[pathId]", params: { pathId: path.id } } as unknown as Href)}>
                       <Text style={styles.linkLabel}>View syllabus</Text>
                     </Pressable>
                   </View>

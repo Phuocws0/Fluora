@@ -1,16 +1,14 @@
 import { LearningText as Text } from "../../../../components/LearningText";
 import { Ionicons } from "@expo/vector-icons";
-import { useCallback, useEffect, useRef, useState } from "react";
-import { AppState, StyleSheet, View } from "react-native";
-import { useFocusEffect } from "expo-router";
+import { useCallback, useEffect, useState } from "react";
+import { Linking, StyleSheet, View } from "react-native";
 import { useAudioPlayer, useAudioPlayerStatus } from "expo-audio";
 import { useSpeechPrompt } from "../../audio/useSpeechPrompt";
 import { useAudioRecorderStudio } from "../../audio/useAudioRecorderStudio";
+import { useStopOnInactive } from "../../audio/useStopOnInactive";
 import { WaveformVisualizer } from "../../components/WaveformVisualizer";
-import {
-  LocalizedAlert as Alert,
-  LocalizedPressable as Pressable,
-} from "../../../i18n/i18n";
+import { LocalizedPressable as Pressable, translateCopy, useAppLanguage } from "../../../i18n/i18n";
+import { formatAudioTime, formatRecordingTime } from "../lesson-player-state";
 
 type Props = {
   content: unknown;
@@ -49,6 +47,7 @@ export function SpeakingExercise({
 }: Props) {
   const suggestedPhrase = parseSuggestedPhrase(content);
   const targetPhrase = suggestedPhrase || prompt;
+  const { language } = useAppLanguage();
 
   const deviceSpeech = useSpeechPrompt();
   const { speak, stop: stopSpeech, isSpeaking } = modelAudio ?? deviceSpeech;
@@ -56,49 +55,28 @@ export function SpeakingExercise({
     isRecording,
     recordingUri,
     meteringLevel,
+    durationMillis,
+    lastDurationMillis,
+    phase,
+    error: recordingError,
+    permissionCanAskAgain,
     startRecording,
     stopRecording,
-    durationMillis,
   } = useAudioRecorderStudio();
 
-  const [hasRecorded, setHasRecorded] = useState(Boolean(transcript));
+  const [hasRecorded, setHasRecorded] = useState(false);
   const [togglingRecording, setTogglingRecording] = useState(false);
-  const recordingLock = useRef(false);
   const player = useAudioPlayer(recordingUri);
-  const playback = useAudioPlayerStatus(player);
-  useEffect(() => {
-    if (disabled) {
-      player.pause();
-      stopSpeech();
-    }
-  }, [disabled, player, stopSpeech]);
-  useEffect(() => {
-    onRecordingReady?.(recordingUri);
-  }, [recordingUri, onRecordingReady]);
-  useEffect(() => {
-    onRecordingBusy?.(isRecording || togglingRecording);
-  }, [isRecording, togglingRecording, onRecordingBusy]);
-  useFocusEffect(
-    useCallback(
-      () => () => {
-        try {
-          player.pause();
-        } catch {
-          /* Native player may be released. */
-        }
-      },
-      [player],
-    ),
-  );
-  useEffect(() => {
-    const subscription = AppState.addEventListener("change", (value) => {
-      if (value !== "active") player.pause();
-    });
-    return () => subscription.remove();
-  }, [player]);
+  const playbackStatus = useAudioPlayerStatus(player);
+  const stopPlayback = useCallback(() => {
+    stopSpeech();
+    player.pause();
+  }, [player, stopSpeech]);
+  useStopOnInactive(stopPlayback);
+  useEffect(() => onRecordingReady?.(recordingUri), [onRecordingReady, recordingUri]);
+  useEffect(() => onRecordingBusy?.(isRecording || togglingRecording), [isRecording, onRecordingBusy, togglingRecording]);
 
   const handleListenPrompt = () => {
-    if (isRecording || togglingRecording) return;
     if (isSpeaking) {
       stopSpeech();
     } else {
@@ -107,59 +85,39 @@ export function SpeakingExercise({
   };
 
   const handleToggleRecord = async () => {
-    if (disabled || recordingLock.current) return;
-    recordingLock.current = true;
+    if (disabled || togglingRecording) return;
     setTogglingRecording(true);
     try {
       if (isRecording) {
         const uri = await stopRecording();
-        if (!uri)
-          throw new Error("No recording was captured. Please record again.");
-        setHasRecorded(true);
+        setHasRecorded(Boolean(uri));
         // Pronunciation is self-assessed in this local demo, not inferred from audio.
-        onChange({ transcript: targetPhrase, score: 0 });
+        onChange({ transcript: "", score: 0 });
       } else {
-        stopSpeech();
-        player.pause();
         onChange({ transcript: "", score: 0 });
         setHasRecorded(false);
         await startRecording();
       }
-    } catch (cause) {
-      Alert.alert(
-        "Microphone Required",
-        cause instanceof Error ? cause.message : "Could not record audio.",
-      );
+    } catch {
+      setHasRecorded(false);
     } finally {
-      recordingLock.current = false;
       setTogglingRecording(false);
     }
   };
 
   const handleSelectScore = (newScore: number) => {
-    if (
-      disabled ||
-      isRecording ||
-      togglingRecording ||
-      (requireRecording && !recordingUri)
-    )
-      return;
-    onChange({ transcript: targetPhrase, score: newScore });
-    setHasRecorded(true);
+    if (disabled || isRecording || togglingRecording || !hasRecorded || (requireRecording && !recordingUri) || !recordingUri) return;
+    onChange({ transcript: "", score: newScore });
   };
 
-  const handlePlayRecording = async () => {
+  const handlePlayRecording = () => {
     if (player && recordingUri) {
-      try {
-        stopSpeech();
-        await player.seekTo(0);
-        player.play();
-      } catch {
-        Alert.alert(
-          "Playback unavailable",
-          "Could not play this recording. Try recording again.",
-        );
+      if (playbackStatus.playing) {
+        player.pause();
+        return;
       }
+      player.seekTo(0);
+      player.play();
     }
   };
 
@@ -172,32 +130,21 @@ export function SpeakingExercise({
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Listen to pronunciation"
-            disabled={isRecording || togglingRecording}
             onPress={handleListenPrompt}
-            style={[
-              styles.speakerButton,
-              isSpeaking && styles.speakerButtonActive,
-            ]}
+            style={[styles.speakerButton, isSpeaking && styles.speakerButtonActive]}
           >
             <Ionicons
               name={isSpeaking ? "volume-high" : "volume-medium-outline"}
               size={18}
               color={isSpeaking ? "#ffffff" : "#236c19"}
             />
-            <Text
-              style={[
-                styles.speakerText,
-                isSpeaking && styles.speakerTextActive,
-              ]}
-            >
+            <Text style={[styles.speakerText, isSpeaking && styles.speakerTextActive]}>
               {isSpeaking ? "Speaking…" : "Listen"}
             </Text>
           </Pressable>
         </View>
 
-        <Text style={styles.phraseText} translate={false}>
-          {targetPhrase}
-        </Text>
+        <Text style={styles.phraseText} translate={false}>{targetPhrase}</Text>
         <Text style={styles.deviceNotice}>
           🔒 On-device recording. Your voice sample never leaves your phone.
         </Text>
@@ -207,21 +154,25 @@ export function SpeakingExercise({
       <View style={styles.studioCard}>
         <Text style={styles.studioTitle}>Recording Studio</Text>
 
-        <WaveformVisualizer
-          active={isRecording}
-          meteringLevel={meteringLevel}
-        />
-        <Text style={styles.scorecardSubtitle}>
-          Live microphone level · {Math.floor(durationMillis / 1000)} seconds
-          recorded. This is not a phoneme accuracy measurement.
-        </Text>
+        <WaveformVisualizer active={isRecording} meteringLevel={meteringLevel} />
+        <Text style={styles.recordingStatus}>{isRecording ? `${translateCopy("Recording", language)} ${formatRecordingTime(durationMillis ?? 0)}` : recordingUri ? `${translateCopy("Recording", language)} ${formatAudioTime(playbackStatus.duration > 0 ? playbackStatus.duration : lastDurationMillis / 1000)}` : "No recording yet"}</Text>
+        {recordingError ? <Text accessibilityRole="alert" style={styles.recordingError}>{recordingError}</Text> : null}
+        {phase === "denied" ? (
+          permissionCanAskAgain ? (
+            <Pressable accessibilityRole="button" onPress={() => void startRecording()} style={styles.permissionAction}>
+              <Text style={styles.permissionActionText}>Try again</Text>
+            </Pressable>
+          ) : (
+            <Pressable accessibilityRole="button" onPress={() => void Linking.openSettings()} style={styles.permissionAction}>
+              <Text style={styles.permissionActionText}>Open Settings</Text>
+            </Pressable>
+          )
+        ) : null}
 
         <View style={styles.recordControls}>
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={
-              isRecording ? "Stop recording" : "Record your voice"
-            }
+            accessibilityLabel={isRecording ? "Stop recording" : "Record your voice"}
             disabled={disabled || togglingRecording}
             onPress={() => void handleToggleRecord()}
             style={[
@@ -243,81 +194,28 @@ export function SpeakingExercise({
           {recordingUri && !isRecording ? (
             <Pressable
               accessibilityRole="button"
-              onPress={() => void handlePlayRecording()}
+              accessibilityLabel={playbackStatus.playing ? "Pause my recording" : "Play back my recording"}
+              onPress={handlePlayRecording}
               style={styles.playbackButton}
             >
-              <Ionicons name="play-outline" size={16} color="#236c19" />
-              <Text style={styles.playbackText}>Play back my recording</Text>
+              <Ionicons name={playbackStatus.playing ? "pause-outline" : "play-outline"} size={16} color="#236c19" />
+              <Text style={styles.playbackText}>{playbackStatus.playing ? "Pause my recording" : "Play back my recording"}</Text>
             </Pressable>
           ) : null}
-          {recordingUri && !isRecording && (
-            <>
-              <Text style={styles.scorecardSubtitle}>
-                {playback.isLoaded
-                  ? `${playback.currentTime.toFixed(1)} / ${playback.duration.toFixed(1)} seconds`
-                  : "Loading your recording…"}
-              </Text>
-              <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-                <Pressable
-                  accessibilityRole="button"
-                  onPress={() => player.pause()}
-                  style={styles.playbackButton}
-                >
-                  <Text style={styles.playbackText}>Pause</Text>
-                </Pressable>
-                <Pressable
-                  accessibilityRole="button"
-                  disabled={!playback.isLoaded || !playback.duration}
-                  onPress={() =>
-                    void player
-                      .seekTo(Math.max(0, playback.currentTime - 5))
-                      .catch(() =>
-                        Alert.alert(
-                          "Seek unavailable",
-                          "Try replaying the recording.",
-                        ),
-                      )
-                  }
-                  style={styles.playbackButton}
-                >
-                  <Text style={styles.playbackText}>Back 5 seconds</Text>
-                </Pressable>
-                <Pressable
-                  accessibilityRole="button"
-                  disabled={!playback.isLoaded || !playback.duration}
-                  onPress={() =>
-                    void player
-                      .seekTo(
-                        Math.min(playback.duration, playback.currentTime + 5),
-                      )
-                      .catch(() =>
-                        Alert.alert(
-                          "Seek unavailable",
-                          "Try replaying the recording.",
-                        ),
-                      )
-                  }
-                  style={styles.playbackButton}
-                >
-                  <Text style={styles.playbackText}>Forward 5 seconds</Text>
-                </Pressable>
-              </View>
-            </>
-          )}
+          {recordingUri ? <Text style={styles.playbackTime}>{formatAudioTime(playbackStatus.currentTime)} / {formatAudioTime(playbackStatus.duration)}</Text> : null}
         </View>
 
         {/* Speaking Scorecard */}
         <View style={styles.scorecardContainer}>
           <Text style={styles.scorecardHeading}>Speaking Scorecard</Text>
           <Text style={styles.scorecardSubtitle}>
-            Demo self-assessment: listen back and rate your practice. Audio is
-            not automatically scored.
+            Self-assessment: listen back and rate your practice. No automatic score or transcript is produced.
           </Text>
 
           <View style={styles.scoreRow}>
             {[
               { label: "Needs Practice", val: 65, emoji: "🌱" },
-              { label: "Getting There", val: 85, emoji: "🌿" },
+              { label: "Good Accent", val: 85, emoji: "🌿" },
               { label: "Confident", val: 100, emoji: "✨" },
             ].map((item) => {
               const isSelected = hasRecorded && score === item.val;
@@ -325,12 +223,7 @@ export function SpeakingExercise({
                 <Pressable
                   key={item.label}
                   accessibilityRole="button"
-                  disabled={
-                    disabled ||
-                    isRecording ||
-                    togglingRecording ||
-                    (requireRecording && !recordingUri)
-                  }
+                  disabled={disabled || !hasRecorded || !recordingUri}
                   onPress={() => handleSelectScore(item.val)}
                   style={[
                     styles.scoreButton,
@@ -339,21 +232,11 @@ export function SpeakingExercise({
                   ]}
                 >
                   <Text style={styles.scoreEmoji}>{item.emoji}</Text>
-                  <Text
-                    style={[
-                      styles.scoreText,
-                      isSelected && styles.scoreTextSelected,
-                    ]}
-                  >
+                  <Text style={[styles.scoreText, isSelected && styles.scoreTextSelected]}>
                     {item.label}
                   </Text>
-                  <Text
-                    style={[
-                      styles.scorePercent,
-                      isSelected && styles.scorePercentSelected,
-                    ]}
-                  >
-                    Self-rating {item.val}
+                  <Text style={[styles.scorePercent, isSelected && styles.scorePercentSelected]}>
+                    {item.val}%
                   </Text>
                 </Pressable>
               );
@@ -363,14 +246,9 @@ export function SpeakingExercise({
           {hasRecorded ? (
             <View style={styles.resultBox}>
               <Text style={styles.resultTranscript}>
-                Practice phrase (not transcribed): “{transcript || targetPhrase}
-                ”
+                Target phrase (not transcribed): “{targetPhrase}”
               </Text>
-              <Text style={styles.resultScore}>
-                {score
-                  ? `Self-assessed rating: ${score}/100`
-                  : "Listen back, then choose a self-rating."}
-              </Text>
+              {score > 0 ? <Text style={styles.resultScore}>Self-rating: {score}/100</Text> : null}
             </View>
           ) : null}
         </View>
@@ -495,6 +373,11 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: "800",
   },
+  playbackTime: {
+    fontFamily: "Nunito_700Bold",
+    color: "#65766c",
+    fontSize: 12,
+  },
   scorecardContainer: {
     borderTopColor: "#f0f4ee",
     borderTopWidth: 1,
@@ -513,6 +396,10 @@ const styles = StyleSheet.create({
     marginTop: 2,
     marginBottom: 10,
   },
+  recordingStatus: { color: "#65766c", fontSize: 12, textAlign: "center", marginTop: 8 },
+  recordingError: { color: "#a82c20", fontSize: 13, textAlign: "center", marginTop: 8 },
+  permissionAction: { alignSelf: "center", justifyContent: "center", marginTop: 6, minHeight: 44, paddingHorizontal: 12 },
+  permissionActionText: { color: "#236c19", fontFamily: "Nunito_800ExtraBold", fontSize: 13, fontWeight: "800" },
   scoreRow: {
     flexDirection: "row",
     gap: 8,
@@ -530,25 +417,10 @@ const styles = StyleSheet.create({
     backgroundColor: "#eaf8de",
     borderColor: "#236c19",
   },
-  scoreEmoji: {
-    fontFamily: "Nunito_400Regular",
-    fontSize: 18,
-    marginBottom: 2,
-  },
-  scoreText: {
-    fontFamily: "Nunito_700Bold",
-    color: "#20352b",
-    fontSize: 11,
-    fontWeight: "700",
-  },
+  scoreEmoji: { fontFamily: "Nunito_400Regular", fontSize: 18, marginBottom: 2 },
+  scoreText: { fontFamily: "Nunito_700Bold", color: "#20352b", fontSize: 11, fontWeight: "700" },
   scoreTextSelected: { color: "#236c19", fontWeight: "800" },
-  scorePercent: {
-    fontFamily: "Nunito_700Bold",
-    color: "#65766c",
-    fontSize: 10,
-    fontWeight: "700",
-    marginTop: 2,
-  },
+  scorePercent: { fontFamily: "Nunito_700Bold", color: "#65766c", fontSize: 10, fontWeight: "700", marginTop: 2 },
   scorePercentSelected: { color: "#236c19", fontWeight: "800" },
   resultBox: {
     backgroundColor: "#eaf8de",
@@ -556,18 +428,7 @@ const styles = StyleSheet.create({
     marginTop: 10,
     padding: 10,
   },
-  resultTranscript: {
-    fontFamily: "Nunito_400Regular",
-    color: "#20352b",
-    fontSize: 12,
-    lineHeight: 17,
-  },
-  resultScore: {
-    fontFamily: "Nunito_800ExtraBold",
-    color: "#236c19",
-    fontSize: 11,
-    fontWeight: "800",
-    marginTop: 4,
-  },
+  resultTranscript: { fontFamily: "Nunito_400Regular", color: "#20352b", fontSize: 12, lineHeight: 17 },
+  resultScore: { fontFamily: "Nunito_800ExtraBold", color: "#236c19", fontSize: 11, fontWeight: "800", marginTop: 4 },
   disabled: { opacity: 0.6 },
 });

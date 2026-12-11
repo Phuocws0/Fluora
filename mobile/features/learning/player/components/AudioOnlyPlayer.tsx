@@ -2,6 +2,7 @@ import { LearningText as Text } from "../../../../components/LearningText";
 import { Ionicons } from "@expo/vector-icons";
 import { useEffect, useState } from "react";
 import { StyleSheet, View } from "react-native";
+import { useStopOnInactive } from "../../audio/useStopOnInactive";
 import { useSpeechPrompt } from "../../audio/useSpeechPrompt";
 import { WaveformVisualizer } from "../../components/WaveformVisualizer";
 import { useAuth } from "../../../auth/AuthContext";
@@ -9,13 +10,15 @@ import { LocalizedPressable as Pressable } from "../../../i18n/i18n";
 
 type Props = {
   promptText: string;
+  captionsAllowed?: boolean;
   onExitAudioOnly: () => void;
 };
 
-export function AudioOnlyPlayer({ promptText, onExitAudioOnly }: Props) {
+export function AudioOnlyPlayer({ promptText, captionsAllowed = true, onExitAudioOnly }: Props) {
   const { settings } = useAuth();
   const steady = Boolean(settings?.reducedMotion || settings?.focusMode);
   const { speak, stop, isSpeaking } = useSpeechPrompt();
+  useStopOnInactive(stop);
   const [metering, setMetering] = useState(0.1);
 
   useEffect(() => {
@@ -48,9 +51,6 @@ export function AudioOnlyPlayer({ promptText, onExitAudioOnly }: Props) {
           <Text style={styles.badgeText}>AUDIO-ONLY MODE</Text>
         </View>
 
-        <Pressable accessibilityRole="button" onPress={onExitAudioOnly} style={styles.exitBtn}>
-          <Text style={styles.exitBtnText}>Standard Mode ›</Text>
-        </Pressable>
       </View>
 
       <Text style={styles.title}>Listen carefully without visual distractions</Text>
@@ -63,32 +63,35 @@ export function AudioOnlyPlayer({ promptText, onExitAudioOnly }: Props) {
           style={[styles.bigPlayButton, isSpeaking && styles.bigPlayButtonActive]}
         >
           <Ionicons
-            name={isSpeaking ? "pause" : "volume-high"}
+            name={isSpeaking ? "pause" : "play"}
             size={44}
-            color={isSpeaking ? "#ffffff" : "#236c19"}
+            color={isSpeaking ? "#ffffff" : "#20352b"}
           />
         </Pressable>
         <Text style={styles.playPromptLabel}>
-          {isSpeaking ? "Tap to pause" : "Tap to listen to prompt"}
+          {isSpeaking ? "Playing… · Tap to pause" : "Paused · Tap to listen to prompt"}
         </Text>
 
         <View style={styles.waveContainer}>
-          <WaveformVisualizer active={isSpeaking} meteringLevel={metering} barCount={24} />
+          <WaveformVisualizer active={isSpeaking} meteringLevel={metering} barCount={24} variant="light" />
         </View>
       </View>
 
-      {settings?.captions && <Text accessibilityLabel="Audio captions" style={styles.note}>Captions: {promptText}</Text>}
+      {settings?.captions && captionsAllowed && <Text accessibilityLabel="Audio captions" style={styles.note}>Captions: {promptText}</Text>}
       <Text style={styles.note}>
         Tune your ears to natural pronunciation and cadence. Once you understand the prompt, use the standard mode to submit your response.
       </Text>
+      <Pressable accessibilityRole="button" accessibilityLabel="Answer in standard mode" onPress={onExitAudioOnly} style={styles.exitBtn}>
+        <Text style={styles.exitBtnText}>Answer in standard mode</Text>
+      </Pressable>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
-    backgroundColor: "#ffffff",
-    borderColor: "#dee8d9",
+    backgroundColor: "#eaf8de",
+    borderColor: "#d6e5d2",
     borderRadius: 20,
     borderWidth: 1.5,
     marginVertical: 14,
@@ -116,10 +119,10 @@ const styles = StyleSheet.create({
     fontWeight: "900",
     letterSpacing: 0.5,
   },
-  exitBtn: { padding: 4 },
+  exitBtn: { alignItems: "center", alignSelf: "stretch", backgroundColor: "#58cc02", borderRadius: 14, justifyContent: "center", minHeight: 48, marginTop: 16, paddingHorizontal: 16, paddingVertical: 12 },
   exitBtnText: {
     fontFamily: "Nunito_800ExtraBold",
-    color: "#236c19",
+    color: "#20352b",
     fontSize: 12,
     fontWeight: "800",
   },
@@ -138,8 +141,8 @@ const styles = StyleSheet.create({
   },
   bigPlayButton: {
     alignItems: "center",
-    backgroundColor: "#eaf8de",
-    borderColor: "#236c19",
+    backgroundColor: "#58cc02",
+    borderColor: "#58cc02",
     borderRadius: 44,
     borderWidth: 2,
     height: 88,
@@ -151,7 +154,7 @@ const styles = StyleSheet.create({
   },
   playPromptLabel: {
     fontFamily: "Nunito_700Bold",
-    color: "#65766c",
+    color: "#236c19",
     fontSize: 13,
     fontWeight: "700",
   },
@@ -161,7 +164,7 @@ const styles = StyleSheet.create({
   },
   note: {
     fontFamily: "Nunito_400Regular",
-    color: "#65766c",
+    color: "#60756a",
     fontSize: 12,
     lineHeight: 18,
     textAlign: "center",

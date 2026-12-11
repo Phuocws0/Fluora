@@ -27,7 +27,11 @@ export function LessonCompletionModal({
 
   return (
     <Modal animationType="fade" transparent visible={visible} onRequestClose={onFinish}>
-      <View style={styles.overlay}>
+      <View
+        style={styles.overlay}
+        accessibilityViewIsModal
+        accessibilityLabel={`Lesson completion: ${lessonTitle}`}
+      >
         <View style={styles.card}>
           <View style={styles.iconCircle}>
             <Text style={styles.celebrationEmoji}>🎉</Text>

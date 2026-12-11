@@ -247,7 +247,7 @@ function Reader({ id, forceOffline }: { id: string; forceOffline: boolean }) {
           {paragraph.speaker && <Text style={s.label} translate={false}>{paragraph.speaker}</Text>}
           <LearningText style={s.body} translate={false}>{paragraph.text.split(/(\s+)/).map((token, index) => <Text key={index} onPress={token.trim() ? () => setWord(token.replace(/[^\p{L}'-]/gu, "").toLowerCase()) : undefined}>{token}</Text>)}</LearningText>
           {paragraph.audioUrl && (audioIndex === i
-            ? <LessonAudioPrompt content={{ audioUrl: paragraph.audioUrl }} prompt={paragraph.text} />
+            ? <LessonAudioPrompt content={{ audioUrl: paragraph.audioUrl }} prompt={paragraph.text} exerciseType="story" />
             : <Button label="Open story audio" onPress={() => { stop(); setAudioIndex(i); }} />)}
           <Button label={isSpeaking && i === position ? "Stop reading aloud" : "Read aloud"} onPress={() => { setPosition(i); if (isSpeaking && i === position) stop(); else speak(paragraph.text); }} />
         </View>)}
@@ -259,7 +259,7 @@ function Reader({ id, forceOffline }: { id: string; forceOffline: boolean }) {
           story={resource.data!.story} question={question} paragraphs={content.paragraphs}
           canSubmit={Boolean(user) && !resource.data!.offline} />)}
         {!content.questions.length && <Empty text="No comprehension prompts are published for this story." />}
-        {content.challenge && <Button primary label={resource.data.offline ? "Connect to open the graded challenge" : "Open graded challenge in lesson player"} disabled={resource.data.offline} onPress={() => { stop(); router.push({ pathname: "/lesson/[lessonId]", params: { ...content.challenge! } }); }} />}
+        {content.challenge && <Button primary label={resource.data.offline ? "Connect to open the graded challenge" : "Open graded challenge in lesson player"} accessibilityLabel={resource.data.offline ? "Connect to open the graded challenge" : "Open graded challenge in lesson player"} disabled={resource.data.offline} onPress={() => { stop(); router.push({ pathname: "/lesson/[lessonId]", params: { ...content.challenge! } }); }} />}
       </>}
       {user && <><ResourceState resource={marks} /><Button label={bookmark ? "Remove story bookmark" : "Save story bookmark"} disabled={action.busy || marks.loading || Boolean(marks.error) || resource.data.offline} onPress={() => void action.run(async () => { if (bookmark) await practiceApi.removeBookmark(bookmark.id); else await practiceApi.bookmark("story", id); await marks.refresh(); }, "Bookmarks updated.")} /></>}
       <Button label="Reset reading position" disabled={conflict || Boolean(progressError) || action.busy || !progressReady} danger onPress={reset} />

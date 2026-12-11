@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from "node:util";
 import { notifyFriendActivity } from "../community/notifications.service.js";
 import type { Prisma } from "../../generated/prisma/client.js";
 import { prisma } from "../../db/prisma.js";
@@ -53,7 +54,16 @@ function expectedKind(type: string): Answer["kind"] | null {
   return null;
 }
 
-export async function submitAnswer(userId: string, exerciseId: string, answer: Answer) {
+export async function submitAnswer(userId: string, exerciseId: string, answer: Answer, clientMutationId?: string) {
+  const existingAttempt = clientMutationId
+    ? await prisma.userAnswer.findUnique({ where: { userId_clientMutationId: { userId, clientMutationId } } })
+    : null;
+  if (existingAttempt) {
+    if (existingAttempt.exerciseId !== exerciseId || !isDeepStrictEqual(existingAttempt.answer, answer)) {
+      throw new ActivityError(409, "ANSWER_ATTEMPT_CONFLICT", "This attempt ID was already used for a different answer.");
+    }
+    if (existingAttempt.responseSnapshot) return existingAttempt.responseSnapshot as Prisma.JsonObject;
+  }
   const exercise = await prisma.exercise.findFirst({
     where: { id: exerciseId, lesson: { is: { unit: { is: { course: { isPublished: true } } } } } },
     include: { options: { select: { id: true, value: true } } },
@@ -86,20 +96,47 @@ export async function submitAnswer(userId: string, exerciseId: string, answer: A
   }
   if (answer.kind !== "speaking") score = isCorrect ? 100 : 0;
   const feedback = isCorrect ? "Good work!" : "Try again and review the explanation.";
-  await prisma.userAnswer.create({ data: { userId, exerciseId, answer: answer as Prisma.InputJsonValue, isCorrect, score, feedback } });
-  return {
+  const correctOptionId = answer.kind === "choice"
+    ? exercise.options.find((option) => option.value === key.optionValue)?.id
+    : undefined;
+  const result = {
     isCorrect,
     feedback,
     explanation: exercise.explanation,
     score,
-    ...(answer.kind === "speaking" ? { speakingScorecard: { overall: score, transcript: answer.transcript } } : {}),
+    ...(correctOptionId ? { correctOptionId } : {}),
+    ...(answer.kind === "speaking" ? { speakingScorecard: { overall: score, transcript: answer.transcript, source: "self_assessment" as const } } : {}),
   };
+  try {
+    await prisma.userAnswer.create({ data: {
+      userId,
+      exerciseId,
+      answer: answer as Prisma.InputJsonValue,
+      isCorrect,
+      score,
+      feedback,
+      ...(clientMutationId ? { clientMutationId, responseSnapshot: result as Prisma.InputJsonValue } : {}),
+    } });
+  } catch (cause) {
+    if (clientMutationId && typeof cause === "object" && cause !== null && "code" in cause && cause.code === "P2002") {
+      const winner = await prisma.userAnswer.findUnique({ where: { userId_clientMutationId: { userId, clientMutationId } } });
+      if (winner) {
+        if (winner.exerciseId !== exerciseId || !isDeepStrictEqual(winner.answer, answer)) {
+          throw new ActivityError(409, "ANSWER_ATTEMPT_CONFLICT", "This attempt ID was already used for a different answer.");
+        }
+        if (winner.responseSnapshot) return winner.responseSnapshot as Prisma.JsonObject;
+      }
+    }
+    throw cause;
+  }
+  return result;
 }
 
 export async function lessonAnswers(userId: string, lessonId: string) {
   const lesson = await prisma.lesson.findFirst({ where: { id: lessonId, unit: { is: { course: { isPublished: true } } } }, select: { id: true } });
   if (!lesson) throw new ActivityError(404, "NOT_FOUND", "Lesson not found.");
-  return { answers: await prisma.userAnswer.findMany({ where: { userId, exercise: { lessonId } }, orderBy: { createdAt: "asc" }, select: { id: true, exerciseId: true, answer: true, isCorrect: true, score: true, feedback: true, createdAt: true } }) };
+  const answers = await prisma.userAnswer.findMany({ where: { userId, exercise: { lessonId } }, orderBy: { createdAt: "asc" }, select: { id: true, exerciseId: true, answer: true, isCorrect: true, score: true, feedback: true, createdAt: true } });
+  return { answers: answers.map((item) => ({ ...item, ...(record(item.answer)?.kind === "speaking" ? { assessmentSource: "self_assessment" as const } : {}) })) };
 }
 
 export async function hint(exerciseId: string, step: number) {

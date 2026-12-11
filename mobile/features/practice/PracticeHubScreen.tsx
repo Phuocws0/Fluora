@@ -1,6 +1,6 @@
 import { useCallback } from "react";
 import { StyleSheet, View } from "react-native";
-import { useRouter } from "expo-router";
+import { useRouter, type Href } from "expo-router";
 import { useAuth } from "../auth/AuthContext";
 import { practiceApi } from "./practice.service";
 import { Button, GardenCard, GardenSubtitle, LinkCard, PracticePage, ResourceState, Section, s, useResource } from "./practice-ui";
@@ -53,7 +53,7 @@ function Hub() {
     <LinkCard title="My vocabulary" detail="Manage decks and cards · import vocabulary" onPress={() => section("vocabulary")} />
     <LinkCard title="Offline downloads" detail="Save lessons for practice on this device" onPress={() => section("downloads")} />
     <LinkCard title="Bookmark shelf" onPress={() => section("bookmarks")} />
-    <LinkCard title="Learning calendar" detail="Your recorded activity over the last 13 weeks" onPress={() => router.push("/learning/calendar")} />
+    <LinkCard title="Learning calendar" detail="Your recorded activity over the last 13 weeks" onPress={() => router.push("/learning/calendar" as Href)} />
     <LinkCard title="Weekly planner" detail="Plan your next study sessions" onPress={() => router.push("/planner")} />
     <LinkCard title="Weekly activity" onPress={() => router.push("/learning/insights")} />
     {!!resource.data?.suggestions.length && <Section>FOR YOUR NEXT LITTLE STEP</Section>}

@@ -8,15 +8,18 @@ type Props = {
   selectedOptionId: string | null;
   onSelect: (optionId: string) => void;
   disabled?: boolean;
+  result?: { isCorrect: boolean; selectedOptionId: string; correctOptionId?: string } | null;
 };
 
-export function ChoiceExercise({ options, selectedOptionId, onSelect, disabled = false }: Props) {
+export function ChoiceExercise({ options, selectedOptionId, onSelect, disabled = false, result = null }: Props) {
   const sorted = [...options].sort((a, b) => a.order - b.order);
 
   return (
     <View style={styles.container}>
       {sorted.map((option) => {
         const isSelected = selectedOptionId === option.id;
+        const isCorrect = result?.correctOptionId === option.id || (result?.isCorrect && isSelected);
+        const isIncorrect = result !== null && !result.isCorrect && isSelected;
         return (
           <Pressable
             key={option.id}
@@ -24,7 +27,8 @@ export function ChoiceExercise({ options, selectedOptionId, onSelect, disabled =
             accessibilityState={{ selected: isSelected, disabled }}
             disabled={disabled}
             onPress={() => onSelect(option.id)}
-            style={[styles.optionCard, isSelected && styles.optionCardSelected, disabled && styles.disabled]}
+            accessibilityLabel={isCorrect ? `${option.label}, correct answer` : isIncorrect ? `${option.label}, your answer is incorrect` : option.label}
+            style={[styles.optionCard, isSelected && styles.optionCardSelected, isCorrect && styles.optionCardCorrect, isIncorrect && styles.optionCardIncorrect, disabled && styles.disabled]}
           >
             <Text style={styles.label} translate={false}>{option.label}</Text>
           </Pressable>
@@ -51,6 +55,8 @@ const styles = StyleSheet.create({
     backgroundColor: garden.mint,
     borderColor: garden.forest,
   },
+  optionCardCorrect: { backgroundColor: "#eaf8de", borderColor: "#236c19" },
+  optionCardIncorrect: { backgroundColor: "#fff0ed", borderColor: "#c94738" },
   label: {
     color: garden.ink,
     fontFamily: font.bold,

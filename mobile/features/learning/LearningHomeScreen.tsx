@@ -1,6 +1,6 @@
 import { LearningText as Text } from "../../components/LearningText";
 import { Ionicons } from "@expo/vector-icons";
-import { useFocusEffect, useRouter } from "expo-router";
+import { useFocusEffect, useRouter, type Href } from "expo-router";
 import { useCallback, useMemo, useState } from "react";
 import { ActivityIndicator, Image, StyleSheet, View } from "react-native";
 import { ContentState } from "../../components/ContentState";
@@ -119,7 +119,7 @@ function LearningHomeContent() {
         <ContentState title="Content is unavailable" message={error} actionLabel="Try again" onAction={() => void loadData()} />
       ) : courseDetail ? (
         <>
-          {selectedPath ? <SecondaryAction label={`Your path: ${selectedPath.title}`} onPress={() => router.push({ pathname: "/learning-paths/[pathId]", params: { pathId: selectedPath.id } })} /> : null}
+          {selectedPath ? <SecondaryAction label={`Your path: ${selectedPath.title}`} onPress={() => router.push({ pathname: "/learning-paths/[pathId]", params: { pathId: selectedPath.id } } as unknown as Href)} /> : null}
           <Pressable accessibilityRole="button" accessibilityLabel={`Open ${courseDetail.title}`} onPress={openCourse} style={styles.courseCard}>
             <View style={styles.courseCopy}>
               <Text style={styles.courseEyebrow}>{courseComplete ? `COURSE COMPLETE · ${courseDetail.level}` : currentUnit ? `UNIT ${String(currentUnit.order).padStart(2, "0")} · ${courseDetail.level}` : `${courseDetail.language} · ${courseDetail.level}`}</Text>
@@ -159,7 +159,7 @@ function LearningHomeContent() {
           </View>
 
           <View style={styles.secondaryActions}>
-            <SecondaryAction label="Browse courses" onPress={() => router.push("/courses")} />
+            <SecondaryAction label="Browse courses" onPress={() => router.push("/courses" as Href)} />
             {isAuthenticated && !selectedPath && selection?.available !== false &&
               <SecondaryAction label="Choose a learning path" onPress={() => router.push("/learning-paths")} />}
             {courseComplete && <SecondaryAction label="Review course" onPress={openCourse} />}
@@ -172,7 +172,7 @@ function LearningHomeContent() {
         </>
       ) : (
         <ContentState title="No courses yet" message="Published courses will appear here when they are available."
-          actionLabel="Browse courses" onAction={() => router.push("/courses")} />
+          actionLabel="Browse courses" onAction={() => router.push("/courses" as Href)} />
       )}
     </ScreenContainer>
   );

@@ -1,5 +1,5 @@
 import { useCallback } from "react";
-import { router, useLocalSearchParams } from "expo-router";
+import { router, useLocalSearchParams, type Href } from "expo-router";
 import { practiceApi } from "./practice.service";
 import {
   Button,
@@ -79,7 +79,7 @@ export function StudyToolsCatalog() {
       <LinkCard
         title="Learning calendar"
         detail="Recorded learning activity"
-        onPress={() => router.push("/learning/calendar")}
+        onPress={() => router.push("/learning/calendar" as Href)}
       />
       <LinkCard
         title="Weekly planner"

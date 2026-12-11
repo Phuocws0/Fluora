@@ -1,4 +1,4 @@
-import { useLocalSearchParams, useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter, type Href } from "expo-router";
 import { useState } from "react";
 import { View } from "react-native";
 import { useAuth } from "../../auth/AuthContext";
@@ -60,7 +60,7 @@ function Insights({ initial, dismissed }: { initial: Section; dismissed: boolean
           ))}
         <Button
           label="Learning calendar"
-          onPress={() => router.push("/learning/calendar")}
+          onPress={() => router.push("/learning/calendar" as Href)}
         />
         <Button
           label="Weekly planner"

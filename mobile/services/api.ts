@@ -35,10 +35,12 @@ export function setUnauthorizedHandler(
   };
 }
 
-async function requestJson<T>(path: string, init?: RequestInit, timeoutMs = 15000, expectedSessionToken?: string | null): Promise<T> {
+async function requestJson<T>(path: string, init?: RequestInit, timeoutMs = 15000, expectedSessionToken?: string | null, externalSignal?: AbortSignal): Promise<T> {
   let response: Response;
   let payload: unknown;
+  if (externalSignal?.aborted) throw new ApiError("Request cancelled.", undefined, "REQUEST_ABORTED");
   const accessToken = await getAccessToken();
+  if (externalSignal?.aborted) throw new ApiError("Request cancelled.", undefined, "REQUEST_ABORTED");
   if (expectedSessionToken !== undefined && accessToken !== expectedSessionToken) {
     throw new ApiError("Your session changed. Please try again.", 401, "SESSION_CHANGED");
   }
@@ -47,15 +49,21 @@ async function requestJson<T>(path: string, init?: RequestInit, timeoutMs = 1500
     headers.set("Content-Type", "application/json");
   if (accessToken) headers.set("Authorization", `Bearer ${accessToken}`);
   const controller = new AbortController();
+  const abortFromCaller = () => controller.abort();
+  externalSignal?.addEventListener("abort", abortFromCaller, { once: true });
   const timeout = setTimeout(() => controller.abort(), timeoutMs);
   try {
     response = await fetch(`${apiBaseUrl}/api${path}`, { ...init, headers, signal: controller.signal });
     payload = response.ok ? await response.json() : await response.json().catch(() => ({}));
   } catch {
+    if (externalSignal?.aborted) throw new ApiError("Request cancelled.", undefined, "REQUEST_ABORTED");
     throw new ApiError(
       "Could not reach Fluora. Check your connection and that the backend is running, then try again.",
     );
-  } finally { clearTimeout(timeout); }
+  } finally {
+    clearTimeout(timeout);
+    externalSignal?.removeEventListener("abort", abortFromCaller);
+  }
 
   if (!response.ok) {
     const body = (payload ?? {}) as ErrorResponse;
@@ -86,8 +94,8 @@ export function getJson<T>(path: string, expectedSessionToken?: string): Promise
   return requestJson<T>(path, undefined, undefined, expectedSessionToken);
 }
 
-export function postJson<T>(path: string, body: unknown, timeoutMs?: number, expectedSessionToken?: string | null): Promise<T> {
-  return requestJson<T>(path, { method: "POST", body: JSON.stringify(body) }, timeoutMs, expectedSessionToken);
+export function postJson<T>(path: string, body: unknown, timeoutMs?: number, expectedSessionToken?: string | null, signal?: AbortSignal): Promise<T> {
+  return requestJson<T>(path, { method: "POST", body: JSON.stringify(body) }, timeoutMs, expectedSessionToken, signal);
 }
 
 export function patchJson<T>(path: string, body: unknown, timeoutMs?: number, expectedSessionToken?: string | null): Promise<T> {

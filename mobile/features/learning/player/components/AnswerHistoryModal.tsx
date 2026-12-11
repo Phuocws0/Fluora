@@ -6,15 +6,17 @@ import { ActivityIndicator, ScrollView, StyleSheet, View } from "react-native";
 import { getLessonAnswers } from "../../activity.service";
 import type { UserAnswerHistoryItem } from "../../../../types/learning";
 import { LocalizedPressable as Pressable } from "../../../i18n/i18n";
+import { answerHistorySummary } from "../lesson-player-state";
 
 type Props = {
   visible: boolean;
   lessonId: string;
+  exercises: Array<{ id: string; options: Array<{ id: string; label: string }> }>;
   onClose: () => void;
   onExplain?: (answerId: string) => void;
 };
 
-export function AnswerHistoryModal({ visible, lessonId, onClose, onExplain }: Props) {
+export function AnswerHistoryModal({ visible, lessonId, exercises, onClose, onExplain }: Props) {
   const [answers, setAnswers] = useState<UserAnswerHistoryItem[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -59,7 +61,12 @@ export function AnswerHistoryModal({ visible, lessonId, onClose, onExplain }: Pr
             <Text style={styles.emptyText}>No answers recorded yet.</Text>
           ) : (
             <ScrollView style={styles.list} showsVerticalScrollIndicator={false}>
-              {answers.map((item, index) => (
+              {answers.map((item, index) => {
+                const exercise = exercises.find(candidate => candidate.id === item.exerciseId);
+                const summary = answerHistorySummary(item.answer, exercise?.options);
+                const genericSummary = summary === "Choice answer recorded." || summary === "Answer recorded.";
+                const isSelfAssessment = item.assessmentSource === "self_assessment";
+                return (
                 <View
                   key={item.id}
                   style={[styles.answerCard, item.isCorrect ? styles.correctCard : styles.incorrectCard]}
@@ -85,10 +92,23 @@ export function AnswerHistoryModal({ visible, lessonId, onClose, onExplain }: Pr
                       </Text>
                     </View>
                   </View>
-                  <Text style={styles.feedbackText} translate={false}>{item.feedback}</Text>
+                  <View style={styles.summaryRow}>
+                    <Text style={styles.summaryLabel}>{isSelfAssessment ? "Assessment:" : "Answer:"}</Text>
+                    {isSelfAssessment ? (
+                      <Text style={styles.summaryText}>
+                        Self-assessment · {item.score}/100
+                      </Text>
+                    ) : (
+                      <Text style={styles.summaryText} translate={!genericSummary}>
+                        {summary}
+                      </Text>
+                    )}
+                  </View>
+                  <Text style={styles.feedbackText}>{item.feedback}</Text>
                   <Text style={styles.scoreText}>Score: {item.score}/100</Text>
                 </View>
-              ))}
+                );
+              })}
             </ScrollView>
           )}
 
@@ -175,6 +195,20 @@ const styles = StyleSheet.create({
   },
   statusCorrect: { color: "#236c19" },
   statusIncorrect: { color: "#c62828" },
+  summaryRow: { marginTop: 4 },
+  summaryLabel: {
+    fontFamily: "Nunito_800ExtraBold",
+    color: "#65766c",
+    fontSize: 11,
+    fontWeight: "800",
+  },
+  summaryText: {
+    fontFamily: "Nunito_700Bold",
+    color: "#20352b",
+    fontSize: 13,
+    fontWeight: "700",
+    marginTop: 2,
+  },
   feedbackText: {
     fontFamily: "Nunito_700Bold",
     color: "#20352b",
