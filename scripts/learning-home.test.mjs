@@ -3,6 +3,7 @@ import { readFile } from "node:fs/promises";
 import test from "node:test";
 import vm from "node:vm";
 import ts from "typescript";
+import { isDeepStrictEqual } from "node:util";
 
 async function loadActivity(completions, courses = [{ id: "course", title: "English", units: [{ lessons: [{ id: "lesson-1" }, { id: "lesson-2" }, { id: "lesson-3" }] }] }]) {
   const source = await readFile(new URL("../backend/src/features/activity/activity.service.ts", import.meta.url), "utf8");
@@ -25,7 +26,8 @@ async function loadActivity(completions, courses = [{ id: "course", title: "Engl
     compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
   }).outputText, { context });
   await module.link(async (specifier) => {
-    const exports = specifier.includes("db/prisma") ? { prisma }
+    const exports = specifier === "node:util" ? { isDeepStrictEqual }
+      : specifier.includes("db/prisma") ? { prisma }
       : specifier.includes("notifications") ? { notifyFriendActivity: async () => {} }
       : specifier.includes("placement") ? { latestPlacementBaseline: async () => null }
       : { getWalletBalance: async (userId) => { assert.equal(userId, "learner"); return 8; } };
