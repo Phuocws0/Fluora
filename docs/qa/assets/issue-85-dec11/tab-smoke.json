@@ -1,0 +1,32 @@
+[
+  {
+    "route": "learn",
+    "expected": "Hi, Showcase!",
+    "result": "pass",
+    "labels": []
+  },
+  {
+    "route": "practice",
+    "expected": "A little practice. Lasting progress.",
+    "result": "pass",
+    "labels": []
+  },
+  {
+    "route": "tutor",
+    "expected": "Meet your AI tutor",
+    "result": "pass",
+    "labels": []
+  },
+  {
+    "route": "league",
+    "expected": "Grow with your community",
+    "result": "pass",
+    "labels": []
+  },
+  {
+    "route": "profile",
+    "expected": "Showcase",
+    "result": "pass",
+    "labels": []
+  }
+]

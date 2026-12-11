@@ -1,5 +1,11 @@
 # Current Status
 
+## 2026-12-11 — standalone emulator verification and owner closure decision
+
+- Built and installed the standalone main APK `1ef0c2b` on Android 15/API 35 without Metro. Five tab roots, current-language confirmation, native Tutor keyboard/send with a labelled local-rule reply, and native Community messaging with an HTTP peer passed. Selected Vietnamese confirmation/Profile samples were captured at 360 dp / 1.3 system font scale.
+- Issue #111 now has direct old-to-new APK upgrade evidence: versionless pending progress survives offline process restart and install; Cancel preserves it, Confirm persists it in PostgreSQL, matching-version reconnect syncs, and known-stale versions retain conflict protection.
+- The owner requested remaining issue closure and accepted the emulator instead of further physical-phone verification (D85-01). Closure follows that stop instruction after merged implementation and recorded checks. Full Figma acceptance, physical Samsung, native iOS and exhaustive native capability checks are not claimed; pending manifest rows stay pending. [Candidate, evidence and limits](qa/2026-12-11-native-acceptance.md).
+
 ## 2026-12-11 — PR integration and assigned QA #85
 
 - Reviewed and merged PRs #113–#117 using the owner's authorized bypass. Fixed legacy pending-reading recovery (#111), JSONB speaking-answer retry equality, and confirmation of the current app language. Integration retains Reader challenge IDs, Tutor context/history, shared download usage and audio deferral without revealing dictation answers.

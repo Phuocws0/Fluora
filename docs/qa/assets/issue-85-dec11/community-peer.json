@@ -1,0 +1,20 @@
+{
+  "peer": "demo.linh@fluora.local",
+  "source": "native Showcase composer",
+  "matches": [
+    {
+      "id": "f5b329da-77ff-4618-a41e-c40df5e2a4d0",
+      "body": "Native QA Dec11 Showcase room message",
+      "editedAt": null,
+      "createdAt": "2026-12-11T11:35:22.046Z",
+      "author": {
+        "id": "021072af-1b93-4873-bb2c-3e31f646373f",
+        "displayName": "Showcase (demo)",
+        "avatarUrl": null
+      },
+      "replyTo": null,
+      "canEdit": false,
+      "canDelete": false
+    }
+  ]
+}
