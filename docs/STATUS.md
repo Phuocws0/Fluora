@@ -1,5 +1,11 @@
 # Current Status
 
+## 2026-12-11 — PR integration and assigned QA #85
+
+- Reviewed and merged PRs #113–#117 using the owner's authorized bypass. Fixed legacy pending-reading recovery (#111), JSONB speaking-answer retry equality, and confirmation of the current app language. Integration retains Reader challenge IDs, Tutor context/history, shared download usage and audio deferral without revealing dictation answers.
+- The integrated candidate passed mobile/backend typechecks, Prisma validation, backend build, 192 unit tests, Android/iOS exports, fresh and historical-upgrade seed suites (588 HTTP checks each), community (232), identity (171), Tutor (166), Practice mobile-service (120) and demo integration (83) HTTP checks. All database checks used disposable local data; the configured presenter database was untouched.
+- Assigned issues #65/#85 remain open: ADB has no connected device, physical Samsung/APK and same-candidate visual/interaction acceptance are outstanding. Full findings, candidate SHAs, reproducible commands, export hashes and inventory counts: [integration report](qa/2026-12-11-pr-integration.md).
+
 ## 2026-12-11 — PR #117 retry review
 
 - Fixed answer-attempt equality to compare JSON values independently of object key order. PostgreSQL JSONB reorders speaking-answer keys; string comparison incorrectly rejected unchanged speaking retries with `409 ANSWER_ATTEMPT_CONFLICT`.
