@@ -313,7 +313,7 @@ function Preferences({ section }: { section: string }) {
       if (draft.learningPromise && draft.learningPromise.trim().length > 200) return setError("Learning promise must be 200 characters or fewer.");
     }
     setError("");
-    const patch = Object.fromEntries(fields[section].filter(k => draft[k] !== saved[k]).map(k => [k, draft[k]])) as Partial<Settings>;
+    const patch = Object.fromEntries(fields[section].filter(k => section === "language" || draft[k] !== saved[k]).map(k => [k, draft[k]])) as Partial<Settings>;
     const applied = await action.run(async () => {
       const updated = await profileService.updateSettings(patch);
       previous.current = updated;

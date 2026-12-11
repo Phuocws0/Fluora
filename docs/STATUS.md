@@ -1,5 +1,10 @@
 # Current Status
 
+## 2026-12-11 — PR #116 integration review
+
+- Retained Reader download completion/validation, shared account-scoped download usage, Tutor privacy controls and all notification fields while resolving integration conflicts. Confirming the already-selected app language sends its explicit language field rather than an invalid empty settings PATCH.
+- Native keyboard, picker, sharing, visual and physical Samsung checks remain pending under #77/#85.
+
 ## 2026-12-11 — PR #113 review / issue #111
 
 - A versionless pending offline reading position now has an explicit, confirmed recovery action on the current online story. Cancel keeps the local record; recovery binds the current content version and server revision before saving. Known stale versions keep their conflict protection. Failed transfers retain the recovered pending record for retry.
