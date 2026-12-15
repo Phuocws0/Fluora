@@ -7,6 +7,20 @@ Current API: https://fluora-api-test.onrender.com (Render service `srv-dcghnuon7
 Expo project: https://expo.dev/accounts/cheems2209s-team/projects/fluora.
 Cloud migrations, seed and initial HTTP acceptance have passed. Physical APK acceptance is still pending.
 
+Current APK: [Fluora 1.0.0, versionCode 2](https://expo.dev/artifacts/eas/KsREvfun1PxyVfNcaUrzS_NpjM9_Vyvj5xIoiB7sY4w.apk), approximately 107 MB.
+[EAS build details](https://expo.dev/accounts/cheems2209s-team/projects/fluora/builds/b3965425-36c1-4449-bbc8-93b0593aca1a).
+
+- APK source: `b8fcc53622d19e2f5620fe8e4a55e49419b47da1`.
+- Live API source: `2077b51d89ff4801e87ab4b7aacfbe12f1fcb39f`.
+- Package: `com.fluora.mobile`; Android API 24+, ARM64/ARMv7/x86/x86_64.
+- APK SHA-256: `5043afef5c66bff9a4509ed58836209d04c712d52fa57fd58d4981a3c513df4f`.
+- Signing certificate SHA-256: `33e5bcf2b2430f0b2a2cec25e5c6d6b68ddf174145af077b05f8d72861edd2a5`.
+
+The downloaded APK passed signature verification, embedded-JS/cloud-origin checks, microphone permission,
+cleartext-disabled/release checks, and a scan for the private database/test passwords. Those are artifact checks;
+physical 4G/audio/offline and upgrade checks still need completion. Google sign-in and delivered email are not
+configured in this test environment; use the provisioned email/password accounts.
+
 ## Backend
 
 Use the repo root as Docker context and `backend/Dockerfile.cloud` as Dockerfile.
