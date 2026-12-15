@@ -24,6 +24,21 @@ let draftCreated = false;
 try {
   assert.deepEqual(await api("/health"), {status: "ok", database: "ok"});
   assert.ok((await api("/api/courses")).courses.length > 0);
+  const stories = (await api("/api/stories")).stories;
+  assert.ok(stories.length > 0);
+  function mediaPaths(value) {
+    if (typeof value === "string") return value.startsWith("/media/stories/") ? [value] : [];
+    return value && typeof value === "object" ? Object.values(value).flatMap(mediaPaths) : [];
+  }
+  const audioStory = stories.find(story => story.slug === "first-conversation");
+  assert.ok(audioStory, "Expected the seeded audio story");
+  const media = mediaPaths(await api(`/api/stories/${audioStory.id}`));
+  const audio = media.find(path => /\.(wav|mp3|m4a|ogg)$/.test(path));
+  assert.ok(audio, "Published story must include bundled audio");
+  const audioResponse = await fetch(`${base}${audio}`, {headers: {Range: "bytes=0-127"}, signal: AbortSignal.timeout(30000)});
+  assert.equal(audioResponse.status, 206, "Compiled image must serve story audio with byte ranges");
+  assert.equal((await audioResponse.arrayBuffer()).byteLength, 128);
+  checks++;
   await api("/api/users/me", {status: 401});
   await api("/api/auth/login", {method: "POST", body: {email: "demo.showcase@fluora.local", password: "incorrect-cloud-password"}, status: 401});
   for (const email of ["demo.showcase@fluora.local", "demo.private@fluora.local"]) {
