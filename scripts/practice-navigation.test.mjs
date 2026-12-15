@@ -4,6 +4,7 @@ import vm from "node:vm";
 import { readFileSync } from "node:fs";
 import ts from "typescript";
 import { TOOL_CONTENT } from "../backend/src/features/practice/tool-content.ts";
+import { translateCopy } from "../mobile/features/i18n/translations.ts";
 
 function load(file, overrides = {}) {
   const calls = [];
@@ -15,7 +16,7 @@ function load(file, overrides = {}) {
     "react-native": {}, "expo-router": {router: {push: route => calls.push(route)}},
     "../../auth/AuthContext": auth, "../auth/AuthContext": auth,
     "../practice-ui": ui, "./practice-ui": ui,
-    "../../i18n/i18n": {}, "../i18n/i18n": {useAppLanguage: () => ({language: "en"})},
+    "../../i18n/i18n": {translateCopy, useAppLanguage: () => ({language: "en"})}, "../i18n/i18n": {translateCopy, useAppLanguage: () => ({language: "en"})},
     "../../learning/audio/useSpeechPrompt": {useSpeechPrompt: () => ({})},
     "./useToolSession": {useToolSession: () => ({action: {}, history: {}})},
     "./ToolAsset": {}, "./SessionActions": {}, "./practice.service": {},

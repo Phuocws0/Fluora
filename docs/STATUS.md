@@ -1,5 +1,12 @@
 # Current Status
 
+## 2026-12-15 — Vietnamese interface completion
+
+- Audited mobile interface copy and added missing Vietnamese labels, helper text, confirmations, validation and playback/download/review states across Practice, Learning/Insights, Community, Tutor and account/settings. Dynamic labels translate their UI wording while retaining lesson titles, phrases, numbers and learner text. Curated tool/reward/achievement names are localized in the UI; backend data and API values are unchanged.
+- Switched remaining native controls to the existing localized control wrappers and localized native image/chart accessibility descriptions. Story word tokens explicitly bypass UI translation, including words that also occur as interface labels; personal vocabulary, drafts, examples, transcripts and other lesson content retain their source language.
+- Added four localization regressions covering English/Vietnamese switching, errors, dynamic labels with unchanged English learning content, and 1,240 static UI label occurrences (learning-content subtrees excluded). Updated the existing navigation test's locale mock for the new accessibility hook.
+- Verified mobile typecheck, backend build and all 196 unit checks. Android export passed; Samsung SM-G781U / Expo Go directly displayed “Ghi âm và tự nhận xét”, “Chọn chế độ luyện nói” and “Xem lại tự nhận xét” alongside the unchanged English phrase “I would like some tea.” This is source coverage plus a selected-device smoke check, not an exhaustive visual/interaction sign-off of every Figma state.
+
 ## 2026-12-11 — standalone emulator verification and owner closure decision
 
 - Built and installed the standalone main APK `1ef0c2b` on Android 15/API 35 without Metro. Five tab roots, current-language confirmation, native Tutor keyboard/send with a labelled local-rule reply, and native Community messaging with an HTTP peer passed. Selected Vietnamese confirmation/Profile samples were captured at 360 dp / 1.3 system font scale.

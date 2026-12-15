@@ -94,7 +94,7 @@ function LeagueHome() {
         <Copy>{item.earned ? "Unlocked" : "In progress"}</Copy><Copy translate={false}>{item.progress}/{item.target}</Copy>
       </Pressable>)}</View>
       {selected && <Modal visible onRequestClose={() => setAchievementId(null)}>
-        <Page title={selected.title} translateTitle={false} activeTab="League" onBack={() => setAchievementId(null)}>
+        <Page title={selected.title} activeTab="League" onBack={() => setAchievementId(null)}>
           <Image accessible={false} source={require("../../assets/fluora-flo-sprout.png")} resizeMode="contain" style={styles.mascot} />
           <Heading>{selected.earned ? "Unlocked" : "In progress"}</Heading><Copy>{selected.description}</Copy>
           <Copy translate={false}>{selected.progress}/{selected.target}</Copy>

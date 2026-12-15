@@ -9,7 +9,7 @@ import { profileService } from "../../features/profile/service";
 import { font, GardenButton, ProfileAuthGate } from "../../features/profile/garden-ui";
 import { useAuth } from "../../features/auth/AuthContext";
 import { ProfileConnectionError } from "../../features/profile/ProfileConnectionError";
-import { LocalizedPressable as Pressable, LocalizedText as Text } from "../../features/i18n/i18n";
+import { LocalizedPressable as Pressable, LocalizedText as Text, translateCopy, useAppLanguage } from "../../features/i18n/i18n";
 
 const green = "#265E32";
 const ink = "#20352B";
@@ -24,6 +24,7 @@ function ProfileLink({ title, subtitle, onPress, featured = false, last = false 
 }
 
 function Home() {
+  const { language } = useAppLanguage();
   const { user, settings, offlineSession, refreshSession } = useAuth();
   const resource = useResource(profileService.profile);
   const progress = useResource(profileService.progress);
@@ -60,7 +61,7 @@ function Home() {
     <ResourceState resource={weekly} />
     {resource.data && <>
       <View style={[styles.hero, companion && { backgroundColor: companion.bgColor }]}>
-        <Image source={require("../../assets/profile-sprout.png")} style={styles.mascot} resizeMode="contain" accessibilityLabel="Flo, the Fluora garden mascot" />
+        <Image source={require("../../assets/profile-sprout.png")} style={styles.mascot} resizeMode="contain" accessibilityLabel={translateCopy("Flo, the Fluora garden mascot", language)} />
       </View>
       {companion && <Pressable accessibilityRole="button" onPress={() => go("goals")} style={{ flexDirection: "row", alignItems: "center", gap: 8, minHeight: 44 }}>
         <Ionicons name={companion.icon} color={companion.color} size={20} />

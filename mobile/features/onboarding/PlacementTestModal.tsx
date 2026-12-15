@@ -15,7 +15,7 @@ import type {
   PlacementQuestion,
   SkillScore,
 } from "./onboarding.types";
-import { LocalizedPressable as Pressable, LocalizedText as Text } from "../i18n/i18n";
+import { LocalizedPressable as Pressable, LocalizedText as Text, translateCopy, useAppLanguage } from "../i18n/i18n";
 
 export type PlacementTestModalProps = {
   checkpoint?: PlacementCheckpoint;
@@ -82,6 +82,7 @@ const LEVEL_DESCRIPTIONS: Record<string, { title: string; subtitle: string }> = 
 export function PlacementTestModal({
   checkpoint, onCheckpoint, onClose, onAcceptLevel,
 }: PlacementTestModalProps) {
+  const { language } = useAppLanguage();
   const { token } = useAuth();
   const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -221,7 +222,7 @@ export function PlacementTestModal({
               <View style={[styles.progressBarTrack, styles.progressBarFlex]}>
                 <View style={[styles.progressBarFill, { width: `${progressPercent}%` }]} />
               </View>
-              <View style={styles.hearts} accessibilityLabel={`${questions.length} questions`}>
+              <View style={styles.hearts} accessibilityLabel={translateCopy(`${questions.length} questions`, language)}>
                 <Ionicons name="heart" size={16} color="#e84b4b" />
                 <Text style={styles.heartCount}>{questions.length}</Text>
               </View>

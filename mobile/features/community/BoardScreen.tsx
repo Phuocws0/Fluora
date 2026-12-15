@@ -1,6 +1,6 @@
 import { useLiveResource } from "./useLiveResource";
 import { useCallback, useEffect, useState } from "react";
-import { Pressable, ScrollView, useWindowDimensions, View } from "react-native";
+import { ScrollView, useWindowDimensions, View } from "react-native";
 import { community } from "./community.service";
 import type { BoardNote, Task } from "./community.types";
 import {
@@ -18,7 +18,7 @@ import {
   useAction,
   type EditorSpec,
 } from "../shared/feature-ui";
-import { LocalizedText as Text } from "../i18n/i18n";
+import { LocalizedText as Text, LocalizedPressable as Pressable } from "../i18n/i18n";
 const laneLabels = { todo: "To do", doing: "In progress", done: "Done" };
 const colors = {
   yellow: "#fff4bb",

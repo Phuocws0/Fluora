@@ -5,6 +5,8 @@ import { useSpeechPrompt } from "../../learning/audio/useSpeechPrompt";
 import {
   LocalizedText as Text,
   LocalizedPressable as Pressable,
+  translateCopy,
+  useAppLanguage,
 } from "../../i18n/i18n";
 import {
   Button,
@@ -55,6 +57,7 @@ function GrammarMode({
 }) {
   const state = useToolSession(tool, mode),
     speech = useSpeechPrompt();
+  const { language } = useAppLanguage();
   const [tense, setTense] = useState("present"),
     [subject, setSubject] = useState("I"),
     [answer, setAnswer] = useState("");
@@ -98,7 +101,7 @@ function GrammarMode({
           <ScrollView
             horizontal
             contentContainerStyle={{ gap: 6 }}
-            accessibilityLabel="Grammar comparison matrix"
+            accessibilityLabel={translateCopy("Grammar comparison matrix", language)}
           >
             {content.matrix.map((row) => (
               <Pressable
