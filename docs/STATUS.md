@@ -4,7 +4,8 @@
 
 - Added a separate Node 24 cloud image running the compiled API as a non-root user, startup migrations, no automatic seed, and bundled story media. Local image build, migrations, compiled seed and database-backed health passed against a separate disposable PostgreSQL container.
 - Added Render Free configuration and an EAS preview release APK profile with cloud-URL validation; two configuration tests and workspace typecheck passed. HTTPS transport now probes health before the first request after inactivity, shares the probe across callers, and displays startup guidance during authentication without replaying mutations.
-- Created Neon project `fluora-android-test` in Singapore and prepared the Render Free form. Secret transfer, live API deployment, Expo CLI authorization, signed APK and physical standalone acceptance remain incomplete. Runbook: [CLOUD_ANDROID.md](CLOUD_ANDROID.md).
+- Created Neon project `fluora-android-test` in Singapore and Render Free service `fluora-api-test`. The first deployment built successfully but failed with Prisma P1001; the complete connection URI and cold-start connection timeout were updated for a second deployment. Live API, cloud seed, Expo CLI authorization, signed APK and physical standalone acceptance remain incomplete. Runbook: [CLOUD_ANDROID.md](CLOUD_ANDROID.md).
+- Added bounded in-memory authentication throttling for production, without trusting forwarded IP headers. Render proxy peers share the outer allowance; normalized accounts have separate limits. CI passed for the initial preparation commit, and Android export with the cloud origin passed (1,656 modules, 117 assets).
 
 ## 2026-12-15 — Vietnamese interface completion
 

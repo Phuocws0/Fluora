@@ -13,6 +13,7 @@ import { roomsRouter } from "./features/rooms/rooms.routes.js";
 import { tutorRouter } from "./features/tutor/tutor.routes.js";
 import { authenticate } from "./http/auth.js";
 import { apiNotFound, jsonErrorHandler } from "./http/errors.js";
+import { createAuthRateLimit } from "./http/auth-rate-limit.js";
 
 const app = express();
 app.use("/media/stories", express.static(fileURLToPath(new URL("../media/", import.meta.url))));
@@ -20,6 +21,7 @@ app.use("/media/stories", express.static(fileURLToPath(new URL("../media/", impo
 // A support request may include one PNG/JPEG screenshot of up to 5 MB (base64 encoded).
 app.use("/api/support/requests", express.json({ limit: "7mb" }));
 app.use(express.json());
+if (process.env.NODE_ENV === "production") app.use("/api/auth", createAuthRateLimit());
 app.use("/api", authenticate);
 app.use("/api", identityRouter);
 app.use("/api", learningRouter);

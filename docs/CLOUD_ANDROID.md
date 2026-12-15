@@ -14,6 +14,10 @@ Configure `DATABASE_URL` with the Neon TLS connection string using Render's secr
 Set `TUTOR_PROVIDER=local` and `NOTIFICATION_JOBS_ENABLED=false`; scheduled mail cannot be promised on a sleeping instance.
 Leave `PORT` to Render. Never upload the laptop `.env`.
 
+Production authentication POSTs have in-memory limits per normalized email (20/15 minutes) and socket peer
+(300/15 minutes). Forwarded IP headers are not trusted. Render proxy peers therefore share the peer allowance;
+this is a small-group safeguard, not a distributed limiter. Health and learning requests are unaffected.
+
 Seed once from the verified image using an ignored environment file containing only the new Neon connection
 and a group-specific `DEMO_PASSWORD`:
 
