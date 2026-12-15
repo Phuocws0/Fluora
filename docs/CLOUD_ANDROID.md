@@ -3,6 +3,10 @@
 Stack: Render Free API + Neon Free PostgreSQL + EAS internal release APK.
 This is a test environment. Email delivery and external AI inference are separate capabilities.
 
+Current API: https://fluora-api-test.onrender.com (Render service `srv-dcghnuon74is73erb6vg`, Singapore).
+Expo project: https://expo.dev/accounts/cheems2209s-team/projects/fluora.
+Cloud migrations, seed and initial HTTP acceptance have passed. Physical APK acceptance is still pending.
+
 ## Backend
 
 Use the repo root as Docker context and `backend/Dockerfile.cloud` as Dockerfile.
@@ -26,6 +30,10 @@ docker build -f backend/Dockerfile.cloud -t fluora-cloud-test .
 docker run --rm --env-file .env.cloud-test fluora-cloud-test node backend/dist/db/seed.js
 ```
 
+Render exports quoted dotenv values. Parse and normalize that local file before passing it to Docker's
+`--env-file`, which treats quote characters literally. Confirm the password is real rather than `********`.
+Keep the generated private `DEMO_PASSWORD` for subsequent seed runs; do not replace it between runs.
+
 Use only a fresh dedicated test database. Re-seeding preserves existing fixture passwords.
 The public local demo password must not become the password of an Internet-accessible shared test environment.
 Keep the environment file ignored. For first-pass tests, provision verified test accounts; email verification/reset
@@ -47,6 +55,16 @@ The `preview` profile bundles JavaScript, creates an APK rather than an AAB, and
 `cloud-build-config.cjs` refuses localhost, IP-based URLs, HTTP, embedded credentials and `/api` suffixes.
 Keep `mobile/.env.local` out of the EAS upload. The API URL is public; database/SMTP/LLM credentials stay server-side.
 Keep the Android signing keystore stable and back it up under the team's control.
+
+After seeding, run the HTTP acceptance suite with the private environment file in the repository root:
+
+```powershell
+$env:FLUORA_API_URL='https://fluora-api-test.onrender.com'
+node scripts/cloud-api-smoke.mjs
+```
+
+It creates and removes only its own temporary writing draft and signs out its own test sessions.
+Do not share the database connection file with testers; share only their app credentials and the APK link.
 
 Verify the generated APK has ARM64 support for physical Android phones. Old emulator-only x86_64 QA artifacts
 are not substitutes. Record source SHA, API deployment SHA, build ID, package/version and APK SHA256.
