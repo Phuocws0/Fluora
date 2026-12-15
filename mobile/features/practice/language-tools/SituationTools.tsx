@@ -248,9 +248,8 @@ export function CafeTool({
           s.label,
           { borderRadius: 16, padding: 12, backgroundColor: garden.mint },
         ]}
-        translate={false}
       >
-        My order · {order.length ? order.join(" + ") : "Choose an item"}
+        My order · <Text translate={false}>{order.length ? order.join(" + ") : ""}</Text>{!order.length ? "Choose an item" : ""}
       </Text>
       <Button
         label="Check and save my practice order"

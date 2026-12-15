@@ -1,6 +1,7 @@
 import { PreferenceModal as Modal } from "../../components/PreferenceModal";
 import { useCallback, useState } from "react";
-import { Image, Switch, View } from "react-native";
+import { Image, View } from "react-native";
+import { LocalizedSwitch as Switch } from "../i18n/i18n";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useAuth } from "../auth/AuthContext";
 import { getCourse, getCourses } from "../learning/learning.service";

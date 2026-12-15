@@ -8,6 +8,8 @@ import { SpeakingExercise } from "../../learning/player/components/SpeakingExerc
 import {
   LocalizedPressable as Pressable,
   LocalizedText as Text,
+  translateCopy,
+  useAppLanguage,
 } from "../../i18n/i18n";
 import {
   ActionState,
@@ -67,6 +69,7 @@ export function PronunciationTool({
   initialMode?: string;
   reload: () => void;
 }) {
+  const { language } = useAppLanguage();
   const { token } = useAuth();
   const [mode, setMode] = useState(
       modes.some((mode) => mode.id === initialMode) ? initialMode! : "studio",
@@ -393,7 +396,7 @@ export function PronunciationTool({
             }
           >
             <Image
-              accessibilityLabel="Mouth guide: tongue between the teeth for theta"
+              accessibilityLabel={translateCopy("Mouth guide: tongue between the teeth for theta", language)}
               source={require("../../../assets/practice-mouth-guide.png")}
               style={{
                 width: "100%",

@@ -29,9 +29,10 @@ import type {
   ExerciseAnswerResult,
   LessonCompletionResult,
 } from "../../../types/learning";
-import { LocalizedAlert as Alert, LocalizedPressable as Pressable } from "../../i18n/i18n";
+import { LocalizedAlert as Alert, LocalizedPressable as Pressable, translateCopy, useAppLanguage } from "../../i18n/i18n";
 
 export function LessonPlayerScreen() {
+  const { language } = useAppLanguage();
   const { lessonId = "", offline, exerciseId } = useLocalSearchParams<{ lessonId: string; offline?: string; exerciseId?: string }>();
   const router = useRouter();
   const { isAuthenticated, user, settings } = useAuth();
@@ -349,7 +350,7 @@ export function LessonPlayerScreen() {
           <View style={styles.progressBarWrapper}>
             <View style={[styles.progressBarFill, { width: `${progressPercent}%` }]} />
           </View>
-          <View accessibilityLabel={`Exercise ${currentIndex + 1} of ${exercises.length}`} style={styles.exerciseCounter}>
+          <View accessibilityLabel={translateCopy(`Exercise ${currentIndex + 1} of ${exercises.length}`, language)} style={styles.exerciseCounter}>
             <Ionicons name="book-outline" size={15} color={garden.forest} />
             <Text style={styles.exerciseCounterText}>{currentIndex + 1}/{exercises.length}</Text>
           </View>

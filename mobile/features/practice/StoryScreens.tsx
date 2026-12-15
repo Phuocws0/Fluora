@@ -245,7 +245,7 @@ function Reader({ id, forceOffline }: { id: string; forceOffline: boolean }) {
         <Text style={s.caption}>Paragraph {content.paragraphs.length ? position + 1 : 0} / {content.paragraphs.length} · Tap a word to explore its meaning</Text>
         {content.paragraphs.map((paragraph, i) => <View key={i} onLayout={event => { paragraphOffsets.current[i] = event.nativeEvent.layout.y; if (progressReady && i === position) scrollRef.current?.scrollTo({ y: event.nativeEvent.layout.y, animated: false }); }} style={{ backgroundColor: mode === "dialogue" ? i % 2 ? "#EAF4FF" : "#EAF8DE" : paragraph.quote ? "#EAF8DE" : "white", borderWidth: i === position ? 1 : 0, borderColor: "#58CC02", borderRadius: 18, padding: 16, marginVertical: 7, marginLeft: mode === "dialogue" && i % 2 ? 28 : 0, marginRight: mode === "dialogue" && i % 2 === 0 ? 28 : 0 }}>
           {paragraph.speaker && <Text style={s.label} translate={false}>{paragraph.speaker}</Text>}
-          <LearningText style={s.body} translate={false}>{paragraph.text.split(/(\s+)/).map((token, index) => <Text key={index} onPress={token.trim() ? () => setWord(token.replace(/[^\p{L}'-]/gu, "").toLowerCase()) : undefined}>{token}</Text>)}</LearningText>
+          <LearningText style={s.body} translate={false}>{paragraph.text.split(/(\s+)/).map((token, index) => <Text key={index} translate={false} onPress={token.trim() ? () => setWord(token.replace(/[^\p{L}'-]/gu, "").toLowerCase()) : undefined}>{token}</Text>)}</LearningText>
           {paragraph.audioUrl && (audioIndex === i
             ? <LessonAudioPrompt content={{ audioUrl: paragraph.audioUrl }} prompt={paragraph.text} exerciseType="story" />
             : <Button label="Open story audio" onPress={() => { stop(); setAudioIndex(i); }} />)}

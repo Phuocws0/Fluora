@@ -12,7 +12,7 @@ import { firstUnfinishedLesson } from "./next-lesson";
 import type { CourseOverview, HomeSummary } from "../../types/learning";
 import { font, garden } from "../shared/garden-tokens";
 import { GardenButton } from "../shared/GardenButton";
-import { LocalizedPressable as Pressable } from "../i18n/i18n";
+import { LocalizedPressable as Pressable, translateCopy, useAppLanguage } from "../i18n/i18n";
 
 type NextLessonInfo = {
   id: string;
@@ -28,6 +28,7 @@ export function LearningHomeScreen() {
 }
 
 function LearningHomeContent() {
+  const { language } = useAppLanguage();
   const router = useRouter();
   const { isAuthenticated, user } = useAuth();
   const [courseDetail, setCourseDetail] = useState<CourseOverview | null>(null);
@@ -125,7 +126,7 @@ function LearningHomeContent() {
               <Text style={styles.courseEyebrow}>{courseComplete ? `COURSE COMPLETE · ${courseDetail.level}` : currentUnit ? `UNIT ${String(currentUnit.order).padStart(2, "0")} · ${courseDetail.level}` : `${courseDetail.language} · ${courseDetail.level}`}</Text>
               <Text style={styles.courseTitle} translate={false}>{currentUnit?.title ?? courseDetail.title}</Text>
             </View>
-            <Image source={require("../../assets/profile-sprout.png")} style={styles.mascot} resizeMode="contain" accessibilityLabel="Flo, the Fluora garden mascot" />
+            <Image source={require("../../assets/profile-sprout.png")} style={styles.mascot} resizeMode="contain" accessibilityLabel={translateCopy("Flo, the Fluora garden mascot", language)} />
             <View style={styles.progressTrack}><View style={[styles.progressFill, { width: `${currentUnit?.lessons.length ? Math.min(100, Math.round((completedInUnit / currentUnit.lessons.length) * 100)) : 0}%` }]} /></View>
             <Text style={styles.progressCaption}>
               {currentUnit ? `${completedInUnit} of ${currentUnit.lessons.length} lessons complete` : `${courseDetail.units.length} units · ${courseDetail.units.reduce((sum, unit) => sum + unit.lessons.length, 0)} lessons`}

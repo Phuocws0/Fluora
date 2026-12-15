@@ -2,7 +2,7 @@ import { COMPANIONS } from "../profile/companions";
 import { ONBOARDING_LEVELS as STARTING_LEVELS } from "./onboarding-levels";
 import { PreferenceModal as Modal } from "../../components/PreferenceModal";
 import { useCallback, useEffect, useRef, useState, type ComponentRef } from "react";
-import { ActivityIndicator, BackHandler, Keyboard, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Switch, View } from "react-native";
+import { ActivityIndicator, BackHandler, Keyboard, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
@@ -15,7 +15,7 @@ import type {
   PlacementAttemptResult,
 } from "./onboarding.types";
 import { PlacementTestModal } from "./PlacementTestModal";
-import { LocalizedPressable as Pressable, LocalizedText as Text, LocalizedTextInput as TextInput } from "../i18n/i18n";
+import { LocalizedPressable as Pressable, LocalizedSwitch as Switch, LocalizedText as Text, LocalizedTextInput as TextInput } from "../i18n/i18n";
 
 const TOTAL_STEPS = 8;
 
@@ -490,7 +490,7 @@ function WizardForLearner({ owner }: { owner: string | null }) {
             <Text style={styles.stepTitle}>A little, every day</Text>
             <Text style={styles.stepSubtitle}>Choose a daily goal that fits your schedule.</Text>
 
-            <View style={styles.minuteRing} accessibilityLabel={`${draft.dailyGoalMinutes} minutes per day`}>
+            <View style={styles.minuteRing} accessibilityLabel={translateCopy(`${draft.dailyGoalMinutes} minutes per day`, language)}>
               <View style={styles.minuteRingInner}>
                 <Text style={styles.minuteRingValue}>{draft.dailyGoalMinutes}</Text>
                 <Text style={styles.minuteRingCaption}>minutes / day</Text>
@@ -535,7 +535,7 @@ function WizardForLearner({ owner }: { owner: string | null }) {
             <Text style={styles.stepSubtitle}>Choose a rhythm you can keep.</Text>
             <Text style={styles.dailyRhythmEyebrow}>FIND A DAILY RHYTHM</Text>
 
-            <View style={styles.budgetRing} accessibilityLabel={`${draft.dailyTimeBudgetMinutes} minutes daily time budget`}>
+            <View style={styles.budgetRing} accessibilityLabel={translateCopy(`${draft.dailyTimeBudgetMinutes} minutes daily time budget`, language)}>
               <View style={styles.budgetRingInner}>
                 <Text style={styles.budgetRingValue}>{draft.dailyTimeBudgetMinutes}</Text>
                 <Text style={styles.budgetRingCaption}>minutes / day</Text>

@@ -52,7 +52,7 @@ function RequestDetail({ id, back }: { id: string; back: () => void }) {
     {detail && <GardenCard><Heading translate={false}>#{detail.id.slice(0, 8)}</Heading><Copy>{detail.status === "open" ? "Open" : "Closed"}</Copy>
       <Copy translate={false}>{formatUiDate(detail.createdAt, language, { dateStyle: "medium", timeStyle: "short" })}</Copy>
       <Copy translate={false}>{detail.message}</Copy>
-      {detail.screenshot?.startsWith("data:image/") ? <Image accessibilityLabel="Attached screenshot" source={{ uri: detail.screenshot }} style={{ height: 200 }} resizeMode="contain" /> : detail.screenshot && <Copy translate={false}>{detail.screenshot}</Copy>}
+      {detail.screenshot?.startsWith("data:image/") ? <Image accessibilityLabel={translateCopy("Attached screenshot", language)} source={{ uri: detail.screenshot }} style={{ height: 200 }} resizeMode="contain" /> : detail.screenshot && <Copy translate={false}>{detail.screenshot}</Copy>}
     </GardenCard>}
   </Page>;
 }

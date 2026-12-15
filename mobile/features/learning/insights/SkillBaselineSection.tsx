@@ -11,7 +11,9 @@ import {
   useResource,
 } from "../../shared/feature-ui";
 import { font, garden } from "../../shared/garden-tokens";
+import { translateCopy, useAppLanguage } from "../../i18n/i18n";
 export function SkillBaselineSection() {
+  const { language } = useAppLanguage();
   const resource = useResource(getSkillBaseline);
   const [matrix, setMatrix] = useState(false);
   const data = resource.data,
@@ -68,9 +70,9 @@ export function SkillBaselineSection() {
                         <View
                           key={band}
                           accessibilityLabel={
-                            skill +
+                            translateCopy(skill, language) +
                             ": " +
-                            (value == null ? "No data" : value + "%")
+                            (value == null ? translateCopy("No data", language) : value + "%")
                           }
                           style={{
                             flex: 1,
@@ -105,9 +107,9 @@ export function SkillBaselineSection() {
                   accessibilityLabel={axes
                     .map(
                       (a) =>
-                        a.skill +
+                        translateCopy(a.skill, language) +
                         ": " +
-                        (a.value === null ? "No data" : a.value + "%"),
+                        (a.value === null ? translateCopy("No data", language) : a.value + "%"),
                     )
                     .join(", ")}
                 >

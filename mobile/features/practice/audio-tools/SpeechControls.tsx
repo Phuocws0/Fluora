@@ -1,7 +1,7 @@
 import { useState } from "react";
-import { Pressable, Switch, View } from "react-native";
+import { View } from "react-native";
 import type { useReferenceAudio } from "./useReferenceAudio";
-import { LocalizedText as Text } from "../../i18n/i18n";
+import { LocalizedText as Text, LocalizedPressable as Pressable, LocalizedSwitch as Switch, translateCopy, useAppLanguage } from "../../i18n/i18n";
 import { Button, Choice, garden, s } from "../practice-ui";
 
 export type StudySpeech = ReturnType<typeof useReferenceAudio>;
@@ -29,6 +29,7 @@ export function SpeechControls({
   compact?: boolean;
 }) {
   const [width, setWidth] = useState(1);
+  const { language } = useAppLanguage();
   const timestamp = (seconds: number) => `${Math.floor((seconds || 0) / 60)}:${String(Math.floor((seconds || 0) % 60)).padStart(2, "0")}`;
   const peak = Math.max(0.001, ...speech.waveform);
   return (
@@ -44,7 +45,7 @@ export function SpeechControls({
           accessibilityRole="adjustable"
           accessibilityLabel="Reference audio position"
           accessibilityValue={{min: 0, max: speech.duration, now: speech.currentTime}}
-          accessibilityActions={[{name: "increment", label: "Forward five seconds"}, {name: "decrement", label: "Back five seconds"}]}
+          accessibilityActions={[{name: "increment", label: translateCopy("Forward five seconds", language)}, {name: "decrement", label: translateCopy("Back five seconds", language)}]}
           onAccessibilityAction={event => void speech.seek(speech.currentTime + (event.nativeEvent.actionName === "increment" ? 5 : -5))}
           disabled={!speech.loaded}
           onLayout={event => setWidth(Math.max(1, event.nativeEvent.layout.width))}

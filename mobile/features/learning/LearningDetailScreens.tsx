@@ -9,7 +9,7 @@ import { font, garden, GardenSubtitle, Page } from "../profile/garden-ui";
 import { getCourse, getLesson, getUnit } from "./learning.service";
 import { CourseSelection } from "./CourseSelection";
 import { useLearningResource } from "./useLearningResource";
-import { LocalizedPressable as Pressable } from "../i18n/i18n";
+import { LocalizedPressable as Pressable, translateCopy, useAppLanguage } from "../i18n/i18n";
 
 function DetailHeader({ eyebrow, title, description }: { eyebrow: string; title: string; description?: string | null }) {
   const router = useRouter();
@@ -39,6 +39,7 @@ function ResourceStatus({ loading, error, refresh }: { loading: boolean; error: 
 }
 
 export function CourseScreen() {
+  const { language } = useAppLanguage();
   const { courseId = "" } = useLocalSearchParams<{ courseId: string }>();
   const router = useRouter();
   const { data: course, loading, error, refresh } = useLearningResource(courseId, getCourse);
@@ -58,7 +59,7 @@ export function CourseScreen() {
           <Text style={styles.courseMeta}>{lessonCount} lessons · {course.units.length} units</Text>
           <Text style={styles.courseAvailability}>{course.estimatedMinutes} min total</Text>
         </View>
-        <Image source={require("../../assets/profile-sprout.png")} style={styles.courseMascot} resizeMode="contain" accessibilityLabel="Flo, the Fluora garden mascot" />
+        <Image source={require("../../assets/profile-sprout.png")} style={styles.courseMascot} resizeMode="contain" accessibilityLabel={translateCopy("Flo, the Fluora garden mascot", language)} />
       </Pressable>
       {outcomes.length > 0 && <>
         <Text style={styles.outcomesLabel}>WHAT YOU WILL BE ABLE TO DO</Text>

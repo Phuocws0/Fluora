@@ -1,6 +1,6 @@
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { BackHandler, Image, Keyboard, ScrollView, StyleSheet, Switch, View, type ScrollViewInstance } from "react-native";
+import { BackHandler, Image, Keyboard, ScrollView, StyleSheet, View, type ScrollViewInstance } from "react-native";
 import { tutorApi } from "./tutor.service";
 import { loadTutorPages, readNoteSource } from "./tutor-navigation";
 import { createTutorPreview } from "./tutor.preview";
@@ -31,7 +31,7 @@ import {
   type EditorSpec,
 } from "../shared/feature-ui";
 import { font, garden, GardenSubtitle, Page } from "../profile/garden-ui";
-import { formatUiDate, useAppLanguage, LocalizedPressable as Pressable, LocalizedText as Text, LocalizedTextInput as TextInput } from "../i18n/i18n";
+import { formatUiDate, translateCopy, useAppLanguage, LocalizedPressable as Pressable, LocalizedSwitch as Switch, LocalizedText as Text, LocalizedTextInput as TextInput } from "../i18n/i18n";
 
 type TutorEntry = "chat" | "scenarios" | "composer";
 
@@ -41,6 +41,7 @@ const tabLabels = {
 } as const;
 
 export default function TutorScreen() {
+  const { language } = useAppLanguage();
   const { answerId } = useLocalSearchParams<{ answerId?: string }>();
   const requestedContext: LearningContext | undefined = answerId && /^[0-9a-f-]{36}$/i.test(answerId) ? { kind: "mistake", answerId } : undefined;
   const { isAuthenticated } = useAuth();
@@ -71,7 +72,7 @@ export default function TutorScreen() {
     action={{ label: isAuthenticated ? "Chat with Flo" : "Preview Flo Tutor", onPress: () => startTutor("chat") }}>
     {!isAuthenticated && <Copy>Guest preview uses example replies on this device.</Copy>}
     <GardenSubtitle>Ask questions, practice conversations and learn from mistakes.</GardenSubtitle>
-    <Image source={require("../../assets/fluora-flo-sprout.png")} style={styles.homeMascot} resizeMode="contain" accessibilityLabel="Flo, the Fluora garden mascot" />
+    <Image source={require("../../assets/fluora-flo-sprout.png")} style={styles.homeMascot} resizeMode="contain" accessibilityLabel={translateCopy("Flo, the Fluora garden mascot", language)} />
     <Text style={styles.promptTitle}>What shall we grow today?</Text>
     <Pressable accessibilityRole="button" onPress={() => startTutor("chat")} style={styles.askCard}>
       <Text style={styles.askTitle}>Ask Flo anything…</Text>

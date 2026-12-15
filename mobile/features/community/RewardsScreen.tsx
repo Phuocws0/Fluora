@@ -70,7 +70,7 @@ export default function RewardsScreen() {
     } : undefined}>
       <ResourceState resource={r} /><ActionState action={a} />
       {reward && r.data ? <Card>
-        <Heading translate={false}>{reward.name}</Heading><Copy>{reward.description}</Copy>
+        <Heading>{reward.name}</Heading><Copy>{reward.description}</Copy>
         <Heading>Wallet balance</Heading><Copy>{r.data.balance} gems</Copy>
         <Heading>Cost</Heading><Copy>{reward.costGems} gems</Copy>
         {retryKey(reward) ? <Copy>Check the result of your previous redemption?</Copy> :
