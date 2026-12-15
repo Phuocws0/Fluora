@@ -14,6 +14,43 @@ type ErrorResponse = { error?: { code?: string; message?: string } };
 type UnauthorizedHandler = (rejectedToken: string) => void | Promise<void>;
 
 let unauthorizedHandler: UnauthorizedHandler | undefined;
+let healthCheck: Promise<void> | null = null;
+let lastHealthyAt = 0;
+let wakingServer = false;
+const wakeListeners = new Set<() => void>();
+export const isServerWaking = () => wakingServer;
+export function subscribeServerWake(listener: () => void) {
+  wakeListeners.add(listener);
+  return () => { wakeListeners.delete(listener); };
+}
+
+// Wait for the read-only health probe. Never replay an account mutation.
+async function wakeCloudServer() {
+  if (!apiBaseUrl.startsWith("https://") || Date.now() - lastHealthyAt < 600000) return;
+  if (!healthCheck) {
+    wakingServer = true;
+    wakeListeners.forEach(listener => listener());
+    healthCheck = Promise.resolve().then(async () => {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 90000);
+      try {
+        const response = await fetch(`${apiBaseUrl}/health`, { signal: controller.signal });
+        if (!response.ok) throw new Error("health unavailable");
+        const data = await response.json();
+        if (data.status !== "ok" || data.database !== "ok") throw new Error("database unavailable");
+        lastHealthyAt = Date.now();
+      } catch {
+        throw new ApiError("The server is still starting or unavailable. Please try again shortly.");
+      } finally {
+        clearTimeout(timer);
+        healthCheck = null;
+        wakingServer = false;
+        wakeListeners.forEach(listener => listener());
+      }
+    });
+  }
+  await healthCheck;
+}
 
 export class ApiError extends Error {
   constructor(
@@ -39,6 +76,8 @@ async function requestJson<T>(path: string, init?: RequestInit, timeoutMs = 1500
   let response: Response;
   let payload: unknown;
   if (externalSignal?.aborted) throw new ApiError("Request cancelled.", undefined, "REQUEST_ABORTED");
+  await wakeCloudServer();
+  if (externalSignal?.aborted) throw new ApiError("Request cancelled.", undefined, "REQUEST_ABORTED");
   const accessToken = await getAccessToken();
   if (externalSignal?.aborted) throw new ApiError("Request cancelled.", undefined, "REQUEST_ABORTED");
   if (expectedSessionToken !== undefined && accessToken !== expectedSessionToken) {
@@ -56,6 +95,7 @@ async function requestJson<T>(path: string, init?: RequestInit, timeoutMs = 1500
     response = await fetch(`${apiBaseUrl}/api${path}`, { ...init, headers, signal: controller.signal });
     payload = response.ok ? await response.json() : await response.json().catch(() => ({}));
   } catch {
+    lastHealthyAt = 0;
     if (externalSignal?.aborted) throw new ApiError("Request cancelled.", undefined, "REQUEST_ABORTED");
     throw new ApiError(
       "Could not reach Fluora. Check your connection and that the backend is running, then try again.",

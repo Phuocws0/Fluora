@@ -1,5 +1,11 @@
 # Current Status
 
+## 2026-12-15 — free cloud / Android preparation (in progress)
+
+- Added a separate Node 24 cloud image running the compiled API as a non-root user, startup migrations, no automatic seed, and bundled story media. Local image build, migrations, compiled seed and database-backed health passed against a separate disposable PostgreSQL container.
+- Added Render Free configuration and an EAS preview release APK profile with cloud-URL validation; two configuration tests and workspace typecheck passed. HTTPS transport now probes health before the first request after inactivity, shares the probe across callers, and displays startup guidance during authentication without replaying mutations.
+- Created Neon project `fluora-android-test` in Singapore and prepared the Render Free form. Secret transfer, live API deployment, Expo CLI authorization, signed APK and physical standalone acceptance remain incomplete. Runbook: [CLOUD_ANDROID.md](CLOUD_ANDROID.md).
+
 ## 2026-12-15 — Vietnamese interface completion
 
 - Audited mobile interface copy and added missing Vietnamese labels, helper text, confirmations, validation and playback/download/review states across Practice, Learning/Insights, Community, Tutor and account/settings. Dynamic labels translate their UI wording while retaining lesson titles, phrases, numbers and learner text. Curated tool/reward/achievement names are localized in the UI; backend data and API values are unchanged.

@@ -1,14 +1,17 @@
 import { ActivityIndicator, Modal, StyleSheet, View } from "react-native";
+import { useSyncExternalStore } from "react";
+import { isServerWaking, subscribeServerWake } from "../../services/api";
 import { LocalizedText as Text } from "../i18n/i18n";
 import { font, garden } from "../profile/garden-ui";
 
 export function AuthLoading({ title }: { title: string }) {
+  const waking = useSyncExternalStore(subscribeServerWake, isServerWaking, () => false);
   return (
     <Modal visible statusBarTranslucent onRequestClose={() => {}}>
       <View style={styles.background}>
         <View style={styles.card} accessibilityLiveRegion="polite">
           <Text accessibilityRole="header" style={styles.title}>{title}</Text>
-          <Text style={styles.description}>Just a moment.</Text>
+          <Text style={styles.description}>{waking ? "Starting the cloud server. The first connection may take about a minute." : "Just a moment."}</Text>
           <View style={styles.progress} accessibilityRole="progressbar" accessibilityState={{ busy: true }}>
             <ActivityIndicator color={garden.ink} />
             <Text style={styles.label}>Loading…</Text>

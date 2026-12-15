@@ -1,0 +1,13 @@
+{
+  "cli": { "version": ">= 16.0.0", "appVersionSource": "remote" },
+  "build": {
+    "preview": {
+      "distribution": "internal",
+      "developmentClient": false,
+      "environment": "preview",
+      "autoIncrement": true,
+      "env": { "FLUORA_CLOUD_BUILD": "true" },
+      "android": { "buildType": "apk" }
+    }
+  }
+}

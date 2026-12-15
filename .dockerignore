@@ -1,0 +1,11 @@
+.git
+**/node_modules
+**/.env
+**/.env.*
+**/dist
+**/dist-check
+**/android
+**/ios
+**/.expo
+artifacts
+docs

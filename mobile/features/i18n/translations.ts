@@ -4,6 +4,8 @@ let selectedLanguage: AppLanguage = "en";
 
 /** UI copy only. Course, exercise, story, and learner-authored content stays as stored. */
 const VI: Record<string, string> = {
+  "Starting the cloud server. The first connection may take about a minute.": "Đang khởi động máy chủ cloud. Lần kết nối đầu có thể mất khoảng một phút.",
+  "The server is still starting or unavailable. Please try again shortly.": "Máy chủ vẫn đang khởi động hoặc chưa khả dụng. Vui lòng thử lại sau một lát.",
   "English": "Tiếng Anh",
   "Japanese": "Tiếng Nhật",
   "Korean": "Tiếng Hàn",

@@ -1,0 +1,22 @@
+FROM node:24-alpine AS build
+WORKDIR /app
+COPY package.json package-lock.json ./
+COPY mobile/package.json mobile/package.json
+COPY backend/package.json backend/package.json
+RUN npm ci --workspace @fluora/backend --include-workspace-root=false
+COPY backend backend
+RUN npm run build --workspace @fluora/backend
+
+FROM node:24-alpine
+WORKDIR /app
+ENV NODE_ENV=production
+COPY --from=build /app/node_modules ./node_modules
+COPY --from=build /app/package.json ./package.json
+COPY --from=build /app/backend/package.json ./backend/package.json
+COPY --from=build /app/backend/dist ./backend/dist
+COPY --from=build /app/backend/prisma ./backend/prisma
+COPY --from=build /app/backend/prisma.config.ts ./backend/prisma.config.ts
+COPY --from=build /app/backend/media ./backend/media
+USER node
+EXPOSE 4000
+CMD ["sh", "-c", "npm run db:deploy --workspace @fluora/backend && exec node backend/dist/server.js"]

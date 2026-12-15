@@ -1,0 +1,19 @@
+# Create a Neon Free database separately, then enter its TLS connection URL.
+services:
+  - type: web
+    name: fluora-api-test
+    runtime: docker
+    plan: free
+    dockerfilePath: ./backend/Dockerfile.cloud
+    dockerContext: .
+    healthCheckPath: /health
+    autoDeployTrigger: off
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_URL
+        sync: false
+      - key: TUTOR_PROVIDER
+        value: local
+      - key: NOTIFICATION_JOBS_ENABLED
+        value: "false"
