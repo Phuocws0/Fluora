@@ -10,9 +10,12 @@ import {
 } from "../../services/auth";
 import { useAuth } from "../../features/auth/AuthContext";
 import { ScreenContainer } from "../../components/ScreenContainer";
+import { OriginalSvg } from "../../components/OriginalSvg";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { LocalizedPressable as Pressable, LocalizedText as Text, LocalizedTextInput as TextInput } from "../../features/i18n/i18n";
 
 export default function VerifyEmailScreen() {
+  const insets = useSafeAreaInsets();
   const router = useRouter();
   const pending = useRef(false);
   const { isAuthenticated, refreshSession, settings } = useAuth();
@@ -128,7 +131,7 @@ export default function VerifyEmailScreen() {
   }
 
   return (
-    <ScreenContainer contentTopPadding={28} fixedFooterBottom={20} fixedFooter={
+    <ScreenContainer contentTopPadding={28} fixedFooterBottom={insets.bottom + 16} fixedFooter={
       <View style={styles.stickyFooter}>
         <Pressable
           accessibilityRole="button"
@@ -148,7 +151,7 @@ export default function VerifyEmailScreen() {
         onPress={() => router.canGoBack() ? router.back() : router.replace("/")}
         style={styles.topNavigation}
       >
-        <Ionicons name="chevron-back" size={22} color="#236c19" />
+        <Text style={styles.backGlyph}>‹</Text>
         <Text style={styles.eyebrow}>YOUR PERSONAL SETUP</Text>
       </Pressable>
       <Text style={styles.title}>Verify email</Text>
@@ -166,7 +169,7 @@ export default function VerifyEmailScreen() {
             setToken(val);
             if (error) setError(null);
           }}
-          placeholder="Paste verification token"
+          placeholder="••••••"
           placeholderTextColor="#236c19"
           secureTextEntry
           selectTextOnFocus
@@ -191,7 +194,7 @@ export default function VerifyEmailScreen() {
           <Text style={styles.securityCardTitle}>Keep your account safe</Text>
           <Text style={styles.securityCardBody}>Never share this token with anyone.</Text>
         </View>
-        <Ionicons name="chevron-forward" size={18} color="#236c19" />
+        <View style={styles.securityCardArrow} accessible={false}><OriginalSvg source={require("../../assets/onboarding/open-card.svg")} /></View>
       </View>
     </ScreenContainer>
   );
@@ -199,13 +202,14 @@ export default function VerifyEmailScreen() {
 
 const styles = StyleSheet.create({
   topNavigation: { alignItems: "center", alignSelf: "flex-start", flexDirection: "row", gap: 8, height: 32, marginBottom: 16 },
+  backGlyph: { width: 28, color: "#236c19", fontFamily: "Nunito_800ExtraBold", fontSize: 24, lineHeight: 32 },
   eyebrow: { color: "#65766c", fontFamily: "Nunito_700Bold", fontSize: 12, lineHeight: 18 },
   title: {
     fontFamily: "Nunito_800ExtraBold",
     color: "#20352b",
     fontSize: 24,
     lineHeight: 32,
-    fontWeight: "900",
+    fontWeight: "800",
   },
   description: {
     fontFamily: "Nunito_400Regular",
@@ -223,25 +227,29 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderRadius: 20,
     backgroundColor: "#ffffff",
-    padding: 20,
+    paddingLeft: 20,
+    paddingRight: 40,
+    paddingVertical: 14,
+    boxShadow: "0px 5px 8px rgba(35, 108, 25, 0.06)",
     marginTop: 16,
   },
   securityCardCopy: {
     flex: 1,
-    gap: 4,
+    gap: 6,
   },
+  securityCardArrow: { position: "absolute", top: 39, right: 19 },
   securityCardTitle: {
     fontFamily: "Nunito_700Bold",
     color: "#20352b",
-    fontSize: 14,
-    lineHeight: 20,
+    fontSize: 17,
+    lineHeight: 24,
     fontWeight: "700",
   },
   securityCardBody: {
     fontFamily: "Nunito_400Regular",
     color: "#65766c",
-    fontSize: 12,
-    lineHeight: 18,
+    fontSize: 14,
+    lineHeight: 20,
   },
   errorContainer: {
     flexDirection: "row",
@@ -294,8 +302,8 @@ const styles = StyleSheet.create({
     minHeight: 50,
     paddingHorizontal: 16,
   },
-  codeCard: { backgroundColor: "#eaf8de", borderRadius: 18, justifyContent: "center", marginTop: 16, minHeight: 84, paddingHorizontal: 12 },
-  tokenInput: { fontFamily: "Nunito_400Regular", color: "#236c19", fontSize: 12, letterSpacing: 0.2, minHeight: 64, textAlign: "center" },
+  codeCard: { backgroundColor: "#eaf8de", borderRadius: 16, justifyContent: "center", marginTop: 16, minHeight: 84, paddingHorizontal: 16 },
+  tokenInput: { fontFamily: "Nunito_800ExtraBold", color: "#236c19", fontSize: 32, lineHeight: 40, letterSpacing: 8, minHeight: 54, paddingVertical: 0, includeFontPadding: false, textAlign: "center" },
   resendRow: { marginTop: 16 },
   resendLink: { color: "#65766c", fontFamily: "Nunito_700Bold", fontSize: 12, lineHeight: 18 },
   primaryButton: {
@@ -305,7 +313,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     gap: 8,
     justifyContent: "center",
-    marginTop: 6,
+    boxShadow: "0px 4px 0px rgba(35, 108, 25, 0.16)",
     minHeight: 56,
     paddingHorizontal: 20,
   },
@@ -313,10 +321,11 @@ const styles = StyleSheet.create({
     opacity: 0.82,
   },
   primaryButtonText: {
-    fontFamily: "Nunito_800ExtraBold",
+    fontFamily: "Nunito_700Bold",
     color: "#20352b",
     fontSize: 16,
-    fontWeight: "800",
+    fontWeight: "700",
+    lineHeight: 24,
   },
   secondaryButton: {
     alignItems: "center",
@@ -378,6 +387,6 @@ const styles = StyleSheet.create({
   fullWidth: {
     width: "100%",
   },
-  stickyFooter: { gap: 10 },
-  footerBrand: { color: "#65766c", fontFamily: "Nunito_700Bold", fontSize: 10, lineHeight: 14, textAlign: "center" },
+  stickyFooter: { gap: 12 },
+  footerBrand: { color: "#65766c", fontFamily: "Nunito_700Bold", fontSize: 12, lineHeight: 18, textAlign: "center" },
 });

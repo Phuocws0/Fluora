@@ -1,4 +1,4 @@
-import { useRouter } from "expo-router";
+import { useRouter, type Href } from "expo-router";
 import { Fragment, type ReactNode, type RefObject } from "react";
 import { ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View, type ScrollViewInstance } from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
@@ -22,11 +22,12 @@ export function ProfileAuthGate({ children, inTab = false }: { children: ReactNo
   return <Fragment key={user?.id}>{children}</Fragment>;
 }
 
-export function Page({ title, children, back = true, onBack, eyebrow = "YOUR PERSONAL SPACE", action, footer = "local", activeTab = "Profile", scrollRef, translateTitle = true, titleColor = garden.ink, titleBottomSpacing = gardenSpace.small }: {
+export function Page({ title, children, back = true, onBack, onTabPress, eyebrow = "YOUR PERSONAL SPACE", action, footer = "local", activeTab = "Profile", scrollRef, translateTitle = true, titleColor = garden.ink, titleBottomSpacing = gardenSpace.gap, headerGap = gardenSpace.gap }: {
   title: string;
   children: ReactNode;
   back?: boolean;
   onBack?: () => void;
+  onTabPress?: (href: Href) => void;
   eyebrow?: string;
   action?: GardenAction;
   footer?: "local" | "navigator" | "none";
@@ -35,13 +36,14 @@ export function Page({ title, children, back = true, onBack, eyebrow = "YOUR PER
   translateTitle?: boolean;
   titleColor?: string;
   titleBottomSpacing?: number;
+  headerGap?: number;
 }) {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const footerMetrics = useGardenFooterMetrics();
   const keyboardVisible = useGardenKeyboardVisible();
   const tab = gardenTabs.find(candidate => candidate.label === activeTab) ?? gardenTabs[4];
-  const topPadding = Math.max(0, gardenSpace.gutter - Math.max(0, insets.top - 28));
+  const topPadding = Math.max(0, 28 - Math.max(0, insets.top - 24));
   const navigatorClearance = footer === "navigator" && !keyboardVisible ? footerMetrics.height + footerMetrics.bottom : 0;
   const standaloneClearance = footer === "none" && !keyboardVisible ? insets.bottom : 0;
   const scrollBottomPadding = gardenSpace.section + (!action ? navigatorClearance + standaloneClearance : 0);
@@ -50,7 +52,7 @@ export function Page({ title, children, back = true, onBack, eyebrow = "YOUR PER
   return <SafeAreaView edges={["top", "left", "right"]} style={styles.safe}>
     <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === "ios" ? "padding" : "height"}>
       <ScrollView ref={scrollRef} keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.content, { paddingTop: topPadding, paddingBottom: scrollBottomPadding }]} showsVerticalScrollIndicator={false}>
-        <View style={styles.breadcrumb}>
+        <View style={[styles.breadcrumb, { marginBottom: headerGap - gardenSpace.small }]}>
           {back && <Pressable accessibilityRole="button" accessibilityLabel="Back" style={styles.backTarget} onPress={backAction}><Text style={styles.back}>‹</Text></Pressable>}
           {eyebrow ? <Text style={styles.eyebrow}>{eyebrow}</Text> : null}
         </View>
@@ -58,7 +60,7 @@ export function Page({ title, children, back = true, onBack, eyebrow = "YOUR PER
         {children}
       </ScrollView>
       {action && <View style={[styles.action, { paddingBottom: actionBottom }]}><GardenButton {...action} /></View>}
-      {footer === "local" && <GardenNavigation active={tab.name} onPress={destination => router.dismissTo(destination.href)} />}
+      {footer === "local" && <GardenNavigation active={tab.name} onPress={destination => onTabPress ? onTabPress(destination.href) : router.dismissTo(destination.href)} />}
     </KeyboardAvoidingView>
   </SafeAreaView>;
 }
@@ -85,7 +87,7 @@ const styles = StyleSheet.create({
   back: { color: garden.forest, fontFamily: font.heavy, fontSize: 24, lineHeight: 32, width: 28, includeFontPadding: false },
   eyebrow: { color: garden.muted, fontFamily: font.bold, fontSize: 12, lineHeight: 18, includeFontPadding: false },
   title: { color: garden.ink, fontFamily: font.heavy, fontSize: 24, lineHeight: 32, includeFontPadding: false },
-  subtitle: { color: garden.muted, fontFamily: font.body, fontSize: 16, lineHeight: 24, marginBottom: 18 },
+  subtitle: { color: garden.muted, fontFamily: font.body, fontSize: 16, lineHeight: 24, marginBottom: 16 },
   subtitleCompact: { fontSize: 14, lineHeight: 21, marginBottom: 14 },
   caption: { color: garden.muted, fontFamily: font.bold, fontSize: 12, lineHeight: 18, marginTop: 16, marginBottom: 12 },
   card: { borderColor: garden.line, borderWidth: 1, borderRadius: gardenRadius.card, padding: gardenSpace.gap, marginVertical: 6 },

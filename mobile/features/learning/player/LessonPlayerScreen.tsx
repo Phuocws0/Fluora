@@ -1,10 +1,13 @@
 import { LearningText as Text } from "../../../components/LearningText";
 import { Ionicons } from "@expo/vector-icons";
-import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
+import { useFocusEffect, useLocalSearchParams, useRouter, type Href } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { randomUUID } from "expo-crypto";
-import { ActivityIndicator, AppState, BackHandler, Image, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { ActivityIndicator, AppState, BackHandler, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from "react-native";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
+import { GardenNavigation } from "../../shared/garden-navigation";
+import { GardenButton } from "../../shared/GardenButton";
+import { OriginalSvg } from "../../../components/OriginalSvg";
 import { font, garden } from "../../profile/garden-ui";
 import { ContentState } from "../../../components/ContentState";
 import { useAuth } from "../../auth/AuthContext";
@@ -12,11 +15,12 @@ import { getLesson } from "../learning.service";
 import { completeLesson, submitExerciseAnswer } from "../activity.service";
 import { useLearningResource } from "../useLearningResource";
 import { ChoiceExercise } from "./components/ChoiceExercise";
+import { LessonAnswerFeedback } from "./components/LessonAnswerFeedback";
 import { canCheckAnswer, captionsAllowedFor, estimatedLessonXp, offlineFeedback } from "./lesson-player-state";
 import { SentenceTilesExercise } from "./components/SentenceTilesExercise";
 import { TranscriptGapExercise } from "./components/TranscriptGapExercise";
 import { MatchingExercise } from "./components/MatchingExercise";
-import { SpeakingExercise } from "./components/SpeakingExercise";
+import { SpeakingExercise, type SpeakingControl, type SpeakingRecorderState } from "./components/SpeakingExercise";
 import { HintLadderModal } from "./components/HintLadderModal";
 import { LessonCompletionModal } from "./components/LessonCompletionModal";
 import { AnswerHistoryModal } from "./components/AnswerHistoryModal";
@@ -32,6 +36,7 @@ import type {
 import { LocalizedAlert as Alert, LocalizedPressable as Pressable, translateCopy, useAppLanguage } from "../../i18n/i18n";
 
 export function LessonPlayerScreen() {
+  const insets = useSafeAreaInsets();
   const { language } = useAppLanguage();
   const { lessonId = "", offline, exerciseId } = useLocalSearchParams<{ lessonId: string; offline?: string; exerciseId?: string }>();
   const router = useRouter();
@@ -78,8 +83,10 @@ export function LessonPlayerScreen() {
   const [historyModalVisible, setHistoryModalVisible] = useState(false);
   const [completionResult, setCompletionResult] = useState<LessonCompletionResult | null>(null);
   const [audioOnlyMode, setAudioOnlyMode] = useState(false);
+  const speakingControl = useRef<SpeakingControl>(null);
+  const [speakingRecorder, setSpeakingRecorder] = useState<SpeakingRecorderState>({ recording: false, pending: false, ready: false });
 
-  const handleExit = useCallback(() => {
+  const handleExit = useCallback((destination?: Href) => {
     Alert.alert(
       "Exit lesson?",
       "Your progress in this session will not be completed until all exercises are answered.",
@@ -89,7 +96,8 @@ export function LessonPlayerScreen() {
           requestGenerationRef.current++;
           activeRequestRef.current?.abort();
           activeRequestRef.current = null;
-          router.back();
+          if (destination) router.dismissTo(destination);
+          else router.back();
         } },
       ],
     );
@@ -301,6 +309,7 @@ export function LessonPlayerScreen() {
   };
 
   const progressPercent = Math.round(((currentIndex + 1) / exercises.length) * 100);
+  const showAnswerFeedback = !!feedback && !feedback.offline && exType !== "speaking";
   const introUnitLabel = lesson.unit.order
     ? `UNIT ${String(lesson.unit.order).padStart(2, "0")}`
     : lesson.unit.title.toUpperCase();
@@ -308,23 +317,22 @@ export function LessonPlayerScreen() {
   if (showIntroduction) {
     return (
       <SafeAreaView edges={["top", "bottom"]} style={styles.safeArea}>
-        <View style={styles.introScreen}>
+        <View style={[styles.introScreen, { paddingTop: Math.max(0, 28 - Math.max(0, insets.top - 24)) }]}>
           <View style={styles.introTop}>
-            <Pressable accessibilityRole="button" accessibilityLabel="Exit lesson" onPress={handleExit} style={styles.introBack}>
-              <Ionicons name="chevron-back" size={24} color={garden.forest} />
+            <Pressable accessibilityRole="button" accessibilityLabel="Exit lesson" onPress={() => handleExit()} style={styles.introBack}>
+              <Text style={styles.introBackGlyph}>‹</Text>
             </Pressable>
             <Text style={styles.introEyebrow}>LEARN EVERY DAY</Text>
           </View>
-          <View style={styles.introContent}>
-            <Image source={require("../../../assets/fluora-flo-sprout.png")} style={styles.introMascot} resizeMode="contain" accessible={false} />
+          <ScrollView style={styles.introScroll} contentContainerStyle={styles.introContent} showsVerticalScrollIndicator={false}>
+            <View accessible={false}><OriginalSvg source={require("../../../assets/lesson/intro-sprout.svg")} /></View>
             <Text style={styles.introTitle} translate={false}>{lesson.title}</Text>
             <Text style={styles.introUnit}>LESSON {String(lesson.order).padStart(2, "0")} · {introUnitLabel}</Text>
             <Text style={styles.introMeta}>{lesson.durationMinutes} minutes · {estimatedLessonXp(exercises.length)} XP</Text>
             {lesson.description ? <Text style={styles.introDescription} translate={false}>{lesson.description}</Text> : null}
-          </View>
-          <Pressable accessibilityRole="button" onPress={() => setShowIntroduction(false)} style={styles.introStartButton}>
-            <Text style={styles.introStartText}>Start lesson</Text>
-          </Pressable>
+          </ScrollView>
+          <GardenButton label="Start lesson" onPress={() => setShowIntroduction(false)} />
+          <View style={styles.introFooter}><GardenNavigation embedded active="learn" onPress={tab => handleExit(tab.href)} /></View>
         </View>
       </SafeAreaView>
     );
@@ -337,21 +345,20 @@ export function LessonPlayerScreen() {
         style={styles.keyboardContainer}
       >
         {/* Top Header */}
-        <View style={styles.header}>
+        <View style={[styles.header, { paddingTop: Math.max(0, 28 - Math.max(0, insets.top - 24)) }]}>
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Exit lesson"
-            onPress={handleExit}
+            onPress={() => handleExit()}
             style={styles.exitButton}
           >
-            <Ionicons name="close" size={24} color="#65766c" />
+            <Text style={styles.exitGlyph}>×</Text>
           </Pressable>
 
           <View style={styles.progressBarWrapper}>
             <View style={[styles.progressBarFill, { width: `${progressPercent}%` }]} />
           </View>
           <View accessibilityLabel={translateCopy(`Exercise ${currentIndex + 1} of ${exercises.length}`, language)} style={styles.exerciseCounter}>
-            <Ionicons name="book-outline" size={15} color={garden.forest} />
             <Text style={styles.exerciseCounterText}>{currentIndex + 1}/{exercises.length}</Text>
           </View>
         </View>
@@ -370,27 +377,19 @@ export function LessonPlayerScreen() {
               keyboardShouldPersistTaps="handled"
               showsVerticalScrollIndicator={false}
             >
+          {showAnswerFeedback && feedback ? <LessonAnswerFeedback result={feedback} correctLabel={currentExercise.options.find(option => option.id === feedback.correctOptionId)?.label} index={currentIndex} total={exercises.length} onRetry={handleTryAgain} /> : <>
           <Text style={styles.prompt} translate={false}>{currentExercise.prompt}</Text>
-          {currentExercise.instruction ? (
-            <Text style={styles.instruction}>{currentExercise.instruction}</Text>
+          {currentExercise.instruction || exType === "multiple_choice" ? (
+            <Text style={styles.instruction}>{currentExercise.instruction || "Choose the best answer."}</Text>
           ) : null}
-          <View style={styles.exerciseTools}>
-            {!focusMode && supportsAudioOnly && <Pressable accessibilityRole="button" accessibilityLabel="Toggle audio-only mode" onPress={() => setAudioOnlyMode((previous) => !previous)} style={styles.utilityButton}>
-              <Ionicons name={audioOnlyMode ? "headset" : "headset-outline"} size={17} color={garden.forest} />
-            </Pressable>}
-            <Pressable accessibilityRole="button" onPress={() => setHintModalVisible(true)} style={styles.utilityButton}>
-              <Ionicons name="bulb-outline" size={17} color={garden.forest} />
-              <Text style={styles.utilityLabel}>Hint</Text>
-            </Pressable>
-            <Text style={styles.stepBadge}>{focusMode ? "FOCUS MODE" : `${currentIndex + 1} / ${exercises.length}`}</Text>
-          </View>
           {offlinePractice && <View style={[styles.errorBanner, styles.offlineErrorBanner]}><Text style={[styles.errorText, styles.offlineErrorText]}>OFFLINE PRACTICE · Answers aren't graded or submitted. XP isn't earned.</Text><Pressable accessibilityRole="button" style={styles.offlineReconnect} onPress={() => { setFeedback(null); if (preferOffline) setPreferOffline(false); else void refresh(); }}><Text style={styles.hintButtonText}>Reconnect to submit answers and earn XP.</Text></Pressable></View>}
 
           {/* Exercise Mode Renderers */}
-          {["listening_choice", "transcript_gap", "dictation"].includes(exType) && <LessonAudioPrompt key={currentExercise.id} content={currentExercise.content} prompt={currentExercise.prompt} exerciseType={exType} />}
+          {["listening_choice", "dictation"].includes(exType) && <LessonAudioPrompt key={currentExercise.id} content={currentExercise.content} prompt={currentExercise.prompt} exerciseType={exType} />}
           {(exType === "multiple_choice" || exType === "listening_choice") && (
             <ChoiceExercise
               options={currentExercise.options}
+              columns={exType === "listening_choice" ? 2 : 1}
               selectedOptionId={choiceAnswers[exId] ?? null}
               onSelect={(optionId) =>
                 setChoiceAnswers((prev) => ({ ...prev, [exId]: optionId }))
@@ -425,6 +424,8 @@ export function LessonPlayerScreen() {
             />
           )}
 
+          {exType === "transcript_gap" && <LessonAudioPrompt key={currentExercise.id} content={currentExercise.content} prompt={currentExercise.prompt} exerciseType={exType} />}
+
           {exType === "matching" && (
             <MatchingExercise
               key={exId}
@@ -439,6 +440,9 @@ export function LessonPlayerScreen() {
           {exType === "speaking" && (
             <SpeakingExercise
               key={exId}
+              variant="lesson"
+              actionRef={speakingControl}
+              onRecorderStateChange={setSpeakingRecorder}
               content={currentExercise.content}
               prompt={currentExercise.prompt}
               transcript={speakingAnswers[exId]?.transcript ?? ""}
@@ -448,6 +452,19 @@ export function LessonPlayerScreen() {
             />
           )}
 
+          <View style={styles.exerciseTools}>
+            {!focusMode && supportsAudioOnly && <Pressable accessibilityRole="button" accessibilityLabel="Toggle audio-only mode" onPress={() => setAudioOnlyMode((previous) => !previous)} style={styles.utilityButton}>
+              <Ionicons name={audioOnlyMode ? "headset" : "headset-outline"} size={17} color={garden.forest} />
+            </Pressable>}
+            <Pressable accessibilityRole="button" onPress={() => setHintModalVisible(true)} style={styles.utilityButton}>
+              <Ionicons name="bulb-outline" size={17} color={garden.forest} />
+              <Text style={styles.utilityLabel}>Hint</Text>
+            </Pressable>
+            {isAuthenticated && !offlinePractice && !feedback && <Pressable accessibilityRole="button" accessibilityLabel="Ask Flo about this exercise" style={styles.utilityButton} onPress={() => router.push({ pathname: "/tutor-help", params: { exerciseId: exId } })}><Text style={styles.utilityLabel}>Ask Flo</Text></Pressable>}
+            {focusMode && <Text style={styles.stepBadge}>FOCUS MODE</Text>}
+          </View>
+
+          </>}
           {submitError ? (
             <View style={styles.errorBanner}>
               <Ionicons name="alert-circle" size={18} color="#a82c20" />
@@ -458,7 +475,7 @@ export function LessonPlayerScreen() {
 
         {/* Bottom Feedback / Action Bar */}
         <View style={styles.bottomBar}>
-          {feedback ? (
+          {exType === "speaking" && !feedback && (speakingRecorder.recording || !(speakingAnswers[exId]?.score > 0)) ? <GardenButton label={speakingRecorder.recording ? "Stop recording" : speakingRecorder.ready ? "Record again" : "Start recording"} loading={speakingRecorder.pending} disabled={submitting} onPress={() => void speakingControl.current?.toggleRecording()} /> : showAnswerFeedback ? <GardenButton label={exerciseId ? "Back to reading" : currentIndex + 1 < exercises.length ? "Continue" : "Complete Lesson"} loading={submitting} onPress={() => void handleContinue()} /> : feedback ? (
             <View
               style={[
                 styles.feedbackSheet,
@@ -519,30 +536,13 @@ export function LessonPlayerScreen() {
               </View>
             </View>
           ) : (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityState={{ disabled: !canCheckAnswer({ hasProvidedAnswer, submitting, feedback }) }}
-              disabled={!canCheckAnswer({ hasProvidedAnswer, submitting, feedback })}
-              onPress={() => void handleCheckAnswer()}
-              style={[
-                styles.checkButton,
-                !canCheckAnswer({ hasProvidedAnswer, submitting, feedback }) && styles.checkButtonDisabled,
-              ]}
-            >
-              {submitting ? (
-                <ActivityIndicator color="#ffffff" />
-              ) : (
-                <Text style={styles.checkButtonText}>Check answer</Text>
-              )}
-            </Pressable>
+            <GardenButton label="Check answer" loading={submitting} disabled={!canCheckAnswer({ hasProvidedAnswer, submitting, feedback })} onPress={() => void handleCheckAnswer()} />
           )}
         </View>
         </>
         )}
 
-        {isAuthenticated && !offlinePractice && !feedback && <Pressable accessibilityRole="button" style={styles.tryAgainButton}
-          onPress={() => router.push({ pathname: "/tutor-help", params: { exerciseId: exId } })}>
-          <Text style={styles.tryAgainText}>Ask Flo about this exercise</Text></Pressable>}
+        <View style={styles.lessonNavigation}><GardenNavigation active="learn" embedded onPress={tab => handleExit(tab.href)} /></View>
         {/* Modals */}
         <HintLadderModal
           visible={hintModalVisible}
@@ -576,18 +576,18 @@ export function LessonPlayerScreen() {
 const styles = StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: "#ffffff" },
   keyboardContainer: { flex: 1 },
-  introScreen: { flex: 1, paddingHorizontal: 24, paddingTop: 12, paddingBottom: 16 },
+  introScreen: { flex: 1, paddingHorizontal: 24, paddingBottom: 16 },
   introTop: { alignItems: "center", flexDirection: "row", gap: 8, height: 32 },
   introBack: { alignItems: "center", justifyContent: "center", width: 28 },
+  introBackGlyph: { fontFamily: font.heavy, fontSize: 24, lineHeight: 32, color: garden.forest },
   introEyebrow: { color: garden.muted, fontFamily: font.bold, fontSize: 12, lineHeight: 18 },
-  introContent: { alignItems: "center", flex: 1, gap: 10, paddingTop: 16 },
-  introMascot: { height: 162, marginBottom: 2, width: 170 },
+  introScroll: { flex: 1, marginTop: 16, marginBottom: 12 },
+  introContent: { alignItems: "center", gap: 16, paddingBottom: 16 },
+  introFooter: { marginTop: 12 },
   introTitle: { color: garden.ink, fontFamily: font.heavy, fontSize: 32, fontWeight: "800", lineHeight: 40, textAlign: "center" },
   introUnit: { color: garden.muted, fontFamily: font.body, fontSize: 16, lineHeight: 24, textAlign: "center" },
   introMeta: { color: garden.forest, fontFamily: font.body, fontSize: 16, lineHeight: 24, textAlign: "center" },
   introDescription: { color: garden.forest, fontFamily: font.body, fontSize: 16, lineHeight: 24, textAlign: "center" },
-  introStartButton: { alignItems: "center", backgroundColor: garden.green, borderRadius: 16, elevation: 2, height: 56, justifyContent: "center" },
-  introStartText: { color: garden.ink, fontFamily: font.bold, fontSize: 16, lineHeight: 24 },
   loadingContainer: {
     alignItems: "center",
     backgroundColor: "#ffffff",
@@ -605,24 +605,26 @@ const styles = StyleSheet.create({
   header: {
     alignItems: "center",
     flexDirection: "row",
-    gap: 10,
+    gap: 8,
     paddingHorizontal: 24,
-    paddingVertical: 10,
+    paddingBottom: 0,
+    minHeight: 56,
   },
-  exitButton: { padding: 2 },
+  exitButton: { width: 24, minHeight: 28, justifyContent: "center" },
+  exitGlyph: { color: garden.muted, fontFamily: font.bold, fontSize: 18, lineHeight: 25 },
   progressBarWrapper: {
     backgroundColor: garden.line,
-    borderRadius: 8,
+    borderRadius: 5,
     flex: 1,
     height: 10,
     overflow: "hidden",
   },
   progressBarFill: {
     backgroundColor: garden.green,
-    borderRadius: 8,
+    borderRadius: 5,
     height: "100%",
   },
-  exerciseTools: { alignItems: "center", flexDirection: "row", gap: 8, marginTop: 12, marginBottom: 2 },
+  exerciseTools: { alignItems: "center", flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 16, marginBottom: 2 },
   utilityButton: {
     alignItems: "center",
     backgroundColor: garden.mint,
@@ -653,12 +655,12 @@ const styles = StyleSheet.create({
     backgroundColor: "#236c19",
   },
   stepBadge: { color: garden.muted, fontFamily: font.bold, fontSize: 11, lineHeight: 16, marginLeft: "auto" },
-  exerciseCounter: { alignItems: "center", flexDirection: "row", gap: 3 },
+  exerciseCounter: { width: 35, alignItems: "center", justifyContent: "center" },
   exerciseCounterText: { color: garden.forest, fontFamily: font.bold, fontSize: 12, lineHeight: 18 },
   scrollContent: {
     flexGrow: 1,
     paddingHorizontal: 24,
-    paddingTop: 8,
+    paddingTop: 16,
     paddingBottom: 20,
   },
   prompt: {
@@ -667,14 +669,14 @@ const styles = StyleSheet.create({
     fontSize: 24,
     fontWeight: "800",
     lineHeight: 32,
-    marginTop: 8,
+    marginTop: 0,
   },
   instruction: {
     color: garden.muted,
     fontFamily: font.body,
     fontSize: 16,
     lineHeight: 24,
-    marginTop: 8,
+    marginTop: 16,
   },
   errorBanner: {
     alignItems: "center",
@@ -697,28 +699,11 @@ const styles = StyleSheet.create({
   },
   bottomBar: {
     backgroundColor: "#ffffff",
-    borderTopColor: garden.line,
-    borderTopWidth: StyleSheet.hairlineWidth,
     paddingHorizontal: 24,
-    paddingVertical: 10,
+    paddingTop: 8,
+    paddingBottom: 12,
   },
-  checkButton: {
-    alignItems: "center",
-    backgroundColor: garden.green,
-    borderRadius: 16,
-    justifyContent: "center",
-    height: 56,
-    paddingHorizontal: 20,
-  },
-  checkButtonDisabled: {
-    backgroundColor: garden.line,
-  },
-  checkButtonText: {
-    color: garden.ink,
-    fontFamily: font.bold,
-    fontSize: 16,
-    fontWeight: "700",
-  },
+  lessonNavigation: { paddingHorizontal: 24, paddingBottom: 16 },
   feedbackSheet: {
     borderRadius: 16,
     borderWidth: 1.5,

@@ -2,7 +2,8 @@ import { LearningText as Text } from "../../components/LearningText";
 import { Ionicons } from "@expo/vector-icons";
 import { useFocusEffect, useRouter, type Href } from "expo-router";
 import { useCallback, useMemo, useState } from "react";
-import { ActivityIndicator, Image, StyleSheet, View } from "react-native";
+import { ActivityIndicator, StyleSheet, View } from "react-native";
+import { OriginalSvg } from "../../components/OriginalSvg";
 import { ContentState } from "../../components/ContentState";
 import { ScreenContainer } from "../../components/ScreenContainer";
 import { useAuth } from "../auth/AuthContext";
@@ -36,6 +37,7 @@ function LearningHomeContent() {
   const [nextLesson, setNextLesson] = useState<NextLessonInfo | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [toolsExpanded, setToolsExpanded] = useState(false);
 
   const loadData = useCallback(async () => {
     setLoading(true);
@@ -97,7 +99,7 @@ function LearningHomeContent() {
     <ScreenContainer contentTopPadding={28} aboveTabs fixedFooter={!loading && !error && courseDetail ? <GardenButton label={courseComplete ? "Practice what you learned" : nextLesson ? "Start next lesson" : "Explore units"} onPress={startLesson} /> : undefined}>
       <View style={styles.topBar}>
         <View style={styles.brand}>
-          <Ionicons name="grid-outline" size={22} color={garden.forest} />
+          <Pressable accessibilityRole="button" accessibilityLabel="Browse courses" hitSlop={8} onPress={() => router.push("/courses")}><OriginalSvg source={require("../../assets/learning/home-browse-courses.svg")} /></Pressable>
           <Text style={styles.brandText}>YOUR LEARNING GARDEN</Text>
         </View>
         <Pressable accessibilityRole="button" onPress={() => router.push("/(tabs)/tutor")} style={styles.floButton}>
@@ -126,7 +128,7 @@ function LearningHomeContent() {
               <Text style={styles.courseEyebrow}>{courseComplete ? `COURSE COMPLETE · ${courseDetail.level}` : currentUnit ? `UNIT ${String(currentUnit.order).padStart(2, "0")} · ${courseDetail.level}` : `${courseDetail.language} · ${courseDetail.level}`}</Text>
               <Text style={styles.courseTitle} translate={false}>{currentUnit?.title ?? courseDetail.title}</Text>
             </View>
-            <Image source={require("../../assets/profile-sprout.png")} style={styles.mascot} resizeMode="contain" accessibilityLabel={translateCopy("Flo, the Fluora garden mascot", language)} />
+            <View style={styles.mascot} accessibilityLabel={translateCopy("Flo, the Fluora garden mascot", language)}><OriginalSvg source={require("../../assets/learning/home-sprout.svg")} /></View>
             <View style={styles.progressTrack}><View style={[styles.progressFill, { width: `${currentUnit?.lessons.length ? Math.min(100, Math.round((completedInUnit / currentUnit.lessons.length) * 100)) : 0}%` }]} /></View>
             <Text style={styles.progressCaption}>
               {currentUnit ? `${completedInUnit} of ${currentUnit.lessons.length} lessons complete` : `${courseDetail.units.length} units · ${courseDetail.units.reduce((sum, unit) => sum + unit.lessons.length, 0)} lessons`}
@@ -159,7 +161,10 @@ function LearningHomeContent() {
             </Pressable>}
           </View>
 
-          <View style={styles.secondaryActions}>
+          <Pressable accessibilityRole="button" accessibilityState={{ expanded: toolsExpanded }} onPress={() => setToolsExpanded(value => !value)} style={styles.toolsToggle}>
+            <Text style={styles.toolsToggleText}>More learning tools</Text>
+          </Pressable>
+          {toolsExpanded && <View style={styles.secondaryActions}>
             <SecondaryAction label="Browse courses" onPress={() => router.push("/courses" as Href)} />
             {isAuthenticated && !selectedPath && selection?.available !== false &&
               <SecondaryAction label="Choose a learning path" onPress={() => router.push("/learning-paths")} />}
@@ -169,7 +174,7 @@ function LearningHomeContent() {
             <SecondaryAction label="Study planner" onPress={() => router.push("/planner")} />
             <SecondaryAction label="Mission passport" onPress={() => router.push("/missions/passport")} />
             <SecondaryAction label="Learning insights" onPress={() => router.push("/learning/insights")} />
-          </View>
+          </View>}
         </>
       ) : (
         <ContentState title="No courses yet" message="Published courses will appear here when they are available."
@@ -184,38 +189,40 @@ function SecondaryAction({ label, onPress }: { label: string; onPress: () => voi
 }
 
 const styles = StyleSheet.create({
-  topBar: { alignItems: "center", flexDirection: "row", justifyContent: "space-between", marginBottom: 12 },
-  brand: { alignItems: "center", flexDirection: "row", gap: 8 },
-  brandText: { color: garden.muted, fontFamily: font.bold, fontSize: 10, lineHeight: 15 },
-  floButton: { alignItems: "center", backgroundColor: garden.mint, borderRadius: 14, justifyContent: "center", minWidth: 74, paddingHorizontal: 14, paddingVertical: 7 },
+  topBar: { alignItems: "center", flexDirection: "row", gap: 8, minHeight: 32, marginBottom: 12 },
+  brand: { alignItems: "center", flexDirection: "row", gap: 8, flexShrink: 1 },
+  brandText: { color: garden.muted, fontFamily: font.bold, fontSize: 10, lineHeight: 16, width: 210, flexShrink: 1 },
+  floButton: { alignItems: "center", backgroundColor: garden.mint, borderRadius: 12, justifyContent: "center", minWidth: 74, paddingHorizontal: 3, paddingVertical: 5 },
   floText: { color: garden.forest, fontFamily: font.bold, fontSize: 12, lineHeight: 18 },
   greeting: { color: garden.ink, fontFamily: font.heavy, fontSize: 30, lineHeight: 38 },
-  subtitle: { color: garden.muted, fontFamily: font.body, fontSize: 14, lineHeight: 22, marginTop: 14, marginBottom: 12 },
+  subtitle: { color: garden.muted, fontFamily: font.body, fontSize: 14, lineHeight: 22, marginTop: 12, marginBottom: 12 },
   courseCard: { backgroundColor: garden.mint, borderColor: garden.line, borderRadius: 20, borderWidth: 1, minHeight: 176, marginBottom: 12, overflow: "hidden", padding: 20, position: "relative" },
   courseCopy: { maxWidth: "68%", minHeight: 88 },
   courseEyebrow: { color: garden.forest, fontFamily: font.bold, fontSize: 12, lineHeight: 18 },
-  courseTitle: { color: garden.ink, fontFamily: font.heavy, fontSize: 24, lineHeight: 30, marginTop: 4 },
-  mascot: { height: 103, position: "absolute", right: 7, top: 20, width: 108 },
-  progressTrack: { backgroundColor: "#ffffff", borderRadius: 4, height: 7, marginTop: 12, overflow: "hidden" },
+  courseTitle: { color: garden.ink, fontFamily: font.heavy, fontSize: 24, lineHeight: 30, marginTop: 6 },
+  mascot: { height: 102.9, position: "absolute", right: 6.2, top: 20, width: 107.8 },
+  progressTrack: { backgroundColor: "#ffffff", borderRadius: 4, height: 7, marginTop: 7, overflow: "hidden" },
   progressFill: { backgroundColor: garden.green, borderRadius: 4, height: 7 },
   progressCaption: { color: garden.forest, fontFamily: font.bold, fontSize: 12, lineHeight: 16, marginTop: 8 },
-  statsRow: { flexDirection: "row", gap: 8, marginBottom: 17 },
-  statCard: { alignItems: "center", borderRadius: 18, flex: 1, minHeight: 66, paddingVertical: 8, justifyContent: "center" },
+  statsRow: { flexDirection: "row", gap: 8, marginBottom: 12 },
+  statCard: { alignItems: "center", borderRadius: 18, flex: 1, minHeight: 66, paddingVertical: 8, gap: 2, justifyContent: "center" },
   statPeach: { backgroundColor: "#FFF0EF" },
   statBlue: { backgroundColor: garden.blue },
   statMint: { backgroundColor: "#FFFFFF" },
   statValue: { color: garden.forest, fontFamily: font.heavy, fontSize: 24, lineHeight: 29 },
   statLabel: { color: garden.muted, fontFamily: font.bold, fontSize: 11, lineHeight: 16 },
-  sectionTitle: { color: garden.ink, fontFamily: font.bold, fontSize: 18, lineHeight: 23, marginBottom: 8 },
-  steps: { gap: 6, marginBottom: 10 },
-  stepRow: { alignItems: "center", flexDirection: "row", gap: 12, minHeight: 48 },
-  stepMarker: { alignItems: "center", backgroundColor: garden.mint, borderRadius: 22, height: 44, justifyContent: "center", width: 44 },
+  sectionTitle: { color: garden.ink, fontFamily: font.heavy, fontSize: 18, lineHeight: 23, marginBottom: 12 },
+  steps: { gap: 6 },
+  stepRow: { alignItems: "center", flexDirection: "row", gap: 12, minHeight: 48, paddingHorizontal: 8 },
+  stepMarker: { alignItems: "center", backgroundColor: garden.line, borderRadius: 22, height: 44, justifyContent: "center", width: 44 },
   stepActive: { backgroundColor: garden.green },
   stepComplete: { backgroundColor: garden.green },
-  stepNumber: { color: garden.muted, fontFamily: font.heavy, fontSize: 15, lineHeight: 21 },
+  stepNumber: { color: garden.muted, fontFamily: font.heavy, fontSize: 16.5, lineHeight: 22 },
   stepNumberActive: { color: garden.ink },
   stepLabel: { color: garden.ink, flex: 1, fontFamily: font.bold, fontSize: 14, lineHeight: 20 },
   secondaryActions: { gap: 4, marginTop: 18 },
+  toolsToggle: { backgroundColor: garden.blue, borderRadius: 16, minHeight: 40, paddingHorizontal: 14, paddingVertical: 10, alignSelf: "flex-end", marginTop: 12 },
+  toolsToggleText: { color: garden.forest, fontFamily: font.bold, fontSize: 12, lineHeight: 18 },
   secondaryAction: { alignItems: "center", borderBottomColor: garden.line, borderBottomWidth: StyleSheet.hairlineWidth, flexDirection: "row", justifyContent: "space-between", minHeight: 48, paddingHorizontal: 4 },
   secondaryActionText: { color: garden.forest, fontFamily: font.bold, fontSize: 14, lineHeight: 20 },
   loading: { alignItems: "center", backgroundColor: garden.mint, borderRadius: 20, justifyContent: "center", minHeight: 176, padding: 24 },

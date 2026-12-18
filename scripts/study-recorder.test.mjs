@@ -96,6 +96,46 @@ test("granting permission after blur never enables recording", async () => {
   assert.equal(recorded(), 0);
   assert(!modes.some((mode) => mode.allowsRecording === true));
 });
+test("Android permission dialog can pause and resume the activity before granting", async () => {
+  const { hook, setPermission, recorded } = await setup();
+  const studio = hook.render();
+  let grant;
+  setPermission(() => new Promise(resolve => { grant = resolve; }));
+  const pending = studio.startRecording();
+  hook.background();
+  grant({ granted: true });
+  await flush();
+  hook.foreground();
+  await pending;
+  assert.equal(recorded(), 1);
+});
+test("denial after the Android permission dialog remains visible and retryable", async () => {
+  const { hook, setPermission, recorded } = await setup();
+  const studio = hook.render();
+  let deny;
+  setPermission(() => new Promise(resolve => { deny = resolve; }));
+  const pending = studio.startRecording();
+  hook.background();
+  deny({ granted: false, canAskAgain: true });
+  await assert.rejects(pending, /denied/);
+  hook.foreground();
+  assert.equal(recorded(), 0);
+  assert.equal(hook.render().phase, "denied");
+  assert.match(hook.render().error, /Try again/);
+});
+test("permission granted while the app stays in background never starts capture", async () => {
+  const { hook, setPermission, recorded, modes } = await setup();
+  const studio = hook.render();
+  let grant;
+  setPermission(() => new Promise(resolve => { grant = resolve; }));
+  const pending = studio.startRecording();
+  hook.background();
+  grant({ granted: true });
+  await pending;
+  assert.equal(recorded(), 0);
+  assert.equal(hook.render().phase, "idle");
+  assert(!modes.some(mode => mode.allowsRecording === true));
+});
 test("a native prepare finishing after exit cannot start the microphone", async () => {
   const { hook, setPrepare, recorded, modes } = await setup();
   const studio = hook.render();

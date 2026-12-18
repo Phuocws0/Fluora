@@ -1,14 +1,18 @@
 import { LearningText as Text } from "../../../../components/LearningText";
 import { Ionicons } from "@expo/vector-icons";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useImperativeHandle, useState, type Ref } from "react";
 import { Linking, StyleSheet, View } from "react-native";
-import { useAudioPlayer, useAudioPlayerStatus } from "expo-audio";
+import { setAudioModeAsync, useAudioPlayer, useAudioPlayerStatus } from "expo-audio";
 import { useSpeechPrompt } from "../../audio/useSpeechPrompt";
 import { useAudioRecorderStudio } from "../../audio/useAudioRecorderStudio";
 import { useStopOnInactive } from "../../audio/useStopOnInactive";
 import { WaveformVisualizer } from "../../components/WaveformVisualizer";
 import { LocalizedPressable as Pressable, translateCopy, useAppLanguage } from "../../../i18n/i18n";
 import { formatAudioTime, formatRecordingTime } from "../lesson-player-state";
+import { GardenButton } from "../../../shared/GardenButton";
+
+export type SpeakingControl = { toggleRecording: () => Promise<void> };
+export type SpeakingRecorderState = { recording: boolean; pending: boolean; ready: boolean };
 
 type Props = {
   content: unknown;
@@ -22,6 +26,9 @@ type Props = {
   modelAudio?: Pick<ReturnType<typeof useSpeechPrompt>, "speak" | "stop" | "isSpeaking">;
   onRecordingReady?: (uri: string | null) => void;
   onRecordingBusy?: (busy: boolean) => void;
+  variant?: "studio" | "lesson";
+  actionRef?: Ref<SpeakingControl>;
+  onRecorderStateChange?: (state: SpeakingRecorderState) => void;
 };
 
 function parseSuggestedPhrase(content: unknown): string {
@@ -44,6 +51,9 @@ export function SpeakingExercise({
   modelAudio,
   onRecordingReady,
   onRecordingBusy,
+  variant = "studio",
+  actionRef,
+  onRecorderStateChange,
 }: Props) {
   const suggestedPhrase = parseSuggestedPhrase(content);
   const targetPhrase = suggestedPhrase || prompt;
@@ -75,6 +85,7 @@ export function SpeakingExercise({
   useStopOnInactive(stopPlayback);
   useEffect(() => onRecordingReady?.(recordingUri), [onRecordingReady, recordingUri]);
   useEffect(() => onRecordingBusy?.(isRecording || togglingRecording), [isRecording, onRecordingBusy, togglingRecording]);
+  useEffect(() => onRecorderStateChange?.({ recording: isRecording, pending: togglingRecording, ready: !!recordingUri && hasRecorded }), [isRecording, togglingRecording, recordingUri, hasRecorded, onRecorderStateChange]);
 
   const handleListenPrompt = () => {
     if (isSpeaking) {
@@ -110,16 +121,52 @@ export function SpeakingExercise({
     onChange({ transcript: "", score: newScore });
   };
 
-  const handlePlayRecording = () => {
-    if (player && recordingUri) {
-      if (playbackStatus.playing) {
-        player.pause();
-        return;
-      }
-      player.seekTo(0);
+  const handlePlayRecording = async () => {
+    if (!player || !recordingUri) return;
+    if (playbackStatus.playing) {
+      player.pause();
+      return;
+    }
+    try {
+      // Recording leaves the session in record-only mode; switch back to playback before playing.
+      await setAudioModeAsync({ allowsRecording: false, playsInSilentMode: true });
+      await player.seekTo(0);
       player.play();
+    } catch {
+      // Playback failure is non-fatal; the recording stays available for another attempt.
     }
   };
+
+  useImperativeHandle(actionRef, () => ({ toggleRecording: handleToggleRecord }));
+
+  if (variant === "lesson") return <View style={styles.lessonContainer}>
+    <Pressable accessibilityRole="button" accessibilityLabel={isRecording ? "Stop recording" : "Record your voice"} disabled={disabled || togglingRecording} onPress={() => void handleToggleRecord()} style={[styles.lessonRecorder, isRecording && styles.lessonRecording]}>
+      {isRecording ? <WaveformVisualizer active meteringLevel={meteringLevel} height={48} /> : <Text style={styles.lessonDot}>●</Text>}
+      <Text style={styles.lessonStatus}>{isRecording ? `${translateCopy("Recording", language)} ${formatRecordingTime(durationMillis ?? 0)}` : recordingUri && hasRecorded ? "Recording ready" : "READY TO RECORD"}</Text>
+    </Pressable>
+    <Text style={styles.lessonBody}>Tap the microphone and read the sentence.</Text>
+    <Text style={styles.lessonBody}>Your recording stays on your device.</Text>
+    {recordingError ? <Text accessibilityRole="alert" style={styles.recordingError}>{recordingError}</Text> : null}
+    {phase === "denied" && <GardenButton label={permissionCanAskAgain ? "Try again" : "Open Settings"} variant="secondary" onPress={() => { if (permissionCanAskAgain) void handleToggleRecord(); else void Linking.openSettings(); }} />}
+    <Pressable accessibilityRole="button" accessibilityLabel="Listen to pronunciation" onPress={handleListenPrompt} style={styles.lessonListen}><Text style={styles.lessonListenCopy}>{isSpeaking ? "Pause audio" : "Listen"}</Text></Pressable>
+    {recordingUri && hasRecorded && !isRecording && <>
+      <GardenButton label={playbackStatus.playing ? "Pause my recording" : "Play back my recording"} variant="secondary" onPress={() => void handlePlayRecording()} />
+      <Text style={styles.playbackTime}>{formatAudioTime(playbackStatus.currentTime)} / {formatAudioTime(playbackStatus.duration > 0 ? playbackStatus.duration : lastDurationMillis / 1000)}</Text>
+      <Text style={styles.lessonReviewTitle}>Speaking Scorecard</Text>
+      <Text style={styles.lessonBody}>Self-assessment: listen back and rate your practice. No automatic score or transcript is produced.</Text>
+      <View style={styles.lessonScores}>
+        {[
+          { label: "Needs Practice", value: 65 },
+          { label: "Good Accent", value: 85 },
+          { label: "Confident", value: 100 },
+        ].map(item => <Pressable key={item.value} accessibilityRole="radio" accessibilityState={{ checked: score === item.value, disabled }} disabled={disabled || togglingRecording} onPress={() => handleSelectScore(item.value)} style={styles.lessonScore}>
+          <Text style={styles.lessonScoreLabel}>{item.label}</Text>
+          <View style={styles.lessonScoreTrack}><View style={[styles.lessonScoreFill, { width: `${score === item.value ? item.value : 0}%` }]} /></View>
+        </Pressable>)}
+      </View>
+      {score > 0 && <Text style={styles.lessonBody}>Self-rating: {score}/100</Text>}
+    </>}
+  </View>;
 
   return (
     <View style={styles.container}>
@@ -195,7 +242,7 @@ export function SpeakingExercise({
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={playbackStatus.playing ? "Pause my recording" : "Play back my recording"}
-              onPress={handlePlayRecording}
+              onPress={() => void handlePlayRecording()}
               style={styles.playbackButton}
             >
               <Ionicons name={playbackStatus.playing ? "pause-outline" : "play-outline"} size={16} color="#236c19" />
@@ -258,6 +305,20 @@ export function SpeakingExercise({
 }
 
 const styles = StyleSheet.create({
+  lessonContainer: { marginTop: 16, gap: 16 },
+  lessonRecorder: { minHeight: 180, borderRadius: 24, backgroundColor: "#eaf8de", alignItems: "center", justifyContent: "center", gap: 8, padding: 20 },
+  lessonRecording: { backgroundColor: "#fff0ef" },
+  lessonDot: { color: "#236c19", fontFamily: "Nunito_800ExtraBold", fontSize: 32, lineHeight: 40 },
+  lessonStatus: { color: "#236c19", fontFamily: "Nunito_700Bold", fontSize: 12, lineHeight: 18, textAlign: "center" },
+  lessonBody: { color: "#65766c", fontFamily: "Nunito_400Regular", fontSize: 16, lineHeight: 24 },
+  lessonListen: { alignSelf: "flex-start", minHeight: 44, paddingHorizontal: 12, justifyContent: "center", borderRadius: 16, backgroundColor: "#eaf8de" },
+  lessonListenCopy: { color: "#236c19", fontFamily: "Nunito_700Bold", fontSize: 14, lineHeight: 20 },
+  lessonReviewTitle: { color: "#20352b", fontFamily: "Nunito_800ExtraBold", fontSize: 24, lineHeight: 32 },
+  lessonScores: { gap: 16 },
+  lessonScore: { minHeight: 58, justifyContent: "center", gap: 12 },
+  lessonScoreLabel: { color: "#20352b", fontFamily: "Nunito_700Bold", fontSize: 14, lineHeight: 20 },
+  lessonScoreTrack: { backgroundColor: "#eaf8de", height: 10, borderRadius: 5, overflow: "hidden" },
+  lessonScoreFill: { backgroundColor: "#58cc02", height: 10, borderRadius: 5 },
   container: { marginVertical: 14, gap: 14 },
   phraseCard: {
     backgroundColor: "#f5f8f4",

@@ -5,7 +5,7 @@ type Props = {
   active: boolean;
   meteringLevel?: number; // 0.0 to 1.0
   barCount?: number;
-  variant?: "light" | "dark";
+  variant?: "light" | "dark" | "inline";
   height?: number;
 };
 
@@ -13,7 +13,9 @@ export function WaveformVisualizer({ active, meteringLevel = 0.1, barCount = 20,
   const { settings } = useAuth();
   const steady = settings?.reducedMotion || settings?.focusMode;
   const dark = variant === "dark";
-  const bars = Array.from({ length: barCount }, (_, index) => {
+  const inline = variant === "inline";
+  const contour = [6, 12, 20, 14, 8, 18, 24, 16, 9, 14, 22, 18, 10, 6, 16, 24, 20, 12, 8, 16, 22, 14, 9, 6];
+  const bars = Array.from({ length: inline ? contour.length : barCount }, (_, index) => {
     // Generate organic wave contour using sine & metering
     const normalizedIndex = index / barCount;
     const wave = Math.sin(normalizedIndex * Math.PI);
@@ -25,8 +27,8 @@ export function WaveformVisualizer({ active, meteringLevel = 0.1, barCount = 20,
         key={index}
         style={[
           styles.bar,
-          { height: clampedHeight },
-          active ? styles.barActive : dark ? styles.darkBarIdle : styles.barIdle,
+          { height: inline ? Math.min(height, contour[index]) : clampedHeight },
+          inline ? [styles.inlineBar, { opacity: index < 10 ? 1 : 0.28 }] : active ? styles.barActive : dark ? styles.darkBarIdle : styles.barIdle,
         ]}
       />
     );
@@ -34,7 +36,7 @@ export function WaveformVisualizer({ active, meteringLevel = 0.1, barCount = 20,
 
   return (
     <View
-      style={[styles.container, { height }, dark && styles.darkContainer]}
+      style={[styles.container, { height }, dark && styles.darkContainer, inline && styles.inlineContainer]}
       accessibilityRole="image"
       accessibilityLabel={active ? "Audio waveform active" : "Audio waveform idle"}
     >
@@ -44,6 +46,8 @@ export function WaveformVisualizer({ active, meteringLevel = 0.1, barCount = 20,
 }
 
 const styles = StyleSheet.create({
+  inlineContainer: { backgroundColor: "transparent", borderWidth: 0, borderRadius: 0, paddingHorizontal: 0, justifyContent: "flex-start", overflow: "hidden" },
+  inlineBar: { width: 5, borderRadius: 2.5, backgroundColor: "#236c19" },
   container: {
     alignItems: "center",
     backgroundColor: "#f5f8f4",

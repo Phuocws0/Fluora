@@ -1,9 +1,9 @@
 import { useCallback } from "react";
-import { StyleSheet, View } from "react-native";
+import { StyleSheet, View, useWindowDimensions } from "react-native";
 import { useRouter, type Href } from "expo-router";
 import { useAuth } from "../auth/AuthContext";
 import { practiceApi } from "./practice.service";
-import { Button, GardenCard, GardenSubtitle, LinkCard, PracticePage, ResourceState, Section, s, useResource } from "./practice-ui";
+import { Button, GardenCard, LinkCard, PracticePage, ResourceState, Section, s, useResource } from "./practice-ui";
 import { font, garden } from "../profile/garden-ui";
 import { LocalizedPressable as Pressable, LocalizedText as Text } from "../i18n/i18n";
 
@@ -20,6 +20,7 @@ export function PracticeHubScreen() {
 }
 
 function Hub() {
+  const { width } = useWindowDimensions();
   const router = useRouter();
   const { isAuthenticated, sessionNotice, refreshSession } = useAuth();
   const resource = useResource(useCallback(() => isAuthenticated ? practiceApi.summary() : Promise.resolve(null), [isAuthenticated]));
@@ -27,19 +28,19 @@ function Hub() {
   const tool = (id: string) => router.push({ pathname: "/practice/tools/[toolId]", params: { toolId: id } });
   const openMode = (id: string) => id === "stories" ? section("stories") : tool(id);
 
-  return <PracticePage title="A little practice. Lasting progress." tab action={{ label: "Review vocabulary", onPress: () => section("review") }}>
-    <GardenSubtitle>Take five minutes to strengthen what you’ve learned.</GardenSubtitle>
+  return <PracticePage title="A little practice. Lasting progress." tab showBack headerGap={12} titleBottomSpacing={12} onBack={() => router.canGoBack() ? router.back() : router.replace("/(tabs)/learn")} action={{ label: "Review vocabulary", onPress: () => section("review") }}>
+    <Text style={styles.subtitle}>Take five minutes to strengthen what you’ve learned.</Text>
 
-    <View style={styles.warmupCard}>
+    <Pressable accessibilityRole="button" onPress={() => section("review")} style={styles.warmupCard}>
       <Text style={styles.warmupTitle}>YOUR SMART WARM-UP</Text>
       <Text style={styles.warmupCopy}>{resource.data ? `${resource.data.reviewDueCount} words are ready for a quick recall.` : isAuthenticated ? "Loading your due review…" : "Your saved words will be ready for a quick recall."}</Text>
-    </View>
+    </Pressable>
 
     {sessionNotice && <GardenCard tint={garden.blue}><Text style={s.caption}>{sessionNotice}</Text><Button label="Reconnect account" onPress={() => void refreshSession()} /></GardenCard>}
     {isAuthenticated && <ResourceState resource={resource} />}
 
     <View style={styles.modeGrid}>
-      {practiceModes.map((item) => <Pressable key={item.id} accessibilityRole="button" onPress={() => openMode(item.id)} style={[styles.modeCard, item.blue && styles.modeCardBlue]}>
+      {practiceModes.map((item) => <Pressable key={item.id} accessibilityRole="button" onPress={() => openMode(item.id)} style={[styles.modeCard, { width: (width - 60) / 2 }, item.blue && styles.modeCardBlue]}>
         <Text style={styles.modeTitle}>{item.title}</Text>
         <Text style={styles.modeDetail}>{item.detail}</Text>
       </Pressable>)}
@@ -62,14 +63,15 @@ function Hub() {
 }
 
 const styles = StyleSheet.create({
-  warmupTitle: { color: garden.forest, fontFamily: font.bold, fontSize: 14, lineHeight: 20 },
-  warmupCopy: { color: garden.muted, fontFamily: font.bold, fontSize: 11, lineHeight: 16, marginTop: 6 },
-  warmupCard: { backgroundColor: garden.mint, borderRadius: 20, justifyContent: "center", marginTop: -3, marginBottom: 6, minHeight: 110, paddingHorizontal: 14, paddingVertical: 16 },
-  modeGrid: { flexDirection: "row", flexWrap: "wrap", gap: 12, justifyContent: "space-between", marginTop: 10, marginBottom: 20 },
-  modeCard: { backgroundColor: "#ffffff", borderRadius: 18, height: 103, justifyContent: "flex-start", paddingHorizontal: 14, paddingTop: 14, width: "48%" },
+  subtitle: { color: garden.muted, fontFamily: font.body, fontSize: 16, lineHeight: 24, marginBottom: 12 },
+  warmupTitle: { color: garden.forest, fontFamily: font.bold, fontSize: 15, lineHeight: 22 },
+  warmupCopy: { color: garden.muted, fontFamily: font.bold, fontSize: 12, lineHeight: 18, marginTop: 6 },
+  warmupCard: { backgroundColor: garden.mint, borderRadius: 16, minHeight: 110, padding: 14 },
+  modeGrid: { flexDirection: "row", flexWrap: "wrap", gap: 12, marginTop: 20, marginBottom: 36 },
+  modeCard: { backgroundColor: "#ffffff", borderRadius: 16, minHeight: 102, padding: 14 },
   modeCardBlue: { backgroundColor: garden.blue },
-  modeTitle: { color: garden.forest, fontFamily: font.bold, fontSize: 14, lineHeight: 20 },
-  modeDetail: { color: garden.muted, fontFamily: font.bold, fontSize: 11, lineHeight: 16, marginTop: 6 },
-  browsePill: { alignItems: "center", backgroundColor: garden.mint, borderRadius: 16, height: 36, justifyContent: "center", marginBottom: 68 },
-  browseText: { color: garden.forest, fontFamily: font.bold, fontSize: 11, lineHeight: 16 },
+  modeTitle: { color: garden.forest, fontFamily: font.bold, fontSize: 15, lineHeight: 22 },
+  modeDetail: { color: garden.muted, fontFamily: font.bold, fontSize: 12, lineHeight: 18, marginTop: 6 },
+  browsePill: { backgroundColor: garden.mint, borderRadius: 16, minHeight: 34, justifyContent: "center", padding: 8, marginBottom: 68 },
+  browseText: { color: garden.forest, fontFamily: font.bold, fontSize: 12, lineHeight: 18 },
 });

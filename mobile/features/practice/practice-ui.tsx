@@ -1,6 +1,6 @@
 import { Fragment, type ReactNode, type RefObject } from "react";
 import { ActivityIndicator, ScrollView, StyleSheet, View, type ScrollViewInstance } from "react-native";
-import { useRouter } from "expo-router";
+import { useRouter, type Href } from "expo-router";
 import { useAuth } from "../auth/AuthContext";
 import { font, garden, GardenButton, Page } from "../profile/garden-ui";
 import { LocalizedPressable as Pressable, LocalizedText as Text, LocalizedTextInput as TextInput } from "../i18n/i18n";
@@ -8,8 +8,8 @@ export { font, garden, GardenButton, GardenCard, GardenSubtitle, GardenCaption }
 export { ActionState, Button, Card, Copy, Editor, Empty, ResourceState, confirmAction, useAction, useResource, ui } from "../shared/feature-ui";
 export type { EditorSpec } from "../shared/feature-ui";
 
-export function PracticePage({ title, children, tab = false, action, scrollRef, onBack, translateTitle = true }: { title: string; children: ReactNode; tab?: boolean; action?: { label: string; onPress: () => void; disabled?: boolean }; scrollRef?: RefObject<ScrollViewInstance | null>; onBack?: () => void; translateTitle?: boolean }) {
-  return <Page title={title} translateTitle={translateTitle} back={!tab} footer={tab ? "navigator" : "local"} activeTab="Practice" eyebrow="PRACTICE & EXPLORE" action={action} scrollRef={scrollRef} onBack={onBack}>{children}</Page>;
+export function PracticePage({ title, children, tab = false, action, scrollRef, onBack, onTabPress, translateTitle = true, showBack = !tab, headerGap, titleBottomSpacing }: { title: string; children: ReactNode; tab?: boolean; action?: { label: string; onPress: () => void; disabled?: boolean }; scrollRef?: RefObject<ScrollViewInstance | null>; onBack?: () => void; onTabPress?: (href: Href) => void; translateTitle?: boolean; showBack?: boolean; headerGap?: number; titleBottomSpacing?: number }) {
+  return <Page title={title} translateTitle={translateTitle} back={showBack} headerGap={headerGap} titleBottomSpacing={titleBottomSpacing} footer={tab ? "navigator" : "local"} activeTab="Practice" eyebrow="PRACTICE & EXPLORE" action={action} scrollRef={scrollRef} onBack={onBack} onTabPress={onTabPress}>{children}</Page>;
 }
 export function PracticeGate({ children }: { children: ReactNode }) {
   const router = useRouter();

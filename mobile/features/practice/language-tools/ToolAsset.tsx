@@ -1,5 +1,4 @@
-import { useAssets } from "expo-asset";
-import { SvgUri } from "react-native-svg";
+import { OriginalSvg } from "../../../components/OriginalSvg";
 import { View } from "react-native";
 const assets = {
   full: [require("../../../assets/language-tools/rubric-full.svg"), 27],
@@ -15,10 +14,9 @@ const assets = {
 } as const;
 export function ToolAsset({ kind }: { kind: keyof typeof assets }) {
   const [module, size] = assets[kind];
-  const [loaded] = useAssets([module]);
   return (
     <View style={{ width: size, height: size }}>
-      {loaded?.[0] && <SvgUri uri={loaded[0].localUri ?? loaded[0].uri} />}
+      <OriginalSvg source={module} />
     </View>
   );
 }

@@ -24,7 +24,7 @@ export function useGardenFooterMetrics() {
   const lineCount = fontScale > 1 || width - leftGutter - rightGutter < 300 ? 2 : 1;
   const labelHeight = Math.ceil(16 * fontScale * lineCount);
   return {
-    bottom: Math.max(gardenSpace.gap, bottom),
+    bottom: bottom + gardenSpace.gap,
     height: 54 + Math.max(0, labelHeight - 16),
     left: leftGutter,
     right: rightGutter,
@@ -44,11 +44,12 @@ export function useGardenKeyboardVisible() {
   return visible;
 }
 
-export function GardenNavigation({ active, onPress, onLongPress, floating = false }: {
+export function GardenNavigation({ active, onPress, onLongPress, floating = false, embedded = false }: {
   active: string;
   onPress: (tab: Tab) => void;
   onLongPress?: (tab: Tab) => void;
   floating?: boolean;
+  embedded?: boolean;
 }) {
   const { bottom, height, left, right } = useGardenFooterMetrics();
   const keyboardVisible = useGardenKeyboardVisible();
@@ -57,7 +58,7 @@ export function GardenNavigation({ active, onPress, onLongPress, floating = fals
   return (
     <View accessibilityRole="tablist" style={[
       styles.footer,
-      floating
+      embedded ? { minHeight: height } : floating
         ? { position: "absolute", bottom, left, right, minHeight: height }
         : { marginBottom: bottom, marginLeft: left, marginRight: right, minHeight: height },
     ]}>
