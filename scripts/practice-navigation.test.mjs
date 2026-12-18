@@ -11,9 +11,10 @@ function load(file, overrides = {}) {
   const jsx = (type, props) => ({type, props});
   const auth = {useAuth: () => ({user: {id: "owner"}, token: "owner-session"})};
   const ui = {s: {}, garden: {}, useAction: () => ({busy: false}), useResource: () => ({data: []})};
+  const tokens = {font: {body: "body", bold: "bold"}, garden: new Proxy({}, {get: (_, key) => String(key)})};
   const modules = {
     "react/jsx-runtime": {jsx, jsxs: jsx}, react: {useState: value => [typeof value === "function" ? value() : value, () => {}], useEffect: () => {}, useCallback: cb => cb},
-    "react-native": {}, "expo-router": {router: {push: route => calls.push(route)}},
+    "react-native": {StyleSheet: {create: styles => styles}, View: "View"}, "../shared/garden-tokens": tokens, "../../shared/garden-tokens": tokens, "expo-router": {router: {push: route => calls.push(route)}},
     "../../auth/AuthContext": auth, "../auth/AuthContext": auth,
     "../practice-ui": ui, "./practice-ui": ui,
     "../../i18n/i18n": {translateCopy, useAppLanguage: () => ({language: "en"})}, "../i18n/i18n": {translateCopy, useAppLanguage: () => ({language: "en"})},
@@ -26,14 +27,40 @@ function load(file, overrides = {}) {
   vm.runInNewContext(ts.transpileModule(readFileSync(new URL(`../${file}`, import.meta.url), "utf8"), {compilerOptions: {module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX}}).outputText, {exports, require: key => {if (!(key in modules)) throw Error(key); return modules[key];}});
   return {exports, calls};
 }
+// Minimal stateful renderer: re-runs the component after each setState so conditional UI (Review options) can be opened.
+function renderStateful(file) {
+  const slots = [];
+  let cursor = 0, component, tree;
+  const render = () => { cursor = 0; tree = component(); };
+  const react = {
+    useState(initial) {
+      const index = cursor++;
+      if (!(index in slots)) slots[index] = typeof initial === "function" ? initial() : initial;
+      return [slots[index], value => { slots[index] = typeof value === "function" ? value(slots[index]) : value; render(); }];
+    },
+    useEffect: () => {}, useCallback: cb => cb,
+  };
+  const loaded = load(file, {react});
+  component = loaded.exports.ReviewScreen;
+  render();
+  return {calls: loaded.calls, tree: () => tree};
+}
+function findNode(node, predicate) {
+  if (!node || typeof node !== "object") return undefined;
+  if (Array.isArray(node)) { for (const child of node) { const found = findNode(child, predicate); if (found) return found; } return undefined; }
+  if (node.props && predicate(node)) return node;
+  return findNode(node.props?.children, predicate);
+}
 test("Grammar and Review CTAs send the valid misconception destination and dismissed filter", () => {
   const grammar = load("mobile/features/practice/language-tools/GrammarTool.tsx");
   const mode = grammar.exports.GrammarTool({tool: {}, content: TOOL_CONTENT.grammar, initialMode: "verbs"});
   mode.type(mode.props).props.action.onPress();
   assert.equal(grammar.calls[0].params.section, "misconceptions");
-  const review = load("mobile/features/practice/ReviewScreen.tsx");
-  const page = review.exports.ReviewScreen();
-  page.props.children.find(child => child?.props?.label === "View / restore dismissed mistake patterns").props.onPress();
+  const review = renderStateful("mobile/features/practice/ReviewScreen.tsx");
+  const dismissedCta = () => findNode(review.tree(), node => node.props.label === "View / restore dismissed mistake patterns");
+  assert.equal(dismissedCta(), undefined, "the dismissed-pattern CTA lives under Review options, collapsed by default");
+  findNode(review.tree(), node => node.props.accessibilityRole === "button" && node.props.accessibilityState?.expanded === false).props.onPress();
+  dismissedCta().props.onPress();
   assert.equal(review.calls[0].params.section, "misconceptions");
   assert.equal(review.calls[0].params.filter, "dismissed");
 });

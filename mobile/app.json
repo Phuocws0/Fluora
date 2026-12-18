@@ -2,6 +2,12 @@
   "expo": {
     "name": "Fluora",
     "slug": "fluora",
+    "owner": "cheems2209s-team",
+    "extra": {
+      "eas": {
+        "projectId": "f45a8435-c322-4adb-9ac7-437b91df1f59"
+      }
+    },
     "scheme": "fluora",
     "version": "1.0.0",
     "orientation": "portrait",

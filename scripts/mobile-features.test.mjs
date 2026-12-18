@@ -116,7 +116,7 @@ test("returned snapshots cannot mutate stored chats; delete removes only the req
 });
 
 // Exercise the real transport with platform/session dependencies stubbed, without a native runtime.
-async function transport(fetchImpl) {
+async function transport(fetchImpl, env = {}) {
   const source = await readFile(
     new URL("../mobile/services/api.ts", import.meta.url),
     "utf8",
@@ -129,7 +129,7 @@ async function transport(fetchImpl) {
     setTimeout,
     clearTimeout,
     fetch: fetchImpl,
-    process: { env: {} },
+    process: { env },
   });
   const module = new vm.SourceTextModule(
     ts.transpileModule(source, {
@@ -202,6 +202,62 @@ test("transport preserves conflict/authorization errors and reports an unreachab
     throw new Error("offline");
   });
   await assert.rejects(api.getJson("/quests"), /Could not reach Fluora/);
+});
+
+test("cloud requests share a health probe and send each mutation exactly once", async () => {
+  const calls = [];
+  let release;
+  const ready = new Promise(resolve => { release = resolve; });
+  const api = await transport(async (url, options) => {
+    calls.push({url, options});
+    if (url.endsWith("/health")) {
+      await ready;
+      return Response.json({status: "ok", database: "ok"});
+    }
+    return Response.json({saved: true});
+  }, {EXPO_PUBLIC_API_URL: "https://fluora.example.com"});
+  const a = api.postJson("/first", {});
+  const b = api.postJson("/second", {});
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(api.isServerWaking(), true);
+  assert.equal(calls.length, 1);
+  release();
+  await Promise.all([a, b]);
+  assert.equal(api.isServerWaking(), false);
+  assert.equal(calls.filter(c => c.url.endsWith("/health")).length, 1);
+  assert.equal(calls.filter(c => c.options.method === "POST").length, 2);
+  await api.getJson("/third");
+  assert.equal(calls.length, 4);
+});
+
+test("failed cloud health never sends a mutation and allows the next explicit attempt", async () => {
+  const calls = [];
+  const api = await transport(async url => {
+    calls.push(url);
+    throw new Error("offline");
+  }, {EXPO_PUBLIC_API_URL: "https://fluora.example.com"});
+  for (let i = 0; i < 2; i++) {
+    await assert.rejects(api.postJson("/save", {}), /server is still starting/);
+    assert.equal(api.isServerWaking(), false);
+  }
+  assert.deepEqual(calls, ["https://fluora.example.com/health", "https://fluora.example.com/health"]);
+});
+
+test("cancelled mutation is not sent after the cloud server wakes", async () => {
+  let release;
+  const ready = new Promise(resolve => { release = resolve; });
+  const calls = [];
+  const api = await transport(async url => {
+    calls.push(url);
+    await ready;
+    return Response.json({status: "ok", database: "ok"});
+  }, {EXPO_PUBLIC_API_URL: "https://fluora.example.com"});
+  const controller = new AbortController();
+  const pending = api.postJson("/save", {}, undefined, undefined, controller.signal);
+  controller.abort();
+  release();
+  await assert.rejects(pending, e => e.code === "REQUEST_ABORTED");
+  assert.deepEqual(calls, ["https://fluora.example.com/health"]);
 });
 
 test("saving an active chat obeys global history privacy", async () => {

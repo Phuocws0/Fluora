@@ -1,5 +1,5 @@
 import { LearningText as Text } from "../../../../components/LearningText";
-import { StyleSheet, View } from "react-native";
+import { StyleSheet, View, useWindowDimensions } from "react-native";
 import { LocalizedPressable as Pressable } from "../../../i18n/i18n";
 
 type Props = {
@@ -21,6 +21,7 @@ function parseTiles(content: unknown): string[] {
 }
 
 export function SentenceTilesExercise({ content, tokens, onChange, disabled = false, result = null }: Props) {
+  const { width } = useWindowDimensions();
   const allTiles = parseTiles(content);
 
   // Track availability of each tile in the bank by counting occurrences
@@ -60,7 +61,10 @@ export function SentenceTilesExercise({ content, tokens, onChange, disabled = fa
 
   return (
     <View style={styles.container}>
-      <Text style={styles.sectionLabel}>YOUR SENTENCE:</Text>
+      <View style={styles.cueCard}>
+        <Text style={styles.cueTitle}>Sentence builder</Text>
+        <Text style={styles.cueCopy}>Put the words in the correct order.</Text>
+      </View>
       <View style={[styles.arrangedArea, result && (result.isCorrect ? styles.arrangedAreaCorrect : styles.arrangedAreaIncorrect)]}>
         {tokens.length === 0 ? (
           <Text style={styles.placeholderText}>Tap words below to form your sentence</Text>
@@ -69,25 +73,23 @@ export function SentenceTilesExercise({ content, tokens, onChange, disabled = fa
             {tokens.map((token, index) => (
               <Pressable
                 key={`${token}-${index}`}
+                accessibilityRole="button"
+                accessibilityHint="Remove word"
                 disabled={disabled}
                 onPress={() => handleRemoveToken(index)}
                 style={styles.arrangedToken}
               >
                 <Text style={styles.arrangedTokenText} translate={false}>{token}</Text>
-                <Text style={styles.removeIcon}>×</Text>
               </Pressable>
             ))}
           </View>
         )}
       </View>
 
-      {tokens.length > 0 && !disabled ? (
-        <Pressable accessibilityRole="button" onPress={handleClear} style={styles.clearButton}>
+        <Pressable accessibilityRole="button" disabled={disabled || tokens.length === 0} hitSlop={10} onPress={handleClear} style={styles.clearButton}>
           <Text style={styles.clearText}>Clear sentence</Text>
         </Pressable>
-      ) : null}
 
-      <Text style={styles.sectionLabel}>WORD BANK:</Text>
       <View style={styles.bankArea}>
         {allTiles.map((tile, index) => {
           const isUsed = bankTileUsages[index];
@@ -100,6 +102,7 @@ export function SentenceTilesExercise({ content, tokens, onChange, disabled = fa
               onPress={() => handleTilePress(tile)}
               style={[
                 styles.bankTile,
+                { width: (width - 66) / 3 },
                 isUsed && styles.bankTileUsed,
                 disabled && styles.disabled,
               ]}
@@ -116,32 +119,28 @@ export function SentenceTilesExercise({ content, tokens, onChange, disabled = fa
 }
 
 const styles = StyleSheet.create({
-  container: { marginVertical: 14 },
-  sectionLabel: {
-    fontFamily: "Nunito_800ExtraBold",
-    color: "#65766c",
-    fontSize: 11,
-    fontWeight: "800",
-    letterSpacing: 0.5,
-    marginBottom: 8,
-  },
+  container: { marginTop: 16 },
+  cueCard: { minHeight: 100, backgroundColor: "#eaf8de", borderColor: "#dee8d9", borderWidth: 1, borderRadius: 20, paddingLeft: 20, paddingRight: 40, paddingVertical: 14, justifyContent: "center", gap: 6, boxShadow: "0px 5px 8px rgba(35, 108, 25, 0.06)" },
+  cueTitle: { fontFamily: "Nunito_700Bold", fontSize: 17, lineHeight: 24, color: "#20352b" },
+  cueCopy: { fontFamily: "Nunito_400Regular", fontSize: 14, lineHeight: 20, color: "#65766c" },
   arrangedArea: {
-    backgroundColor: "#ffffff",
+    backgroundColor: "#f7faf5",
     borderColor: "#dee8d9",
     borderRadius: 16,
-    borderWidth: 1.5,
+    borderWidth: 1,
     justifyContent: "center",
     minHeight: 76,
-    padding: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    marginTop: 16,
   },
   arrangedAreaCorrect: { borderColor: "#236c19", backgroundColor: "#eaf8de" },
   arrangedAreaIncorrect: { borderColor: "#c94738", backgroundColor: "#fff0ed" },
   placeholderText: {
     fontFamily: "Nunito_400Regular",
-    color: "#8d9d94",
+    color: "#65766c",
     fontSize: 14,
-    fontStyle: "italic",
-    textAlign: "center",
+    lineHeight: 24,
   },
   tokenRow: {
     flexDirection: "row",
@@ -150,60 +149,45 @@ const styles = StyleSheet.create({
   },
   arrangedToken: {
     alignItems: "center",
-    backgroundColor: "#eaf8de",
-    borderColor: "#236c19",
-    borderRadius: 12,
-    borderWidth: 1,
     flexDirection: "row",
-    gap: 6,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
+    minHeight: 24,
+    paddingVertical: 0,
   },
   arrangedTokenText: {
-    fontFamily: "Nunito_800ExtraBold",
+    fontFamily: "Nunito_400Regular",
     color: "#20352b",
-    fontSize: 15,
-    fontWeight: "800",
-  },
-  removeIcon: {
-    fontFamily: "Nunito_800ExtraBold",
-    color: "#236c19",
-    fontSize: 16,
-    fontWeight: "800",
-    marginTop: -2,
+    fontSize: 14,
+    lineHeight: 24,
   },
   clearButton: {
-    alignSelf: "flex-end",
-    marginBottom: 14,
-    marginTop: 6,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
+    alignSelf: "flex-start",
+    marginTop: 16,
+    minHeight: 24,
   },
   clearText: {
     fontFamily: "Nunito_700Bold",
-    color: "#65766c",
-    fontSize: 12,
+    color: "#20352b",
+    fontSize: 14,
+    lineHeight: 24,
     fontWeight: "700",
-    textDecorationLine: "underline",
   },
   bankArea: {
     flexDirection: "row",
     flexWrap: "wrap",
-    gap: 10,
-    marginTop: 4,
+    gap: 8,
+    marginTop: 16,
+    paddingRight: 2,
   },
   bankTile: {
     backgroundColor: "#ffffff",
-    borderColor: "#c5d6bf",
-    borderRadius: 14,
-    borderWidth: 1.5,
-    elevation: 1,
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.06,
-    shadowRadius: 2,
+    borderColor: "#dee8d9",
+    borderRadius: 16,
+    borderWidth: 1,
+    minHeight: 56,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    alignItems: "center",
+    justifyContent: "center",
   },
   bankTileUsed: {
     backgroundColor: "#f5f8f4",
@@ -213,10 +197,11 @@ const styles = StyleSheet.create({
     shadowOpacity: 0,
   },
   bankTileText: {
-    fontFamily: "Nunito_800ExtraBold",
+    fontFamily: "Nunito_700Bold",
     color: "#20352b",
-    fontSize: 15,
-    fontWeight: "800",
+    fontSize: 14,
+    lineHeight: 18,
+    fontWeight: "700",
   },
   bankTileTextUsed: {
     color: "#8d9d94",

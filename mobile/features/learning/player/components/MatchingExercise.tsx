@@ -2,6 +2,7 @@ import { LearningText as Text } from "../../../../components/LearningText";
 import { useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { LocalizedPressable as Pressable } from "../../../i18n/i18n";
+import { OriginalSvg } from "../../../../components/OriginalSvg";
 
 type Props = {
   content: unknown;
@@ -25,12 +26,7 @@ function parseMatchingItems(content: unknown): { left: string[]; right: string[]
   return { left: [], right: [] };
 }
 
-const pairColors = [
-  { bg: "#eaf8de", border: "#236c19", text: "#20352b" },
-  { bg: "#eaf4ff", border: "#1967d2", text: "#103463" },
-  { bg: "#fff4e5", border: "#e67700", text: "#5c3000" },
-  { bg: "#f3e8ff", border: "#7e22ce", text: "#3b0764" },
-];
+const pairColors = [{ bg: "#eaf8de", border: "#236c19", text: "#20352b" }];
 
 export function MatchingExercise({ content, pairs, onChange, disabled = false, result = null }: Props) {
   const { left: leftItems, right: rightItems } = parseMatchingItems(content);
@@ -82,16 +78,9 @@ export function MatchingExercise({ content, pairs, onChange, disabled = false, r
 
   return (
     <View style={styles.container}>
-      <Text style={styles.instruction}>
-        {selectedLeft
-          ? `Select the matching definition for “${selectedLeft}”`
-          : "Tap a phrase on the left, then tap its match on the right."}
-      </Text>
-
       <View style={styles.columns}>
         {/* Left Column */}
         <View style={styles.column}>
-          <Text style={styles.columnHeader}>TERMS</Text>
           {leftItems.map((item) => {
             const pairIdx = leftPairIndex.get(item);
             const isPaired = pairIdx !== undefined;
@@ -104,6 +93,7 @@ export function MatchingExercise({ content, pairs, onChange, disabled = false, r
               <Pressable
                 key={`left-${item}`}
                 accessibilityRole="button"
+                accessibilityState={{ selected: isSelected || isPaired, disabled }}
                 disabled={disabled}
                 onPress={() => handleLeftPress(item)}
                 style={[
@@ -115,7 +105,6 @@ export function MatchingExercise({ content, pairs, onChange, disabled = false, r
                   },
                   isPaired && result?.isCorrect && styles.cardCorrect,
                   isPaired && result && !result.isCorrect && styles.cardIncorrect,
-                  disabled && styles.disabled,
                 ]}
               >
                 <Text
@@ -127,7 +116,7 @@ export function MatchingExercise({ content, pairs, onChange, disabled = false, r
                  translate={false}>
                   {item}
                 </Text>
-                {isPaired ? <Text style={styles.badgeText}>✓</Text> : null}
+
               </Pressable>
             );
           })}
@@ -135,7 +124,6 @@ export function MatchingExercise({ content, pairs, onChange, disabled = false, r
 
         {/* Right Column */}
         <View style={styles.column}>
-          <Text style={styles.columnHeader}>DEFINITIONS</Text>
           {rightItems.map((item) => {
             const pairIdx = rightPairIndex.get(item);
             const isPaired = pairIdx !== undefined;
@@ -147,6 +135,7 @@ export function MatchingExercise({ content, pairs, onChange, disabled = false, r
               <Pressable
                 key={`right-${item}`}
                 accessibilityRole="button"
+                accessibilityState={{ selected: isPaired, disabled }}
                 disabled={disabled}
                 onPress={() => handleRightPress(item)}
                 style={[
@@ -157,7 +146,6 @@ export function MatchingExercise({ content, pairs, onChange, disabled = false, r
                   },
                   isPaired && result?.isCorrect && styles.cardCorrect,
                   isPaired && result && !result.isCorrect && styles.cardIncorrect,
-                  disabled && styles.disabled,
                 ]}
               >
                 <Text
@@ -168,56 +156,48 @@ export function MatchingExercise({ content, pairs, onChange, disabled = false, r
                  translate={false}>
                   {item}
                 </Text>
-                {isPaired ? <Text style={styles.badgeText}>✓</Text> : null}
+                {isPaired && <View style={styles.badgeSlot} accessible={false}><View style={styles.badgeTransform}><OriginalSvg source={require("../../../../assets/lesson/match-confirmation.svg")} /></View></View>}
               </Pressable>
             );
           })}
         </View>
       </View>
 
-      {pairs.length > 0 && !disabled ? (
-        <Pressable accessibilityRole="button" onPress={handleReset} style={styles.resetButton}>
+      <Pressable accessibilityRole="button" disabled={disabled || pairs.length === 0} hitSlop={10} onPress={handleReset} style={styles.resetButton}>
           <Text style={styles.resetText}>Reset all matches</Text>
         </Pressable>
-      ) : null}
+      {selectedLeft && <Text accessibilityLiveRegion="polite" style={styles.instruction}>{`Select the matching definition for “${selectedLeft}”`}</Text>}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { marginVertical: 14 },
+  container: { marginTop: 16 },
   instruction: {
     fontFamily: "Nunito_700Bold",
     color: "#65766c",
     fontSize: 13,
     fontWeight: "700",
     lineHeight: 19,
-    marginBottom: 14,
+    marginTop: 16,
   },
   columns: {
     flexDirection: "row",
-    gap: 12,
+    gap: 10,
   },
   column: {
     flex: 1,
-    gap: 8,
-  },
-  columnHeader: {
-    fontFamily: "Nunito_800ExtraBold",
-    color: "#236c19",
-    fontSize: 10,
-    fontWeight: "800",
-    letterSpacing: 0.5,
-    marginBottom: 4,
+    gap: 24,
   },
   card: {
     backgroundColor: "#ffffff",
     borderColor: "#dee8d9",
-    borderRadius: 14,
-    borderWidth: 1.5,
-    minHeight: 64,
+    borderRadius: 16,
+    borderWidth: 1,
+    minHeight: 56,
     padding: 10,
     justifyContent: "center",
+    alignItems: "center",
   },
   cardSelected: {
     backgroundColor: "#eaf8de",
@@ -234,29 +214,20 @@ const styles = StyleSheet.create({
   },
   cardTextSelected: {
     color: "#236c19",
-    fontWeight: "800",
-  },
-  badgeText: {
-    fontFamily: "Nunito_800ExtraBold",
-    color: "#236c19",
-    fontSize: 12,
-    fontWeight: "800",
-    marginTop: 4,
+    fontWeight: "700",
   },
   resetButton: {
-    alignSelf: "center",
-    marginTop: 14,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
+    alignSelf: "flex-start",
+    marginTop: 24,
+    minHeight: 24,
   },
   resetText: {
     fontFamily: "Nunito_700Bold",
-    color: "#65766c",
-    fontSize: 12,
+    color: "#20352b",
+    fontSize: 14,
+    lineHeight: 24,
     fontWeight: "700",
-    textDecorationLine: "underline",
   },
-  disabled: {
-    opacity: 0.6,
-  },
+  badgeSlot: { position: "absolute", right: 6, top: 5, width: 10, height: 9 },
+  badgeTransform: { width: 32, height: 32, transformOrigin: "top left", transform: [{ scaleX: 10 / 32 }, { scaleY: 9 / 32 }] },
 });

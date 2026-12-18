@@ -2,14 +2,14 @@ import { Image, StyleSheet } from "react-native";
 import { LocalizedPressable as Pressable, LocalizedText as Text } from "../i18n/i18n";
 import { font, garden, gardenRadius, gardenSpace } from "./garden-tokens";
 
-export type GardenAction = { label: string; onPress: () => void; disabled?: boolean; loading?: boolean };
+export type GardenAction = { label: string; onPress: () => void; disabled?: boolean; loading?: boolean; accessibilityLabel?: string; translateLabel?: boolean };
 
-export function GardenButton({ label, onPress, disabled = false, loading = false, variant = "primary" }: GardenAction & { variant?: "primary" | "secondary" }) {
+export function GardenButton({ label, onPress, disabled = false, loading = false, variant = "primary", accessibilityLabel, translateLabel = true }: GardenAction & { variant?: "primary" | "secondary" }) {
   const inactive = disabled || loading;
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={loading ? "Loading…" : label}
+      accessibilityLabel={loading ? "Loading…" : accessibilityLabel ?? label}
       accessibilityState={{ disabled: inactive, busy: loading }}
       disabled={inactive}
       onPress={onPress}
@@ -24,7 +24,7 @@ export function GardenButton({ label, onPress, disabled = false, loading = false
       {({ pressed }) => (
         <>
           {loading && <Image source={require("../../assets/garden/loading.png")} style={styles.loading} accessible={false} />}
-          <Text style={[
+          <Text translate={translateLabel} style={[
             styles.label,
             variant === "secondary" && styles.secondaryLabel,
             disabled && !loading && styles.disabledLabel,

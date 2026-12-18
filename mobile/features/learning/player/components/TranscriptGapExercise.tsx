@@ -26,7 +26,7 @@ export function TranscriptGapExercise({ content, mode = "transcript_gap", text, 
     <View style={styles.container}>
       {transcript && mode === "transcript_gap" ? (
         <View style={styles.transcriptCard}>
-          <Text style={styles.transcriptEyebrow}>LISTEN & FILL THE GAP:</Text>
+          <Text style={styles.transcriptEyebrow}>Complete the sentence</Text>
           <Text style={styles.transcriptText} translate={false}>{transcript}</Text>
         </View>
       ) : null}
@@ -50,46 +50,42 @@ export function TranscriptGapExercise({ content, mode = "transcript_gap", text, 
 }
 
 const styles = StyleSheet.create({
-  container: { marginVertical: 14, gap: 14 },
+  container: { marginTop: 16, gap: 16 },
   transcriptCard: {
-    backgroundColor: "#f5f8f4",
-    borderColor: "#dee8d9",
+    backgroundColor: "#eaf4ff",
     borderRadius: 16,
-    borderWidth: 1,
-    padding: 16,
+    minHeight: 176,
+    padding: 14,
+    gap: 6,
   },
   transcriptEyebrow: {
-    fontFamily: "Nunito_800ExtraBold",
-    color: "#236c19",
-    fontSize: 10,
-    fontWeight: "800",
-    letterSpacing: 0.5,
-    marginBottom: 6,
+    fontFamily: "Nunito_700Bold",
+    color: "#286cb5",
+    fontSize: 12,
+    lineHeight: 18,
   },
   transcriptText: {
     fontFamily: "Nunito_800ExtraBold",
-    color: "#20352b",
-    fontSize: 18,
-    fontWeight: "800",
-    lineHeight: 26,
+    color: "#236c19",
+    fontSize: 32,
+    lineHeight: 40,
   },
   inputLabel: {
-    fontFamily: "Nunito_800ExtraBold",
+    fontFamily: "Nunito_700Bold",
     color: "#65766c",
-    fontSize: 11,
-    fontWeight: "800",
-    letterSpacing: 0.5,
+    fontSize: 12,
+    lineHeight: 18,
   },
   input: {
     fontFamily: "Nunito_700Bold",
     backgroundColor: "#ffffff",
-    borderColor: "#c5d6bf",
-    borderRadius: 14,
-    borderWidth: 1.5,
+    borderColor: "#dee8d9",
+    borderRadius: 16,
+    borderWidth: 1,
     color: "#20352b",
     fontSize: 16,
-    fontWeight: "700",
-    minHeight: 52,
+    lineHeight: 24,
+    minHeight: 56,
     paddingHorizontal: 16,
     paddingVertical: 12,
   },
@@ -97,6 +93,5 @@ const styles = StyleSheet.create({
   inputIncorrect: { borderColor: "#c94738", backgroundColor: "#fff0ed" },
   disabled: {
     backgroundColor: "#f5f8f4",
-    opacity: 0.6,
   },
 });

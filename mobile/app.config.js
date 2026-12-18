@@ -3,6 +3,7 @@
 const { withAndroidManifest } = require("expo/config-plugins");
 
 module.exports = ({ config }) => {
+  require("./cloud-build-config.cjs").validateCloudBuild(process.env);
   if (process.env.FLUORA_QA_ALLOW_HTTP !== "true") return config;
   return withAndroidManifest(config, (mod) => {
     const application = mod.modResults.manifest.application?.[0];

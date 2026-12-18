@@ -15,6 +15,9 @@ import type {
   PlacementAttemptResult,
 } from "./onboarding.types";
 import { PlacementTestModal } from "./PlacementTestModal";
+import { MotivationIllustration } from "./MotivationIllustration";
+import { OriginalSvg } from "../../components/OriginalSvg";
+import { GardenNavigation } from "../shared/garden-navigation";
 import { LocalizedPressable as Pressable, LocalizedSwitch as Switch, LocalizedText as Text, LocalizedTextInput as TextInput } from "../i18n/i18n";
 
 const TOTAL_STEPS = 8;
@@ -28,36 +31,24 @@ const COURSE_LANGUAGES = [
 
 const MOTIVATIONS = [
   {
-    id: "people",
+    id: "people" as const,
     label: "People",
-    icon: "people-outline" as const,
     desc: "Everyday conversations",
-    color: "#236c19",
-    backgroundColor: "#eaf8de",
   },
   {
-    id: "career",
+    id: "career" as const,
     label: "Career",
-    icon: "briefcase-outline" as const,
     desc: "Study and work",
-    color: "#2876bd",
-    backgroundColor: "#f7faf6",
   },
   {
-    id: "explore",
+    id: "explore" as const,
     label: "Explore",
-    icon: "compass-outline" as const,
     desc: "Travel and discovery",
-    color: "#236c19",
-    backgroundColor: "#f7faf6",
   },
   {
-    id: "curiosity",
+    id: "curiosity" as const,
     label: "Curiosity",
-    icon: "leaf-outline" as const,
     desc: "A love of languages",
-    color: "#2876bd",
-    backgroundColor: "#f7faf6",
   },
 ];
 
@@ -132,6 +123,7 @@ function WizardForLearner({ owner }: { owner: string | null }) {
   const [isPlacementModalOpen, setIsPlacementModalOpen] = useState(false);
   const [unavailableLanguage, setUnavailableLanguage] = useState<string | null>(null);
   const [customTimeInput, setCustomTimeInput] = useState("20:00");
+  const [reminderSettingsOpen, setReminderSettingsOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const languageRef = useRef(language);
@@ -313,14 +305,14 @@ function WizardForLearner({ owner }: { owner: string | null }) {
         >
           <Text style={styles.backChevron}>‹</Text>
         </Pressable>
-        <Text style={styles.headerEyebrow}>{step === 5 ? "DIAGNOSTIC" : "YOUR PERSONAL SETUP"}</Text>
+        <Text style={[styles.headerEyebrow, step === 5 && styles.budgetEyebrow]}>{step === 5 ? "DIAGNOSTIC" : "YOUR PERSONAL SETUP"}</Text>
       </View>
 
       {/* Main Step Container */}
       <ScrollView
         ref={scrollView}
         keyboardShouldPersistTaps="handled"
-        contentContainerStyle={[styles.scrollContent, (step === 2 || step === 3) && styles.motivationScrollContent]}
+        contentContainerStyle={[styles.scrollContent, (step === 2 || step === 3 || step === 4) && styles.motivationScrollContent, step === 5 && styles.budgetScrollContent]}
         showsVerticalScrollIndicator={false}
       >
         {/* STEP 1: LANGUAGES */}
@@ -411,19 +403,11 @@ function WizardForLearner({ owner }: { owner: string | null }) {
                     }
                     style={({ pressed }) => [
                       styles.motivationCard,
-                      { backgroundColor: isSelected ? "#eaf8de" : item.backgroundColor },
+                      { backgroundColor: isSelected ? "#eaf8de" : "#f7faf6" },
                       pressed && styles.selectionCardPressed,
                     ]}
                   >
-                    <View
-                      style={[styles.motivationIconCircle, { backgroundColor: item.color }]}
-                    >
-                      <Ionicons
-                        name={item.icon}
-                        size={17}
-                        color="#ffffff"
-                      />
-                    </View>
+                    <MotivationIllustration kind={item.id} />
                     <Text style={styles.motivationTitle}>{item.label}</Text>
                     <Text style={styles.motivationDescription}>{item.desc}</Text>
                   </Pressable>
@@ -446,8 +430,8 @@ function WizardForLearner({ owner }: { owner: string | null }) {
 
             <View style={styles.levelTask}>
               <Text style={styles.levelRampLabel}>YOUR FIRST CEFR STEP</Text>
-              <View style={styles.levelRamp}>
-                {STARTING_LEVELS.map((level) => {
+              <ScrollView horizontal style={styles.levelRampScroll} contentContainerStyle={styles.levelRamp} showsHorizontalScrollIndicator={false}>
+                {STARTING_LEVELS.map((level, index) => {
                   const isSelected = draft.startingLevel === level.id;
                 return (
                   <Pressable
@@ -463,16 +447,17 @@ function WizardForLearner({ owner }: { owner: string | null }) {
                     }
                     style={({ pressed }) => [
                       styles.levelStep,
+                      { height: 110 + 48 * Math.min(index, 3) },
                       isSelected && styles.levelStepSelected,
                       pressed && styles.selectionCardPressed,
                     ]}
                   >
                     <Text style={styles.levelStepTitle}>{level.label}</Text>
-                    <Text style={styles.levelStepCopy}>{level.desc}</Text>
+                    <Text style={styles.levelStepCopy}>{level.caption}</Text>
                   </Pressable>
                 );
                 })}
-              </View>
+              </ScrollView>
               <View style={styles.levelReassurance}>
                 <Text style={styles.levelReassuranceTitle}>No test pressure</Text>
                 <Text style={styles.levelReassuranceCopy}>Choose the highest step you feel comfortable with.</Text>
@@ -487,10 +472,12 @@ function WizardForLearner({ owner }: { owner: string | null }) {
         {/* STEP 4: DAILY GOAL */}
         {step === 4 && (
           <View style={styles.stepContainer}>
-            <Text style={styles.stepTitle}>A little, every day</Text>
-            <Text style={styles.stepSubtitle}>Choose a daily goal that fits your schedule.</Text>
+            <Text style={[styles.stepTitle, styles.motivationStepTitle]}>A little, every day</Text>
+            <Text style={[styles.stepSubtitle, styles.motivationStepSubtitle]}>Choose a daily goal that fits your schedule.</Text>
 
             <View style={styles.minuteRing} accessibilityLabel={translateCopy(`${draft.dailyGoalMinutes} minutes per day`, language)}>
+              <View style={StyleSheet.absoluteFill} accessible={false}><OriginalSvg source={require("../../assets/onboarding/goal-ring-outer.svg")} /></View>
+              <View style={styles.minuteRingInset} accessible={false}><OriginalSvg source={require("../../assets/onboarding/goal-ring-inner.svg")} /></View>
               <View style={styles.minuteRingInner}>
                 <Text style={styles.minuteRingValue}>{draft.dailyGoalMinutes}</Text>
                 <Text style={styles.minuteRingCaption}>minutes / day</Text>
@@ -520,7 +507,9 @@ function WizardForLearner({ owner }: { owner: string | null }) {
             <View style={styles.weekPreview}>
               {["M", "T", "W", "T", "F", "S", "S"].map((day, index) => (
                 <View key={`${day}-${index}`} style={styles.weekPreviewDay}>
-                  <View style={[styles.weekPreviewBar, { height: 42 + (index % 3) * 8 }]} />
+                  <View style={styles.weekPreviewTrack}>
+                    <View style={[styles.weekPreviewBar, { height: 50 - (index % 3) * 8 }]} />
+                  </View>
                   <Text style={styles.weekPreviewLabel}>{day}</Text>
                 </View>
               ))}
@@ -531,18 +520,20 @@ function WizardForLearner({ owner }: { owner: string | null }) {
         {/* STEP 5: DAILY TIME BUDGET */}
         {step === 5 && (
           <View style={styles.stepContainer}>
-            <Text style={styles.stepTitle}>Daily time budget</Text>
-            <Text style={styles.stepSubtitle}>Choose a rhythm you can keep.</Text>
+            <Text style={[styles.stepTitle, styles.budgetTitle]}>Daily time budget</Text>
+            <Text style={[styles.stepSubtitle, styles.budgetSubtitle]}>Choose a rhythm you can keep.</Text>
             <Text style={styles.dailyRhythmEyebrow}>FIND A DAILY RHYTHM</Text>
 
             <View style={styles.budgetRing} accessibilityLabel={translateCopy(`${draft.dailyTimeBudgetMinutes} minutes daily time budget`, language)}>
+              <View style={StyleSheet.absoluteFill} accessible={false}><OriginalSvg source={require("../../assets/onboarding/budget-wheel-outer.svg")} /></View>
+              <View style={styles.budgetWheelInset} accessible={false}><OriginalSvg source={require("../../assets/onboarding/budget-wheel-inner.svg")} /></View>
               <View style={styles.budgetRingInner}>
                 <Text style={styles.budgetRingValue}>{draft.dailyTimeBudgetMinutes}</Text>
                 <Text style={styles.budgetRingCaption}>minutes / day</Text>
               </View>
             </View>
 
-            <View style={styles.cardsColumn}>
+            <View style={styles.timeOfDayChoices}>
               {STUDY_TIME_OPTIONS.map((option) => {
                 const selected = draft.reminderTime === option.time;
                 return (
@@ -555,13 +546,12 @@ function WizardForLearner({ owner }: { owner: string | null }) {
                       setCustomTimeInput(option.time);
                       updateDraft((prev) => ({ ...prev, reminderTime: option.time }));
                     }}
-                    style={({ pressed }) => [styles.timeOfDayCard, selected && styles.selectionCardSelected, pressed && styles.selectionCardPressed]}
+                    style={({ pressed }) => [styles.timeOfDayCard, selected && styles.timeOfDaySelected, pressed && styles.selectionCardPressed]}
                   >
                     <View style={styles.cardTextContainer}>
-                      <Text style={[styles.cardTitle, selected && styles.cardTitleSelected]}>{option.label}</Text>
-                      <Text style={styles.cardDesc}>{selected ? "Selected for you" : "Tap to choose"}</Text>
+                      <Text style={styles.timeOfDayTitle}>{option.label}</Text>
+                      <Text style={styles.timeOfDayCopy}>{selected ? "Selected for you" : "Tap to choose"}</Text>
                     </View>
-                    {selected ? <Ionicons name="checkmark-circle" size={22} color="#236c19" /> : null}
                   </Pressable>
                 );
               })}
@@ -572,11 +562,23 @@ function WizardForLearner({ owner }: { owner: string | null }) {
         {/* STEP 6: STUDY REMINDER */}
         {step === 6 && (
           <View style={styles.stepContainer}>
-            <Text style={styles.stepTitle}>Build Your Study Habit</Text>
-            <Text style={styles.stepSubtitle}>
-              Smart reminders help protect your learning streak and keep your garden thriving.
-            </Text>
+            <Text style={[styles.stepTitle, { marginBottom: 16 }]}>{language === "vi" ? `Hẹn bạn lúc ${draft.reminderTime ?? "20:00"}` : `See you at ${draft.reminderTime ?? "20:00"}`}</Text>
+            <Text style={styles.stepSubtitle}>A friendly reminder can help a habit take root.</Text>
 
+            <Pressable accessibilityRole="button" accessibilityLabel="Change reminder settings" accessibilityState={{ expanded: reminderSettingsOpen }} onPress={() => setReminderSettingsOpen(value => !value)} style={styles.reminderTimePreview}>
+              <Text translate={false} style={styles.reminderTimeValue}>{(draft.reminderTime ?? "20:00").replace(":", " : ")}</Text>
+              <Text style={styles.reminderTimeCaption}>{!draft.reminderEnabled ? "Reminders off" : draft.reminderDays.length === 7 ? "Every day" : language === "vi" ? `${draft.reminderDays.length} ngày/tuần` : `${draft.reminderDays.length} days/week`}</Text>
+            </Pressable>
+            <View style={styles.reminderWeekPreview}>
+              {[1, 2, 3, 4, 5, 6, 0].map((day, index) => (
+                <Pressable key={day} accessibilityRole="checkbox" accessibilityLabel={`Practice on ${DAYS_OF_WEEK.find(item => item.day === day)!.label}`} accessibilityState={{ checked: draft.reminderDays.includes(day) }} hitSlop={10} onPress={() => updateDraft(prev => ({ ...prev, reminderDays: prev.reminderDays.includes(day) ? prev.reminderDays.filter(value => value !== day) : [...prev.reminderDays, day].sort() }))}>
+                  <Text translate={false} style={[styles.reminderWeekLetter, !draft.reminderDays.includes(day) && styles.reminderDayOff]}>{language === "vi" ? ["T2", "T3", "T4", "T5", "T6", "T7", "CN"][index] : ["M", "T", "W", "T", "F", "S", "S"][index]}</Text>
+                </Pressable>
+              ))}
+            </View>
+            <Text style={styles.reminderSettingsHint}>You can change this in Settings.</Text>
+
+            {reminderSettingsOpen && <View style={styles.reminderSettingsPanel}>
             {/* Toggle Card */}
             <View style={styles.reminderToggleCard}>
               <View style={styles.reminderToggleInfo}>
@@ -712,6 +714,7 @@ function WizardForLearner({ owner }: { owner: string | null }) {
                 </View>
               </>
             )}
+            </View>}
           </View>
         )}
 
@@ -1036,9 +1039,12 @@ function WizardForLearner({ owner }: { owner: string | null }) {
               pressed && styles.primaryButtonPressed,
             ]}
           >
-            <Text style={styles.primaryButtonText}>{step === 5 ? "Choose a time" : "Continue"}</Text>
+            <Text style={styles.primaryButtonText}>{step === 4 ? "Set my goal" : step === 5 ? "Choose a time" : step === 6 && draft.reminderEnabled ? "Enable reminders" : "Continue"}</Text>
           </Pressable>
           {step !== 5 && <Text style={styles.footerBrand}>FLUORA · GROW AT YOUR OWN PACE</Text>}
+          {step === 5 && <GardenNavigation active="learn" embedded onPress={tab => {
+            void saveOnboardingDraft(owner, { step, draft }).then(() => router.push(tab.href)).catch(() => setError("Could not save your setup on this device. Please try again."));
+          }} />}
         </View>
       )}
 
@@ -1144,9 +1150,13 @@ const styles = StyleSheet.create({
     lineHeight: 32,
     marginBottom: 15,
   },
-  dailyRhythmEyebrow: { color: "#236c19", fontFamily: "Nunito_800ExtraBold", fontSize: 11, letterSpacing: 1, marginBottom: 8 },
+  budgetEyebrow: { fontSize: 11, lineHeight: 13, marginTop: 10 },
+  budgetScrollContent: { paddingTop: 14 },
+  budgetTitle: { fontSize: 25, lineHeight: 29, marginBottom: 25 },
+  budgetSubtitle: { fontSize: 14, lineHeight: 17, minHeight: 30, marginBottom: 30 },
+  dailyRhythmEyebrow: { color: "#236c19", fontFamily: "Nunito_700Bold", fontSize: 12, lineHeight: 14, minHeight: 30 },
   motivationStepTitle: {
-    marginBottom: 10,
+    marginBottom: 12,
   },
   stepSubtitle: {
     fontFamily: "Nunito_400Regular",
@@ -1156,7 +1166,7 @@ const styles = StyleSheet.create({
     marginBottom: 16,
   },
   motivationStepSubtitle: {
-    marginBottom: 14,
+    marginBottom: 12,
   },
   courseOptions: {
     gap: 16,
@@ -1274,136 +1284,145 @@ const styles = StyleSheet.create({
     alignSelf: "center",
     width: 200,
     height: 200,
-    borderRadius: 100,
-    borderWidth: 14,
-    borderColor: "#58cc02",
-    alignItems: "center",
-    justifyContent: "center",
-    marginTop: 10,
+    marginTop: 0,
   },
+  minuteRingInset: { position: "absolute", top: 18, left: 18 },
   minuteRingInner: {
+    position: "absolute",
+    top: 51,
+    width: 200,
     alignItems: "center",
     justifyContent: "center",
   },
   minuteRingValue: {
     fontFamily: "Nunito_800ExtraBold",
     color: "#236c19",
-    fontSize: 34,
+    fontSize: 32,
+    lineHeight: 40,
     fontWeight: "800",
   },
   minuteRingCaption: {
     fontFamily: "Nunito_700Bold",
     color: "#65766c",
-    fontSize: 14,
-    fontWeight: "600",
-    marginTop: 2,
+    fontSize: 15,
+    lineHeight: 22,
+    fontWeight: "700",
+    marginTop: 5,
   },
   minuteMotto: {
     fontFamily: "Nunito_700Bold",
-    alignSelf: "center",
+    marginLeft: 44,
     color: "#236c19",
-    fontSize: 16,
+    fontSize: 18,
+    lineHeight: 25,
     fontWeight: "700",
-    marginTop: 14,
+    marginTop: 15,
     marginBottom: 14,
   },
   minutesOptionsRow: {
     flexDirection: "row",
     justifyContent: "space-between",
-    gap: 8,
+    gap: 9,
+    paddingRight: 3,
   },
   minuteOption: {
     flex: 1,
-    alignItems: "center",
+    alignItems: "flex-start",
     justifyContent: "center",
-    minHeight: 38,
-    borderRadius: 20,
-    backgroundColor: "#f4f8f1",
+    minHeight: 34,
+    padding: 8,
+    borderRadius: 16,
+    backgroundColor: "#f7faf6",
   },
   minuteOptionSelected: {
     backgroundColor: "#eaf8de",
   },
   minuteOptionText: {
     fontFamily: "Nunito_700Bold",
-    color: "#20352b",
+    color: "#236c19",
     fontSize: 12,
-    fontWeight: "600",
+    lineHeight: 18,
+    fontWeight: "700",
   },
   minuteOptionTextSelected: {
     color: "#236c19",
-    fontWeight: "800",
+    fontWeight: "700",
   },
   weekPreviewTitle: {
-    fontFamily: "Nunito_800ExtraBold",
+    fontFamily: "Nunito_700Bold",
     color: "#65766c",
-    fontSize: 11,
-    fontWeight: "800",
-    letterSpacing: 0.4,
-    marginTop: 26,
-    marginBottom: 10,
+    fontSize: 12,
+    lineHeight: 18,
+    fontWeight: "700",
+    marginTop: 28,
+    marginBottom: 28,
   },
   weekPreview: {
     flexDirection: "row",
     justifyContent: "space-between",
+    paddingRight: 16,
     alignItems: "flex-end",
-    minHeight: 76,
   },
   weekPreviewDay: {
     alignItems: "center",
-    gap: 6,
+    gap: 8,
   },
+  weekPreviewTrack: { width: 32, height: 50, borderRadius: 8, backgroundColor: "#eaf8de", justifyContent: "flex-end" },
   weekPreviewBar: {
-    width: 28,
+    width: 32,
     borderRadius: 8,
     backgroundColor: "#58cc02",
   },
   weekPreviewLabel: {
     fontFamily: "Nunito_700Bold",
     color: "#65766c",
-    fontSize: 11,
-    fontWeight: "600",
+    fontSize: 12,
+    lineHeight: 18,
+    fontWeight: "700",
   },
   timeOfDayCard: {
-    minHeight: 56,
+    minHeight: 48,
     flexDirection: "row",
     alignItems: "center",
-    borderColor: "#d8e8d0",
+    borderColor: "#dee8d9",
     borderWidth: 1,
-    borderRadius: 16,
+    borderRadius: 18,
     paddingHorizontal: 16,
-    paddingVertical: 10,
+    paddingVertical: 6,
   },
+  timeOfDayChoices: { gap: 6 },
+  timeOfDaySelected: { backgroundColor: "#eaf8de" },
+  timeOfDayTitle: { fontFamily: "Nunito_800ExtraBold", fontSize: 15, lineHeight: 18, color: "#20352b" },
+  timeOfDayCopy: { fontFamily: "Nunito_400Regular", fontSize: 12, lineHeight: 14, marginTop: 2, color: "#65766c" },
   budgetRing: {
     alignSelf: "center",
-    width: 200,
-    height: 200,
-    borderRadius: 100,
-    backgroundColor: "#eaf8de",
-    alignItems: "center",
-    justifyContent: "center",
-    marginTop: 8,
-    marginBottom: 24,
+    width: 208,
+    height: 208,
+    marginTop: 32,
+    marginBottom: 35,
   },
+  budgetWheelInset: { position: "absolute", top: 36, left: 36 },
   budgetRingInner: {
-    width: 142,
-    height: 142,
-    borderRadius: 71,
-    backgroundColor: "#ffffff",
+    position: "absolute",
+    top: 73,
+    width: 208,
     alignItems: "center",
     justifyContent: "center",
   },
   budgetRingValue: {
     fontFamily: "Nunito_800ExtraBold",
     color: "#236c19",
-    fontSize: 34,
+    fontSize: 54,
+    lineHeight: 62,
     fontWeight: "800",
   },
   budgetRingCaption: {
     fontFamily: "Nunito_700Bold",
     color: "#65766c",
-    fontSize: 13,
-    fontWeight: "600",
-    marginTop: 2,
+    fontSize: 14,
+    lineHeight: 17,
+    fontWeight: "700",
+    marginTop: 7,
   },
   languagesGrid: {
     flexDirection: "row",
@@ -1434,14 +1453,6 @@ const styles = StyleSheet.create({
     color: "#236c19",
     fontWeight: "700",
   },
-  motivationIconCircle: {
-    width: 30,
-    height: 30,
-    borderRadius: 15,
-    alignItems: "center",
-    justifyContent: "center",
-    marginBottom: 2,
-  },
   motivationGrid: {
     flexDirection: "row",
     flexWrap: "wrap",
@@ -1467,16 +1478,17 @@ const styles = StyleSheet.create({
     fontFamily: "Nunito_700Bold",
     color: "#65766c",
     fontSize: 12,
-    fontWeight: "600",
+    fontWeight: "700",
     lineHeight: 18,
-    marginTop: 4,
+    marginTop: 6,
   },
   motivationHint: {
     fontFamily: "Nunito_700Bold",
     color: "#65766c",
-    fontSize: 14,
-    fontWeight: "600",
-    marginTop: 35,
+    fontSize: 15,
+    fontWeight: "700",
+    lineHeight: 22,
+    marginTop: 34,
   },
   levelTask: {
     width: "100%",
@@ -1487,17 +1499,18 @@ const styles = StyleSheet.create({
     fontSize: 12,
     lineHeight: 18,
   },
+  levelRampScroll: {
+    height: 254,
+    marginTop: 58,
+  },
   levelRamp: {
     flexDirection: "row",
-    flexWrap: "wrap",
-    gap: 12,
-    marginTop: 18,
-    width: "100%",
+    alignItems: "flex-end",
+    gap: 9,
   },
   levelStep: {
-    flexBasis: "46%",
-    flexGrow: 1,
-    minHeight: 82,
+    width: 78,
+    flexShrink: 0,
     borderRadius: 16,
     padding: 14,
     backgroundColor: "#f7faf6",
@@ -1520,13 +1533,13 @@ const styles = StyleSheet.create({
     marginTop: 6,
   },
   levelReassurance: {
-    marginTop: 18,
+    marginTop: 28,
     width: "100%",
     minHeight: 84,
     borderRadius: 16,
     backgroundColor: "#eaf8de",
     padding: 14,
-    justifyContent: "center",
+    justifyContent: "flex-start",
   },
   levelReassuranceTitle: {
     color: "#236c19",
@@ -1539,7 +1552,7 @@ const styles = StyleSheet.create({
     fontFamily: "Nunito_700Bold",
     fontSize: 12,
     lineHeight: 18,
-    marginTop: 4,
+    marginTop: 6,
   },
   placementTestLink: {
     alignSelf: "center",
@@ -1653,6 +1666,14 @@ const styles = StyleSheet.create({
     fontWeight: "700",
     color: "#236c19",
   },
+  reminderTimePreview: { minHeight: 170, borderRadius: 24, backgroundColor: "#eaf8de", alignItems: "center", justifyContent: "center", padding: 16, gap: 8 },
+  reminderTimeValue: { fontFamily: "Nunito_800ExtraBold", fontSize: 32, lineHeight: 40, color: "#236c19", textAlign: "center" },
+  reminderTimeCaption: { fontFamily: "Nunito_700Bold", fontSize: 15, lineHeight: 22, color: "#236c19", textAlign: "center" },
+  reminderWeekPreview: { flexDirection: "row", justifyContent: "space-between", width: 190, maxWidth: "100%", marginTop: 16 },
+  reminderWeekLetter: { fontFamily: "Nunito_400Regular", fontSize: 16, lineHeight: 24, color: "#65766c" },
+  reminderDayOff: { textDecorationLine: "line-through", opacity: 0.5 },
+  reminderSettingsHint: { fontFamily: "Nunito_400Regular", fontSize: 16, lineHeight: 24, color: "#65766c", marginTop: 16 },
+  reminderSettingsPanel: { marginTop: 16 },
   reminderToggleCard: {
     flexDirection: "row",
     alignItems: "center",
@@ -1958,11 +1979,7 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     height: 56,
     paddingHorizontal: 20,
-    shadowColor: "#236c19",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.16,
-    shadowRadius: 0,
-    elevation: 3,
+    boxShadow: "0px 4px 0px rgba(35, 108, 25, 0.16)",
   },
   primaryButtonPressed: {
     backgroundColor: "#51b902",

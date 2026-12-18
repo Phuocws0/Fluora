@@ -1,7 +1,7 @@
 import { PreferenceModal as Modal } from "../../components/PreferenceModal";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { View } from "react-native";
-import { router, useLocalSearchParams } from "expo-router";
+import { StyleSheet, View } from "react-native";
+import { router, useLocalSearchParams, type Href } from "expo-router";
 import { useSpeechPrompt } from "../learning/audio/useSpeechPrompt";
 import { practiceApi } from "./practice.service";
 import type { Deck, WordCard } from "./practice.types";
@@ -23,6 +23,7 @@ import {
   useResource,
 } from "./practice-ui";
 import type { EditorSpec } from "./practice-ui";
+import { font, garden } from "../shared/garden-tokens";
 import {
   LocalizedPressable as Pressable,
   LocalizedText as Text,
@@ -75,11 +76,12 @@ export function Flashcards({
   const restored = restoredRating?.cardId === cardId && restoredRating?.attempt === restoreAttempt;
   const restoreError = restored ? restoredRating?.error : null;
   const ratingReady = !restoreRating || (restored && !restoreError);
-  const exit = () => {
+  const exit = (destination?: Href) => {
     if (action.busy) return;
     const done = () => {
       stop();
       close();
+      if (destination) router.dismissTo(destination);
     };
     if (card)
       confirmAction(
@@ -109,88 +111,47 @@ export function Flashcards({
     }
   };
   return (
-    <Modal visible animationType="slide" onRequestClose={exit}>
+    <Modal visible animationType="slide" statusBarTranslucent navigationBarTranslucent onRequestClose={() => exit()}>
       <PracticePage
-        title={card ? "Do you remember?" : "Practice complete"}
-        onBack={exit}
+        title={card && flipped ? card.front : card ? "Do you remember?" : "Practice complete"}
+        translateTitle={!card || !flipped}
+        onBack={() => exit()}
+        onTabPress={destination => exit(destination)}
         action={
           card && !flipped
             ? { label: "Reveal meaning", onPress: () => setFlipped(true) }
             : !card
-              ? { label: "Return to practice", onPress: exit }
-              : undefined
+              ? { label: "Return to practice", onPress: () => exit() }
+              : { label: pendingRating.current === true ? "Retry: I remembered" : "I remembered", disabled: !ratingReady || action.busy || pendingRating.current === false, onPress: () => void next(true) }
         }
       >
-        <Button
-          label="Close flashcards"
-          disabled={action.busy}
-          onPress={exit}
-        />
         {card ? (
           <>
-            <Text style={s.caption}>
-              FLASHCARD {index + 1} / {sessionCards.length} · Self-assessed
-              recall
+            <Text style={flashcardStyles.subtitle}>
+              {`FLASHCARD ${String(index + 1).padStart(2, "0")} / ${String(sessionCards.length).padStart(2, "0")}`}
             </Text>
-            <View
-              accessibilityRole="progressbar"
-              accessibilityValue={{
-                min: 0,
-                max: sessionCards.length,
-                now: index,
-              }}
-              style={{
-                height: 10,
-                backgroundColor: "#E4EADC",
-                borderRadius: 5,
-                marginTop: 12,
-              }}
-            >
-              <View
-                style={{
-                  height: 10,
-                  borderRadius: 5,
-                  backgroundColor: "#58CC02",
-                  width: `${(100 * index) / sessionCards.length}%`,
-                }}
-              />
-            </View>
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={flipped ? "Show word" : "Reveal meaning"}
               onPress={() => setFlipped(!flipped)}
-              style={{
-                minHeight: 290,
-                borderRadius: 28,
-                backgroundColor: "#EAF8DE",
-                justifyContent: "center",
-                alignItems: "center",
-                padding: 24,
-                marginVertical: 18,
-              }}
+              style={flashcardStyles.card}
             >
               <Text
-                style={[
-                  s.cardTitle,
-                  {
-                    fontFamily: "Nunito_400Regular",
-                    fontSize: 28,
-                    textAlign: "center",
-                  },
-                ]}
+                style={flashcardStyles.word}
                 translate={false}
               >
                 {flipped ? card.back : card.front}
               </Text>
               {flipped && card.example ? (
-                <Text style={s.body} translate={false}>
+                <Text style={flashcardStyles.cardBody} translate={false}>
                   {card.example}
                 </Text>
               ) : null}
-              <Text style={s.caption}>
+              <Text style={flashcardStyles.cardBody}>
                 Tap to {flipped ? "show word" : "flip"}
               </Text>
             </Pressable>
+            <View accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: sessionCards.length, now: index + 1 }} style={flashcardStyles.progress}><View style={[flashcardStyles.progressFill, { width: `${100 * (index + 1) / sessionCards.length}%` }]} /></View>
             <Button label="Listen" onPress={() => speak(card.front)} />
             {flipped && (
               <View style={s.wrap}>
@@ -198,11 +159,6 @@ export function Flashcards({
                   label={pendingRating.current === false ? "Retry: Practice again" : "Practice again"}
                   disabled={!ratingReady || action.busy || pendingRating.current === true}
                   onPress={() => void next(false)}
-                />
-                <Button
-                  label={pendingRating.current === true ? "Retry: I remembered" : "I remembered"}
-                  disabled={!ratingReady || action.busy || pendingRating.current === false}
-                  onPress={() => void next(true)}
                 />
               </View>
             )}
@@ -241,6 +197,15 @@ export function Flashcards({
     </Modal>
   );
 }
+
+const flashcardStyles = StyleSheet.create({
+  subtitle: { color: garden.muted, fontFamily: font.body, fontSize: 16, lineHeight: 24, marginBottom: 16 },
+  card: { minHeight: 300, borderRadius: 28, backgroundColor: garden.mint, justifyContent: "center", alignItems: "center", padding: 16, gap: 8 },
+  word: { fontFamily: font.heavy, fontSize: 32, lineHeight: 40, color: garden.forest, textAlign: "center" },
+  cardBody: { fontFamily: font.body, fontSize: 16, lineHeight: 24, color: garden.forest, textAlign: "center" },
+  progress: { height: 10, backgroundColor: garden.line, borderRadius: 5, marginVertical: 16, overflow: "hidden" },
+  progressFill: { height: 10, borderRadius: 5, backgroundColor: garden.green },
+});
 
 export function DeckListScreen() {
   const resource = useResource(practiceApi.decks),

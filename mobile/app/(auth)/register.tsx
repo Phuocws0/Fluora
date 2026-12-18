@@ -10,8 +10,10 @@ import { loadOnboardingDraft, saveOnboardingDraft } from "../../features/onboard
 import { ScreenContainer } from "../../components/ScreenContainer";
 import { LocalizedPressable as Pressable, LocalizedText as Text, LocalizedTextInput as TextInput } from "../../features/i18n/i18n";
 import { PRIVACY_VERSION, TERMS_VERSION } from "../../features/auth/legal-content";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 export default function RegisterScreen() {
+  const insets = useSafeAreaInsets();
   const router = useRouter();
   const pending = useRef(false);
   const { register, user, settings, isAuthenticated, isLoading } = useAuth();
@@ -158,7 +160,7 @@ export default function RegisterScreen() {
   if (!restored || isLoading) return <ActivityIndicator style={{ flex: 1 }} />;
 
   return (
-    <ScreenContainer contentTopPadding={32} fixedFooterBottom={20} fixedFooter={
+    <ScreenContainer contentTopPadding={28} fixedFooterBottom={insets.bottom + 16} fixedFooter={
       <View style={styles.stickyFooter}>
         <Pressable
           accessibilityRole="button"
@@ -182,7 +184,7 @@ export default function RegisterScreen() {
         }}
         style={styles.backButton}
       >
-        <Ionicons name="arrow-back" size={20} color="#236c19" />
+        <Text style={styles.backGlyph}>‹</Text>
         <Text style={styles.eyebrow}>YOUR PERSONAL SETUP</Text>
       </Pressable>
       <Text style={styles.title}>Create your account</Text>
@@ -275,10 +277,10 @@ export default function RegisterScreen() {
         </View>
         <Text style={styles.passwordHint}>Use 8–128 characters.</Text>
         <View style={styles.legalRow}>
-          <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: legalAccepted }} onPress={() => setLegalAccepted(value => !value)} style={styles.checkbox}>
+          <Pressable accessibilityRole="checkbox" accessibilityLabel="Agree to Terms & Privacy" accessibilityState={{ checked: legalAccepted }} hitSlop={10} onPress={() => setLegalAccepted(value => !value)} style={styles.checkbox}>
             <View style={[styles.checkboxMark, legalAccepted && styles.checkboxChecked]}>{legalAccepted ? <Text style={styles.checkmark}>✓</Text> : null}</View>
           </Pressable>
-          <Text style={styles.legalText}>I agree to the <Text style={styles.legalLink} onPress={() => router.push("/(auth)/terms" as Href)}>Terms of Use</Text> and have read the <Text style={styles.legalLink} onPress={() => router.push("/(auth)/privacy" as Href)}>Privacy Notice</Text>.</Text>
+          <Text style={styles.legalText}>Agree to <Text style={styles.legalLink} onPress={() => router.push("/(auth)/terms" as Href)}>Terms of Use</Text>{" & "}<Text style={styles.legalLink} onPress={() => router.push("/(auth)/privacy" as Href)}>Privacy Notice</Text></Text>
         </View>
 
       </View>
@@ -291,23 +293,24 @@ const styles = StyleSheet.create({
     alignItems: "center",
     alignSelf: "flex-start",
     flexDirection: "row",
-    gap: 10,
+    gap: 8,
     height: 32,
-    marginBottom: 8,
+    marginBottom: 12,
   },
+  backGlyph: { width: 28, color: "#236c19", fontFamily: "Nunito_800ExtraBold", fontSize: 24, lineHeight: 32 },
   eyebrow: {
-    fontFamily: "Nunito_800ExtraBold",
+    fontFamily: "Nunito_700Bold",
     color: "#65766c",
-    fontSize: 11,
+    fontSize: 12,
+    lineHeight: 18,
     fontWeight: "700",
-    letterSpacing: 0.5,
   },
   title: {
     fontFamily: "Nunito_800ExtraBold",
     color: "#20352b",
     fontSize: 24,
     lineHeight: 32,
-    fontWeight: "900",
+    fontWeight: "800",
   },
   description: {
     fontFamily: "Nunito_400Regular",
@@ -323,26 +326,28 @@ const styles = StyleSheet.create({
     marginTop: 12,
   },
   progressLabelActive: {
-    fontFamily: "Nunito_800ExtraBold",
+    fontFamily: "Nunito_700Bold",
     color: "#236c19",
     fontSize: 12,
-    fontWeight: "800",
+    fontWeight: "700",
+    lineHeight: 18,
   },
   progressLabel: {
     fontFamily: "Nunito_700Bold",
-    color: "#65766c",
+    color: "#236c19",
     fontSize: 12,
-    fontWeight: "600",
+    fontWeight: "700",
+    lineHeight: 18,
   },
   progressTrack: {
     height: 4,
     borderRadius: 2,
-    backgroundColor: "#dfe8dc",
-    marginTop: 8,
-    marginBottom: 8,
+    backgroundColor: "#dee8d9",
+    marginTop: 12,
+    marginBottom: 0,
   },
   progressFill: {
-    width: "34%",
+    width: "32.16%",
     height: 4,
     borderRadius: 2,
     backgroundColor: "#58cc02",
@@ -368,7 +373,7 @@ const styles = StyleSheet.create({
     lineHeight: 18,
   },
   form: {
-    marginTop: 17,
+    marginTop: 20,
     gap: 12,
   },
   field: {},
@@ -378,9 +383,9 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     borderWidth: 1,
     minHeight: 76,
-    paddingHorizontal: 16,
-    paddingTop: 10,
-    paddingBottom: 7,
+    paddingHorizontal: 18,
+    paddingVertical: 14,
+    gap: 4,
   },
   label: {
     fontFamily: "Nunito_700Bold",
@@ -391,15 +396,16 @@ const styles = StyleSheet.create({
   },
   input: {
     fontFamily: "Nunito_400Regular",
-    color: "#20352b",
+    color: "#65766c",
     fontSize: 16,
     lineHeight: 24,
-    minHeight: 33,
+    minHeight: 24,
+    includeFontPadding: false,
     paddingHorizontal: 0,
-    paddingVertical: 2,
+    paddingVertical: 0,
   },
   passwordWrapper: {
-    paddingBottom: 3,
+    paddingBottom: 14,
   },
   passwordRow: {
     alignItems: "center",
@@ -408,19 +414,20 @@ const styles = StyleSheet.create({
   passwordInput: {
     fontFamily: "Nunito_400Regular",
     flex: 1,
-    color: "#20352b",
+    color: "#65766c",
     fontSize: 16,
     lineHeight: 24,
-    minHeight: 32,
+    minHeight: 24,
+    includeFontPadding: false,
     paddingHorizontal: 0,
-    paddingVertical: 2,
+    paddingVertical: 0,
   },
   primaryButton: {
     alignItems: "center",
     backgroundColor: "#58cc02",
     borderRadius: 16,
     justifyContent: "center",
-    marginTop: 10,
+    boxShadow: "0px 4px 0px rgba(35, 108, 25, 0.16)",
     minHeight: 56,
     paddingHorizontal: 20,
   },
@@ -428,22 +435,23 @@ const styles = StyleSheet.create({
     opacity: 0.82,
   },
   primaryButtonText: {
-    fontFamily: "Nunito_800ExtraBold",
+    fontFamily: "Nunito_700Bold",
     color: "#20352b",
     fontSize: 16,
-    fontWeight: "800",
+    fontWeight: "700",
+    lineHeight: 24,
   },
   disabled: {
     opacity: 0.55,
   },
-  stickyFooter: { gap: 10 },
-  footerBrand: { color: "#65766c", fontFamily: "Nunito_700Bold", fontSize: 10, lineHeight: 14, textAlign: "center" },
+  stickyFooter: { gap: 12 },
+  footerBrand: { color: "#65766c", fontFamily: "Nunito_700Bold", fontSize: 12, lineHeight: 18, textAlign: "center" },
   passwordHint: { color: "#65766c", fontFamily: "Nunito_700Bold", fontSize: 12, lineHeight: 18, marginTop: -6 },
-  legalRow: { flexDirection: "row", alignItems: "flex-start", gap: 10, marginTop: 2, marginBottom: 8 },
-  checkbox: { paddingTop: 2 },
-  checkboxMark: { width: 22, height: 22, borderWidth: 1, borderColor: "#9aab9d", borderRadius: 6, alignItems: "center", justifyContent: "center", backgroundColor: "white" },
+  legalRow: { flexDirection: "row", alignItems: "center", gap: 8, marginTop: 14, marginBottom: 8, padding: 8, minHeight: 34, borderRadius: 16, backgroundColor: "#eaf8de" },
+  checkbox: {},
+  checkboxMark: { width: 18, height: 18, borderWidth: 1, borderColor: "#9aab9d", borderRadius: 5, alignItems: "center", justifyContent: "center", backgroundColor: "white" },
   checkboxChecked: { backgroundColor: "#58cc02", borderColor: "#236c19" },
   checkmark: { color: "#20352b", fontFamily: "Nunito_800ExtraBold", fontSize: 15, lineHeight: 19 },
-  legalText: { flex: 1, color: "#53665b", fontFamily: "Nunito_400Regular", fontSize: 13, lineHeight: 19 },
-  legalLink: { color: "#236c19", fontFamily: "Nunito_800ExtraBold", textDecorationLine: "underline" },
+  legalText: { flex: 1, color: "#236c19", fontFamily: "Nunito_700Bold", fontSize: 12, lineHeight: 18 },
+  legalLink: { color: "#236c19", fontFamily: "Nunito_700Bold", textDecorationLine: "underline" },
 });

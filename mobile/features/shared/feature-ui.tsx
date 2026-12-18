@@ -8,6 +8,7 @@ import { ContentState } from "../../components/ContentState";
 import { ApiError, getJson, postJson } from "../../services/api";
 import { getAccessToken, saveAccessToken } from "../../services/session";
 import { font, garden } from "./garden-tokens";
+import { GardenButton } from "./GardenButton";
 import { GardenNavigation, gardenTabs, type GardenTab } from "./garden-navigation";
 import { formatUiDate, useAppLanguage, LocalizedAlert as Alert, LocalizedPressable as Pressable, LocalizedText as Text, LocalizedTextInput as TextInput } from "../i18n/i18n";
 
@@ -102,6 +103,9 @@ export function Button({
   primary?: boolean;
   translateLabel?: boolean;
 }) {
+  if (primary && !danger) {
+    return <GardenButton label={label} accessibilityLabel={accessibilityLabel} onPress={onPress} disabled={disabled} translateLabel={translateLabel} />;
+  }
   return (
     <Pressable
       accessibilityRole="button"
@@ -111,7 +115,7 @@ export function Button({
       onPress={onPress}
       style={[ui.button, primary && { backgroundColor: garden.green, alignItems: "center", minHeight: 56 }, danger && ui.danger, disabled && ui.disabled]}
     >
-      <Text translate={translateLabel} style={[ui.buttonText, primary && { fontFamily: "Nunito_400Regular", color: garden.ink, fontSize: 16, lineHeight: 24 }]}>{label}</Text>
+      <Text translate={translateLabel} style={[ui.buttonText, primary && { fontFamily: font.bold, color: garden.ink, fontSize: 16, lineHeight: 24 }]}>{label}</Text>
     </Pressable>
   );
 }

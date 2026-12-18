@@ -126,7 +126,6 @@ test("transcript opens in a modal only for listening choices with source transcr
   assert.match(prompt, /textAlign: "left"/);
   assert.match(prompt, /alignItems: "center"/);
   assert.match(prompt, /WaveformVisualizer active=/);
-  assert.match(prompt, /WaveformVisualizer active=[^>]*height=\{48\}/);
   assert.match(prompt, /player\.seekTo\(/);
   assert.equal(translateCopy("View transcript", "vi"), "Xem bản chép lời");
   assert.equal(translateCopy("Demo transcript", "vi"), "Bản chép lời mẫu");

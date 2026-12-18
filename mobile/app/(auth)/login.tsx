@@ -7,9 +7,12 @@ import { authErrorMessage } from "../../features/auth/auth-error";
 import { useAuth } from "../../features/auth/AuthContext";
 import { ScreenContainer } from "../../components/ScreenContainer";
 import { font, garden } from "../../features/profile/garden-ui";
+import { OriginalSvg } from "../../components/OriginalSvg";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { LocalizedPressable as Pressable, LocalizedText as Text, LocalizedTextInput as TextInput } from "../../features/i18n/i18n";
 
 export default function LoginScreen() {
+  const insets = useSafeAreaInsets();
   const router = useRouter();
   const pending = useRef(false);
   const { login } = useAuth();
@@ -62,7 +65,7 @@ export default function LoginScreen() {
   if (isSubmitting) return <AuthLoading title="Signing you in..." />;
 
   return (
-    <ScreenContainer contentTopPadding={28} fixedFooterBottom={20} fixedFooter={
+    <ScreenContainer contentTopPadding={28} fixedFooterBottom={insets.bottom + 16} fixedFooter={
       <View style={styles.stickyFooter}>
         <Pressable
           accessibilityRole="button"
@@ -83,14 +86,14 @@ export default function LoginScreen() {
           onPress={() => router.replace("/(auth)/welcome")}
           style={styles.backButton}
         >
-          <Ionicons name="chevron-back" size={22} color={garden.forest} />
+          <Text style={styles.backGlyph}>‹</Text>
         </Pressable>
         <Text style={styles.eyebrow}>YOUR PERSONAL SETUP</Text>
       </View>
       <Text style={styles.title}>Welcome back!</Text>
       <Text style={styles.description}>Pick up right where you left off.</Text>
 
-      <View style={styles.avatar}><Text style={styles.avatarInitial}>{initial}</Text></View>
+      <View style={styles.avatar}><View style={StyleSheet.absoluteFill} accessible={false}><OriginalSvg source={require("../../assets/onboarding/login-avatar.svg")} /></View><Text style={styles.avatarInitial}>{initial}</Text></View>
       <Text style={styles.gardenCaption}>Your garden is waiting</Text>
 
       {error ? (
@@ -144,10 +147,10 @@ export default function LoginScreen() {
         </View>
       </View>
       <Link href="/(auth)/forgot-password" style={styles.forgotLink}><Text>Forgot password?</Text></Link>
-      <View style={styles.accountPrompt}>
-        <Text style={styles.accountPromptText}>New to Fluora?</Text>
-        <Link href={{ pathname: "/(auth)/welcome", params: { intro: "account" } }} style={styles.accountLink}><Text>Create account</Text></Link>
-      </View>
+      <View style={styles.divider}><View style={styles.dividerLine} /><Text style={styles.dividerCopy}>or</Text><View style={styles.dividerLine} /></View>
+      <Pressable accessibilityRole="button" onPress={() => router.push({ pathname: "/(auth)/welcome", params: { intro: "account" } })} style={styles.accountPrompt}>
+        <Text style={styles.accountLink}>Create account</Text>
+      </Pressable>
     </ScreenContainer>
   );
 }
@@ -155,6 +158,7 @@ export default function LoginScreen() {
 const styles = StyleSheet.create({
   topNavigation: { alignItems: "center", flexDirection: "row", gap: 8, height: 32, marginBottom: 12 },
   backButton: { alignItems: "center", justifyContent: "center", height: 32, width: 28 },
+  backGlyph: { width: 28, color: garden.forest, fontFamily: font.heavy, fontSize: 24, lineHeight: 32 },
   eyebrow: { color: garden.muted, fontFamily: font.bold, fontSize: 12, lineHeight: 18 },
   title: {
     color: garden.ink,
@@ -173,15 +177,13 @@ const styles = StyleSheet.create({
   avatar: {
     alignItems: "center",
     alignSelf: "center",
-    backgroundColor: garden.mint,
-    borderRadius: 38,
     height: 76,
     justifyContent: "center",
     marginTop: 12,
     width: 76,
   },
-  avatarInitial: { color: garden.forest, fontFamily: font.bold, fontSize: 16, lineHeight: 22 },
-  gardenCaption: { color: garden.forest, fontFamily: font.bold, fontSize: 18, lineHeight: 25, marginBottom: 12, marginTop: 16, textAlign: "center" },
+  avatarInitial: { color: garden.forest, fontFamily: font.bold, fontSize: 15, lineHeight: 22 },
+  gardenCaption: { color: garden.forest, fontFamily: font.bold, fontSize: 18, lineHeight: 25, marginLeft: 69, marginTop: 17 },
   errorContainer: {
     flexDirection: "row",
     alignItems: "center",
@@ -203,8 +205,8 @@ const styles = StyleSheet.create({
     lineHeight: 18,
   },
   form: {
-    marginTop: 8,
-    gap: 10,
+    marginTop: 18,
+    gap: 12,
   },
   field: {
     backgroundColor: "#ffffff",
@@ -212,9 +214,9 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     borderWidth: 1,
     minHeight: 76,
-    paddingHorizontal: 16,
-    paddingTop: 10,
-    paddingBottom: 6,
+    paddingHorizontal: 18,
+    paddingVertical: 14,
+    gap: 4,
   },
   label: {
     color: garden.ink,
@@ -224,19 +226,22 @@ const styles = StyleSheet.create({
   },
   forgotLink: {
     alignSelf: "flex-end",
+    width: "50%",
+    minHeight: 34,
+    padding: 8,
     color: garden.forest,
     fontFamily: font.bold,
     fontSize: 12,
     lineHeight: 18,
-    marginTop: 8,
-    marginRight: 4,
+    marginTop: 10,
   },
   input: {
     color: garden.muted,
     fontFamily: font.body,
     fontSize: 16,
     lineHeight: 24,
-    minHeight: 34,
+    minHeight: 24,
+    includeFontPadding: false,
     paddingHorizontal: 0,
     paddingVertical: 0,
   },
@@ -250,7 +255,8 @@ const styles = StyleSheet.create({
     fontFamily: font.body,
     fontSize: 16,
     lineHeight: 24,
-    minHeight: 34,
+    minHeight: 24,
+    includeFontPadding: false,
     paddingHorizontal: 0,
     paddingVertical: 0,
   },
@@ -261,11 +267,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     height: 56,
     paddingHorizontal: 20,
-    shadowColor: garden.forest,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.16,
-    shadowRadius: 0,
-    elevation: 3,
+    boxShadow: "0px 4px 0px rgba(35, 108, 25, 0.16)",
   },
   primaryButtonPressed: {
     opacity: 0.82,
@@ -275,12 +277,15 @@ const styles = StyleSheet.create({
     color: garden.ink,
     fontSize: 16,
     fontWeight: "700",
+    lineHeight: 24,
   },
-  stickyFooter: { gap: 8 },
-  footer: { color: garden.muted, fontFamily: font.bold, fontSize: 10, lineHeight: 15, textAlign: "center" },
-  accountPrompt: { alignItems: "center", flexDirection: "row", gap: 6, justifyContent: "center", marginTop: 24 },
-  accountPromptText: { color: garden.muted, fontFamily: font.body, fontSize: 13, lineHeight: 20 },
-  accountLink: { color: garden.forest, fontFamily: font.bold, fontSize: 13, lineHeight: 20 },
+  stickyFooter: { gap: 12 },
+  footer: { color: garden.muted, fontFamily: font.bold, fontSize: 12, lineHeight: 18, textAlign: "center" },
+  divider: { flexDirection: "row", alignItems: "center", gap: 23, marginTop: 8, height: 18 },
+  dividerLine: { flex: 1, height: 1, backgroundColor: garden.line },
+  dividerCopy: { color: garden.muted, fontFamily: font.bold, fontSize: 12, lineHeight: 18, width: 60 },
+  accountPrompt: { backgroundColor: "#eaf4ff", borderRadius: 16, minHeight: 58, padding: 14, marginTop: 19 },
+  accountLink: { color: garden.forest, fontFamily: font.bold, fontSize: 15, lineHeight: 22 },
   disabled: {
     opacity: 0.55,
   },

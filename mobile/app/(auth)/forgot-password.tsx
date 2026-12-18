@@ -5,9 +5,11 @@ import { Ionicons } from "@expo/vector-icons";
 import { authErrorMessage } from "../../features/auth/auth-error";
 import { forgotPassword } from "../../services/auth";
 import { ScreenContainer } from "../../components/ScreenContainer";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { LocalizedPressable as Pressable, LocalizedText as Text, LocalizedTextInput as TextInput } from "../../features/i18n/i18n";
 
 export default function ForgotPasswordScreen() {
+  const insets = useSafeAreaInsets();
   const router = useRouter();
   const pending = useRef(false);
 
@@ -118,7 +120,7 @@ export default function ForgotPasswordScreen() {
   }
 
   return (
-    <ScreenContainer contentTopPadding={28} fixedFooterBottom={20} fixedFooter={
+    <ScreenContainer contentTopPadding={28} fixedFooterBottom={insets.bottom + 16} fixedFooter={
       <View style={styles.stickyFooter}>
         <Pressable
           accessibilityRole="button"
@@ -138,12 +140,12 @@ export default function ForgotPasswordScreen() {
         onPress={() => router.canGoBack() ? router.back() : router.replace("/(auth)/login")}
         style={styles.topNavigation}
       >
-        <Ionicons name="chevron-back" size={22} color="#236c19" />
+        <Text style={styles.backGlyph}>‹</Text>
         <Text style={styles.eyebrow}>YOUR PERSONAL SETUP</Text>
       </Pressable>
       <Text style={styles.title}>Recover your account</Text>
       <Text style={styles.description}>
-        Enter your email to request a local reset token.
+        Request your account reset token.
       </Text>
 
       <View style={styles.recoveryCard}>
@@ -162,7 +164,7 @@ export default function ForgotPasswordScreen() {
       <View style={styles.form}>
         <View style={styles.field}>
           <View style={styles.inputCard}>
-          <Text style={styles.label}>Email address</Text>
+          <Text style={styles.label}>Where should we send the link?</Text>
           <TextInput
             accessibilityLabel="Email address"
             autoCapitalize="none"
@@ -195,13 +197,14 @@ export default function ForgotPasswordScreen() {
 
 const styles = StyleSheet.create({
   topNavigation: { alignItems: "center", alignSelf: "flex-start", flexDirection: "row", gap: 8, height: 32, marginBottom: 12 },
+  backGlyph: { width: 28, color: "#236c19", fontFamily: "Nunito_800ExtraBold", fontSize: 24, lineHeight: 32 },
   eyebrow: { fontFamily: "Nunito_700Bold", color: "#65766c", fontSize: 12, lineHeight: 18 },
   title: {
     fontFamily: "Nunito_800ExtraBold",
     color: "#20352b",
     fontSize: 24,
     lineHeight: 32,
-    fontWeight: "900",
+    fontWeight: "800",
   },
   description: {
     fontFamily: "Nunito_400Regular",
@@ -212,51 +215,57 @@ const styles = StyleSheet.create({
   },
   recoveryCard: {
     width: 240,
-    height: 160,
+    minHeight: 160,
+    maxWidth: "100%",
     alignSelf: "center",
-    justifyContent: "center",
+    justifyContent: "flex-start",
     backgroundColor: "#eaf8de",
-    borderRadius: 18,
-    padding: 16,
+    borderRadius: 16,
+    padding: 14,
     marginTop: 20,
   },
   recoveryLabel: {
-    fontFamily: "Nunito_800ExtraBold",
+    fontFamily: "Nunito_700Bold",
     color: "#236c19",
-    fontSize: 11,
-    fontWeight: "800",
+    fontSize: 12,
+    lineHeight: 18,
+    fontWeight: "700",
   },
   recoveryAt: {
     fontFamily: "Nunito_800ExtraBold",
     color: "#236c19",
-    fontSize: 34,
-    fontWeight: "900",
+    fontSize: 32,
+    lineHeight: 40,
+    fontWeight: "800",
     marginTop: 6,
   },
   recoveryCaption: {
     fontFamily: "Nunito_700Bold",
     color: "#65766c",
-    fontSize: 13,
-    fontWeight: "600",
-    marginTop: 2,
+    fontSize: 15,
+    lineHeight: 22,
+    fontWeight: "700",
+    marginTop: 6,
   },
   stepsCard: {
-    gap: 6,
-    marginTop: 44,
+    gap: 0,
+    marginTop: 32,
+    padding: 14,
     marginBottom: 12,
   },
   stepsTitle: {
-    fontFamily: "Nunito_800ExtraBold",
+    fontFamily: "Nunito_700Bold",
     color: "#236c19",
     fontSize: 15,
-    fontWeight: "800",
-    marginBottom: 2,
+    fontWeight: "700",
+    lineHeight: 22,
+    marginBottom: 6,
   },
   stepsText: {
-    fontFamily: "Nunito_400Regular",
+    fontFamily: "Nunito_700Bold",
     color: "#65766c",
-    fontSize: 13,
-    lineHeight: 19,
+    fontSize: 12,
+    lineHeight: 18,
   },
   devCallout: {
     backgroundColor: "#eaf8de",
@@ -314,22 +323,23 @@ const styles = StyleSheet.create({
     gap: 16,
   },
   field: {},
-  inputCard: { backgroundColor: "#ffffff", borderColor: "#dee8d9", borderRadius: 16, borderWidth: 1, minHeight: 76, paddingHorizontal: 16, paddingTop: 10, paddingBottom: 7 },
+  inputCard: { backgroundColor: "#ffffff", borderColor: "#dee8d9", borderRadius: 16, borderWidth: 1, minHeight: 76, paddingHorizontal: 18, paddingVertical: 14, gap: 4 },
   label: {
     fontFamily: "Nunito_700Bold",
     color: "#20352b",
-    fontSize: 11,
-    lineHeight: 16,
+    fontSize: 12,
+    lineHeight: 18,
     fontWeight: "700",
   },
   input: {
     fontFamily: "Nunito_400Regular",
-    color: "#20352b",
-    fontSize: 14,
-    lineHeight: 20,
-    minHeight: 33,
+    color: "#65766c",
+    fontSize: 16,
+    lineHeight: 24,
+    minHeight: 24,
+    includeFontPadding: false,
     paddingHorizontal: 0,
-    paddingVertical: 2,
+    paddingVertical: 0,
   },
   primaryButton: {
     alignItems: "center",
@@ -338,7 +348,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     gap: 8,
     justifyContent: "center",
-    marginTop: 8,
+    boxShadow: "0px 4px 0px rgba(35, 108, 25, 0.16)",
     minHeight: 56,
     paddingHorizontal: 20,
   },
@@ -346,10 +356,11 @@ const styles = StyleSheet.create({
     opacity: 0.82,
   },
   primaryButtonText: {
-    fontFamily: "Nunito_800ExtraBold",
+    fontFamily: "Nunito_700Bold",
     color: "#20352b",
     fontSize: 16,
-    fontWeight: "800",
+    fontWeight: "700",
+    lineHeight: 24,
   },
   secondaryButton: {
     alignItems: "center",
@@ -415,8 +426,8 @@ const styles = StyleSheet.create({
   fullWidth: {
     width: "100%",
   },
-  stickyFooter: { gap: 10 },
-  footerBrand: { color: "#65766c", fontFamily: "Nunito_700Bold", fontSize: 10, lineHeight: 14, textAlign: "center" },
+  stickyFooter: { gap: 12 },
+  footerBrand: { color: "#65766c", fontFamily: "Nunito_700Bold", fontSize: 12, lineHeight: 18, textAlign: "center" },
   resendButton: {
     marginTop: 12,
   },
