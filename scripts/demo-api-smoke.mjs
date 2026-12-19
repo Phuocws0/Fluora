@@ -68,7 +68,10 @@ try {
   await call("GET", "/lessons/not-a-uuid", undefined, 400);
   await call("GET", `/lessons/${randomUUID()}`, undefined, 404);
   const lessons = [];
-  for (const summary of course.units.flatMap(u => u.lessons)) {
+  // This walkthrough protects the original four A1 lessons. The full seed suite
+  // submits every exercise, including the appended curriculum units.
+  assert.equal(course.units.length, 4); assert.equal(course.units.flatMap(u => u.lessons).length, 8);
+  for (const summary of course.units.slice(0,2).flatMap(u => u.lessons)) {
     const lesson = (await call("GET", `/lessons/${summary.id}`)).lesson;
     noCredentials(lesson); lessons.push(lesson);
     await call("POST", `/lessons/${lesson.id}/complete`, {}, 409);

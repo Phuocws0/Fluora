@@ -12,6 +12,8 @@ import { SectionTitle } from "../../components/SectionTitle";
 import { font, garden, GardenSubtitle, Page } from "../profile/garden-ui";
 import { getCourse, getLesson, getUnit } from "./learning.service";
 import { CourseSelection } from "./CourseSelection";
+import { CourseUnitPath } from "./components/CourseUnitPath";
+import { coursePathProgress } from "./course-path";
 import { useLearningResource } from "./useLearningResource";
 import { LocalizedPressable as Pressable, translateCopy, useAppLanguage } from "../i18n/i18n";
 
@@ -101,39 +103,23 @@ export function CourseScreen() {
 export function CourseUnitCatalogScreen() {
   const { courseId = "" } = useLocalSearchParams<{ courseId: string }>();
   const router = useRouter();
-  const { width: screenWidth } = useWindowDimensions();
+  const { user } = useAuth();
+  const progress = useLearningResource(user?.id ?? "guest", loadCourseProgress);
   const { data: course, loading, error, refresh } = useLearningResource(courseId, getCourse);
-  const firstUnit = course?.units[0];
+  const path = coursePathProgress(course?.units ?? [], progress.data?.progress.completedLessonIds ?? []);
+  const progressKnown = !progress.loading && !progress.error;
+  const target = path.target;
+  const selectedPath = course?.learningPaths.find(candidate => candidate.id === progress.data?.selection?.pathId);
   return <Page title="Your learning path" eyebrow="LEARN EVERY DAY" activeTab="Learn" headerGap={12} titleBottomSpacing={12}
-    action={firstUnit ? { label: `Open unit ${firstUnit.order}`, onPress: () => router.push({ pathname: "/unit/[unitId]", params: { unitId: firstUnit.id } }) } : undefined}>
+    action={target ? { label: path.complete && progressKnown ? `Review unit ${target.order}` : `Open unit ${target.order}`, disabled: !!user && progress.loading, onPress: () => router.push({ pathname: "/unit/[unitId]", params: { unitId: target.id } }) } : undefined}>
     <ResourceStatus loading={loading} error={error} refresh={() => void refresh()} />
     {course ? <>
       <View style={styles.courseSubtitleGap}><GardenSubtitle>Start small and grow one step at a time.</GardenSubtitle></View>
-      {course.units.length > 0 && <View style={styles.pathList}>
-        {Array.from({ length: Math.ceil(course.units.length / 4) }, (_, blockIndex) => {
-          const units = course.units.slice(blockIndex * 4, blockIndex * 4 + 4);
-          const nodeY = [4, 95, 197, 312];
-          const labelY = [64, 164, 274, 384];
-          const centerX = (screenWidth - 48) / 2;
-          const offsets = [0, 68, -57, -28];
-          return <View key={units[0].id} style={{ height: blockIndex < Math.ceil(course.units.length / 4) - 1 ? 450 : labelY[units.length - 1] + 41 }}>
-            {units.length > 1 && <View pointerEvents="none" style={[styles.pathArtClip, { height: nodeY[units.length - 1] + (units.length === 4 ? 56 : 16) }]}>
-              <View style={{ position: "absolute", left: centerX - 90.5, top: 20 }}><OriginalSvg source={require("../../assets/learning/unit-path.svg")} /></View>
-            </View>}
-            {units.map((unit, index) => {
-              const active = blockIndex === 0 && index === 0;
-              return <Pressable key={unit.id} accessibilityRole="button" onPress={() => router.push({ pathname: "/unit/[unitId]", params: { unitId: unit.id } })} style={[styles.pathRow, { top: nodeY[index], minHeight: labelY[index] - nodeY[index] + 44 }]}>
-                <View style={[styles.pathNode, { left: centerX + offsets[index] - 28 }]}>
-                  <View style={StyleSheet.absoluteFill} accessible={false}><OriginalSvg source={active ? require("../../assets/learning/unit-active.svg") : require("../../assets/learning/unit-neutral.svg")} /></View>
-                  <Text style={styles.pathNumber}>{String(unit.order).padStart(2, "0")}</Text>
-                </View>
-                <Text numberOfLines={2} style={[styles.pathTitle, { top: labelY[index] - nodeY[index] }]} translate={false}>{unit.title}</Text>
-              </Pressable>;
-            })}
-          </View>;
-        })}
-      </View>}
-      {!!firstUnit && <Text style={styles.pathSummary}>{firstUnit.lessons.length} lessons · Continue your first unit</Text>}
+      {course.units.length > 0 && <CourseUnitPath units={course.units} completed={path.completed} currentId={path.complete ? undefined : target?.id} progressKnown={progressKnown} openUnit={unit => router.push({ pathname: "/unit/[unitId]", params: { unitId: unit.id } })} />}
+      {path.total > 0 && progressKnown && <Text style={styles.pathSummary}>{path.complete ? `${path.done} / ${path.total} lessons · Course complete` : `${path.done} / ${path.total} lessons · Continue unit ${target?.order}`}</Text>}
+      {!!user && progress.loading && <Text style={styles.pathSummary}>Loading progress…</Text>}
+      {progress.error && <ContentState title="Progress is unavailable" message={progress.error} actionLabel="Try again" onAction={() => void progress.refresh()} />}
+      {selectedPath && <Pressable accessibilityRole="button" onPress={() => router.push({ pathname: "/learning-paths/[pathId]", params: { pathId: selectedPath.id } } as unknown as Href)} style={styles.syllabusLink}><Text style={styles.syllabusCopy}>View detailed syllabus</Text></Pressable>}
       {!course.units.length && <ContentState title="No units yet" message="Units for this course will appear here when they are available." />}
     </> : !loading && !error ? <ContentState title="Course not found" message="This course may have been removed or is no longer published." /> : null}
   </Page>;
@@ -247,13 +233,9 @@ const styles = StyleSheet.create({
   detailsToggleCopy: { color: garden.forest, fontFamily: font.bold, fontSize: 12, lineHeight: 18 },
   expandedDescription: { color: garden.muted, fontFamily: font.body, fontSize: 16, lineHeight: 24, marginTop: 12 },
   outcomeExtra: { padding: 14, backgroundColor: garden.mint, borderRadius: 16, marginTop: 12 },
-  pathList: { position: "relative" },
-  pathArtClip: { position: "absolute", left: 0, right: 0, top: 0, overflow: "hidden" },
-  pathRow: { left: 0, position: "absolute", right: 0 },
-  pathNode: { alignItems: "center", height: 56, justifyContent: "center", position: "absolute", top: 0, width: 56, zIndex: 1 },
-  pathNumber: { color: garden.forest, fontFamily: font.bold, fontSize: 18, lineHeight: 25 },
-  pathTitle: { color: garden.forest, fontFamily: font.bold, fontSize: 15, lineHeight: 22, left: 0, maxWidth: 150, position: "absolute" },
   pathSummary: { color: garden.muted, fontFamily: font.bold, fontSize: 12, lineHeight: 18, marginBottom: 10 },
+  syllabusLink: { alignSelf: "flex-start", minHeight: 44, justifyContent: "center" },
+  syllabusCopy: { color: garden.forest, fontFamily: font.bold, fontSize: 14, lineHeight: 20 },
   lessonCards: { flexDirection: "row", flexWrap: "wrap", gap: 12, marginTop: 20 },
   lessonCard: { borderRadius: 16, justifyContent: "flex-start", padding: 14 },
   lessonCardFeatured: { backgroundColor: garden.mint, minHeight: 134, width: "100%" },

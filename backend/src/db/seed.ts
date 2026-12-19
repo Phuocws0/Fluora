@@ -1,4 +1,4 @@
-import { seedAdditionalContent } from "./demo-content.js";
+import { FOUNDATION_EXTENSION_UNITS, seedAdditionalContent } from "./demo-content.js";
 import { seedFullDemo } from "./seed-demo.js";
 import { seedStory } from "./seed-story.js";
 import type { Prisma } from "../generated/prisma/client.js";
@@ -160,6 +160,12 @@ const unitSeeds: UnitSeed[] = [
   },
 ];
 
+const allUnitSeeds: UnitSeed[] = [...unitSeeds, ...FOUNDATION_EXTENSION_UNITS.map(unit => ({
+  ...unit, description: `Practice ${unit.title.toLowerCase()} in everyday English.`,
+  lessons: unit.lessons.map(lesson => ({ ...lesson, level: "A1", durationMinutes: 10, description: `A short A1 lesson about ${lesson.title.toLowerCase()}.`, exercises: lesson.exercises.map(exercise => ({ ...exercise, options: exercise.options?.map((label, index) => ({ label, value: `option-${index+1}`, isCorrect: index === 0 })) })) })),
+}))];
+const foundationMinutes = allUnitSeeds.reduce((sum, unit) => sum + unit.lessons.reduce((minutes, lesson) => minutes + lesson.durationMinutes, 0), 0);
+
 const learningPathSeeds = [
   {
     slug: "everyday-english-path",
@@ -192,11 +198,11 @@ const learningPathSeeds = [
 async function seedLearningContent() {
   const course = await prisma.course.upsert({
     where: { slug: courseSeed.slug },
-    create: courseSeed,
-    update: courseSeed,
+    create: { ...courseSeed, estimatedMinutes: foundationMinutes },
+    update: { ...courseSeed, estimatedMinutes: foundationMinutes },
   });
 
-  for (const [unitIndex, unitSeed] of unitSeeds.entries()) {
+  for (const [unitIndex, unitSeed] of allUnitSeeds.entries()) {
     const unit = await prisma.unit.upsert({
       where: { courseId_slug: { courseId: course.id, slug: unitSeed.slug } },
       create: {
@@ -283,8 +289,8 @@ async function seedLearningContent() {
   for (const pathSeed of learningPathSeeds) {
     await prisma.learningPath.upsert({
       where: { slug: pathSeed.slug },
-      create: { ...pathSeed, courseId: course.id, syllabus: unitSeeds.map((unit, index) => ({ week: index + 1, title: unit.title, deliverable: pathSeed.outcomes[index] ?? unit.title, lessonSlugs: unit.lessons.map(lesson => lesson.slug) })) },
-      update: { ...pathSeed, courseId: course.id, syllabus: unitSeeds.map((unit, index) => ({ week: index + 1, title: unit.title, deliverable: pathSeed.outcomes[index] ?? unit.title, lessonSlugs: unit.lessons.map(lesson => lesson.slug) })) },
+      create: { ...pathSeed, courseId: course.id, estimatedMinutes: foundationMinutes, estimatedWeeks: allUnitSeeds.length, syllabus: allUnitSeeds.map((unit, index) => ({ week: index + 1, title: unit.title, deliverable: pathSeed.outcomes[index] ?? unit.title, lessonSlugs: unit.lessons.map(lesson => lesson.slug) })) },
+      update: { ...pathSeed, courseId: course.id, estimatedMinutes: foundationMinutes, estimatedWeeks: allUnitSeeds.length, syllabus: allUnitSeeds.map((unit, index) => ({ week: index + 1, title: unit.title, deliverable: pathSeed.outcomes[index] ?? unit.title, lessonSlugs: unit.lessons.map(lesson => lesson.slug) })) },
     });
   }
 

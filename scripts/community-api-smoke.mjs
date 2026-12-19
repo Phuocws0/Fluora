@@ -475,7 +475,11 @@ try {
   assert.equal(mails.length,1,"one actual SMTP submission reaches local inbox");
   const mail=await (await fetch(`${mailBase}/api/v1/message/${mails[0].ID}`)).json();
   assert(mail.Text.split(String.fromCharCode(10)).length>=4,"the email should have readable line breaks");
-  assert.match(mail.Text,/Lessons completed: 2/);assert.match(mail.Text,/local SMTP preview/);
+  const summaryStart=new Date(delivery.deliveries[0].periodStart);
+  const summaryEnd=new Date(summaryStart.getTime()+7*86400000);
+  const summaryLessons=(await db.query(`SELECT count(*)::int n FROM lesson_completions WHERE "userId"=$1 AND "completedAt">=($2::timestamptz AT TIME ZONE 'UTC') AND "completedAt"<($3::timestamptz AT TIME ZONE 'UTC')`,[showcaseId,summaryStart.toISOString(),summaryEnd.toISOString()])).rows[0].n;
+  assert(summaryLessons>=2,"Showcase retains previous-season learning history");
+  assert.equal(mail.Text.match(/Lessons completed: (\d+)/)?.[1],String(summaryLessons),"Weekly email must match its actual source completions");assert.match(mail.Text,/local SMTP preview/);
   const ownDelivery=await call(a.token,"GET","/notifications/delivery");assert.equal(ownDelivery.deliveries.length,0);
   await call(showcase.token,"PATCH","/users/me/settings",{notifyWeeklySummaryEmail:false,notifyPromotionalNews:false});
   await services.sendWeeklySummaries(new Date(Date.now()+7*86400000));

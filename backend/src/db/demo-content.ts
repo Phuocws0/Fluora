@@ -25,7 +25,30 @@ function matching(pairs: Array<{ left: string; right: string }>): Activity {
   return { type: "matching", prompt: "Match each phrase with its meaning.", content: { leftItems: pairs.map(p => p.left), rightItems: pairs.map(p => p.right).reverse() }, answerKey: { pairs }, explanation: "Compare each phrase with its meaning in the conversation." };
 }
 
-/** Keep the four original A1 lessons stable; these courses broaden the demo without changing their IDs or scoring. */
+/** Append units while retaining every original course/unit/lesson slug and score key. */
+export const FOUNDATION_EXTENSION_UNITS: DemoCourse["units"] = [
+  { slug: "food-and-drinks", title: "Food & drinks", lessons: [
+    { slug: "choosing-breakfast", title: "Choosing breakfast", skill: "vocabulary", exercises: [
+      choice("Which sentence describes a simple breakfast?", ["I have bread and milk for breakfast.", "I sleep at the station.", "I read a ticket."], "Bread and milk are food and drink that people can have for breakfast."),
+      matching([{ left: "bread", right: "food made from flour" }, { left: "milk", right: "a drink" }, { left: "apple", right: "a fruit" }]),
+    ] },
+    { slug: "asking-for-a-drink", title: "Asking for a drink", skill: "listening", exercises: [
+      choice("What drink would the customer like?", ["A cup of tea", "A glass of milk", "A bottle of juice"], "The customer asks for a cup of tea.", "I would like a cup of tea, please."),
+      tiles("Build a polite request for water.", ["Can", "I", "have", "some", "water,", "please?"]),
+    ] },
+  ] },
+  { slug: "daily-routine", title: "Daily routine", lessons: [
+    { slug: "my-morning-routine", title: "My morning routine", skill: "reading", exercises: [
+      choice("Choose the correct sentence about a daily habit.", ["I get up at seven every morning.", "I getting up seven.", "I gets up seven morning."], "Use get with I and at before a clock time."),
+      gap("I go ___ work at eight.", "to"),
+    ] },
+    { slug: "talking-about-your-day", title: "Talking about your day", skill: "speaking", exercises: [
+      speaking("I study English after dinner."),
+      tiles("Describe an evening habit.", ["I", "read", "a", "book", "before", "bed."]),
+    ] },
+  ] },
+];
+
 export const ADDITIONAL_COURSES: DemoCourse[] = [
   { slug: "everyday-conversations", title: "Everyday Conversations", level: "A2", description: "Make plans, ask politely, and talk about your experiences.", units: [
     { slug: "plans-and-invitations", title: "Plans and invitations", lessons: [
@@ -39,6 +62,26 @@ export const ADDITIONAL_COURSES: DemoCourse[] = [
       { slug: "past-experiences", title: "Past experiences", skill: "reading", exercises: [choice("I have ___ to Da Nang twice.", ["been", "be", "being"], "Use the past participle after have."), gap("I have ___ to Da Nang twice.", "been")] },
       { slug: "at-the-station", title: "At the station", skill: "listening", exercises: [choice("Which platform does the train leave from?", ["Platform two", "Platform five", "Platform ten"], "The announcement says platform two.", "The train to the city centre leaves from platform two."), matching([{ left: "platform", right: "where you board a train" }, { left: "return ticket", right: "a ticket for both directions" }])] },
     ] },
+    { slug: "work-and-study", title: "Work & study", lessons: [
+      { slug: "describing-a-workday", title: "Describing a workday", skill: "reading", exercises: [
+        choice("Choose the correct way to describe a routine.", ["She usually starts work at nine.", "She usually start work at nine.", "She starting work usually nine."], "Add -s to start for she in the present simple."),
+        gap("She usually ___ work at nine.", "starts"),
+      ] },
+      { slug: "arranging-study-time", title: "Arranging study time", skill: "listening", exercises: [
+        choice("When will the students practise together?", ["On Tuesday evening", "On Thursday morning", "On Sunday afternoon"], "The speaker suggests Tuesday evening.", "Are you free on Tuesday evening? We can practise English together."),
+        tiles("Suggest a study session.", ["Let's", "practise", "English", "together", "this", "evening."]),
+      ] },
+    ] },
+    { slug: "travel-and-help", title: "Travel & help", lessons: [
+      { slug: "checking-in-at-a-hotel", title: "Checking in at a hotel", skill: "speaking", exercises: [
+        choice("Which phrase is useful at hotel reception?", ["I have a reservation for two nights.", "I have a platform for two nights.", "I have a breakfast to the station."], "A reservation is an arrangement to keep a room for a guest."),
+        speaking("I have a reservation for two nights."),
+      ] },
+      { slug: "explaining-a-travel-problem", title: "Explaining a travel problem", skill: "writing", exercises: [
+        dictation("I missed my bus because I was late."),
+        matching([{ left: "miss the bus", right: "arrive after the bus has left" }, { left: "ask for help", right: "request assistance" }, { left: "be late", right: "arrive after the expected time" }]),
+      ] },
+    ] },
   ] },
   { slug: "confident-communication", title: "Confident Communication", level: "B1", description: "Share opinions, explain problems, and tell connected stories.", units: [
     { slug: "work-together", title: "Work together", lessons: [
@@ -49,12 +92,33 @@ export const ADDITIONAL_COURSES: DemoCourse[] = [
       { slug: "narrative-tenses", title: "Narrative tenses", skill: "writing", exercises: [choice("When I arrived, the train ___ already left.", ["had", "has", "was"], "Past perfect describes the earlier past event."), gap("When I arrived, the train ___ already left.", "had")] },
       { slug: "making-comparisons", title: "Making comparisons", skill: "reading", exercises: [choice("This route is ___ than the old one.", ["more convenient", "most convenient", "convenientest"], "Use more with longer adjectives in a comparison."), matching([{ left: "although", right: "introduces a contrast" }, { left: "because", right: "introduces a reason" }, { left: "therefore", right: "introduces a result" }])] },
     ] },
+    { slug: "discussion-and-decisions", title: "Discussion & decisions", lessons: [
+      { slug: "comparing-two-options", title: "Comparing two options", skill: "reading", exercises: [
+        choice("Choose the sentence that compares two options clearly.", ["The train is faster, but the bus is cheaper.", "The train is fastest than bus.", "The bus cheaper but train."], "Use comparative adjectives to explain how two choices differ."),
+        tiles("Compare the convenience of two routes.", ["This", "route", "is", "more", "convenient", "than", "the", "other", "one."]),
+      ] },
+      { slug: "agreeing-politely", title: "Agreeing and disagreeing", skill: "speaking", exercises: [
+        choice("Which sentence disagrees respectfully?", ["I see your point, but I have a different view.", "Your idea is completely stupid.", "Stop talking and agree with me."], "Acknowledge the other person's point before explaining a different view."),
+        speaking("I see your point, but I have a different view."),
+      ] },
+    ] },
+    { slug: "stories-and-ambitions", title: "Stories & ambitions", lessons: [
+      { slug: "telling-a-short-story", title: "Telling a short story", skill: "listening", exercises: [
+        choice("Why did the speaker take a different route?", ["The usual road was closed", "The speaker wanted to buy a ticket", "The weather was too cold"], "The usual road was closed, so the speaker chose another route.", "Yesterday the usual road was closed, so I took a different route to work."),
+        gap("The road was closed, ___ I took a different route.", "so"),
+      ] },
+      { slug: "describing-future-goals", title: "Describing future goals", skill: "writing", exercises: [
+        dictation("I hope to improve my English so I can work with an international team."),
+        tiles("Explain a learning goal.", ["I", "want", "to", "learn", "new", "skills", "and", "share", "my", "ideas."]),
+      ] },
+    ] },
   ] },
 ];
 
 export async function seedAdditionalContent() {
   for (const [courseIndex, data] of ADDITIONAL_COURSES.entries()) {
-    const fields = { slug: data.slug, title: data.title, description: data.description, language: "English", level: data.level, estimatedMinutes: 40, order: courseIndex + 2, isPublished: true };
+    const estimatedMinutes = data.units.reduce((sum, unit) => sum + unit.lessons.length * 10, 0);
+    const fields = { slug: data.slug, title: data.title, description: data.description, language: "English", level: data.level, estimatedMinutes, order: courseIndex + 2, isPublished: true };
     const course = await prisma.course.upsert({ where: { slug: data.slug }, create: fields, update: fields });
     for (const [unitIndex, unitData] of data.units.entries()) {
       const fields = { courseId: course.id, slug: unitData.slug, title: unitData.title, description: `Practice ${unitData.title.toLowerCase()} in English.`, order: unitIndex + 1 };
@@ -72,7 +136,7 @@ export async function seedAdditionalContent() {
         }
       }
     }
-    const path = { courseId: course.id, slug: `${data.slug}-path`, title: data.title, summary: data.description, careerGoal: courseIndex ? "Work and study communication" : "Everyday communication", targetLanguage: "English", level: data.level, estimatedMinutes: 40, estimatedWeeks: 2, outcomes: data.units.map(u => u.title), syllabus: data.units.map((unit, index) => ({ week: index + 1, title: unit.title, deliverable: `Demonstrate: ${unit.lessons.map(lesson => lesson.title.toLowerCase()).join("; ")}`, lessonSlugs: unit.lessons.map(lesson => lesson.slug) })), order: courseIndex + 3, isPublished: true };
+    const path = { courseId: course.id, slug: `${data.slug}-path`, title: data.title, summary: data.description, careerGoal: courseIndex ? "Work and study communication" : "Everyday communication", targetLanguage: "English", level: data.level, estimatedMinutes, estimatedWeeks: data.units.length, outcomes: data.units.map(u => u.title), syllabus: data.units.map((unit, index) => ({ week: index + 1, title: unit.title, deliverable: `Demonstrate: ${unit.lessons.map(lesson => lesson.title.toLowerCase()).join("; ")}`, lessonSlugs: unit.lessons.map(lesson => lesson.slug) })), order: courseIndex + 3, isPublished: true };
     await prisma.learningPath.upsert({ where: { slug: path.slug }, create: path, update: path });
     if (data.slug === "confident-communication") {
       const workReady = {
