@@ -118,7 +118,7 @@ try {
     console.log(`Upgrade from ${baselineRef.slice(0, 7)} preserved a historical learner/settings and invalidated the outdated story snapshot.`);
   }
   const first = await counts();
-  assert.equal(first.courses, 3); assert.equal(first.units, 6); assert.equal(first.lessons, 12); assert.equal(first.exercises, 22);
+  assert.equal(first.courses, 3); assert.equal(first.units, 12); assert.equal(first.lessons, 24); assert.equal(first.exercises, 46);
   assert.equal(first.stories, 5); assert.equal(first.User, upgradeMode ? 36 : 35); assert.equal(first.vocabulary_sets, 10); assert.equal(first.vocabulary_cards, 150);
   assert.equal(first.study_groups, 3); assert.equal(first.study_rooms, 6); assert.equal(first.polls, 6);
   assert(first.tutor_conversations >= 9 && first.tutor_notes >= 3 && first.wallet_transactions > 0);
@@ -132,6 +132,8 @@ try {
   const ownedDraft = (await db.query('SELECT d.id,d."userId" FROM writing_drafts d JOIN "User" u ON u.id=d."userId" WHERE u.email=$1', ["demo.showcase@fluora.local"])).rows[0];
   await db.query('UPDATE writing_drafts SET version=2,title=$1 WHERE id=$2', ["Preserve my edited draft", ownedDraft.id]);
   await db.query('INSERT INTO writing_versions(id,"draftId",version,text) VALUES($1,$2,2,$3)', [randomUUID(), ownedDraft.id, "Keep this learner-written revision."]);
+  const selectedEnrollment = (await db.query('SELECT id FROM enrollments WHERE "userId"=$1 AND selected', [ownedDraft.userId])).rows[0];
+  assert(selectedEnrollment);
   await db.query('UPDATE enrollments SET selected=false WHERE "userId"=$1', [ownedDraft.userId]);
   const beforeSecond = await counts();
   const storyVersions = (await db.query('SELECT id,"contentVersion" FROM stories ORDER BY id')).rows;
@@ -142,8 +144,8 @@ try {
   assert.equal((await db.query("SELECT front FROM vocabulary_cards WHERE id=$1", [card.id])).rows[0].front, "Preserve this edited card");
   assert.equal((await db.query('SELECT title FROM writing_drafts WHERE id=$1', [ownedDraft.id])).rows[0].title, "Preserve my edited draft");
   assert.equal((await db.query('SELECT text FROM writing_versions WHERE "draftId"=$1 AND version=2', [ownedDraft.id])).rows[0].text, "Keep this learner-written revision.");
-  assert.equal((await db.query('SELECT selected FROM enrollments WHERE "userId"=$1', [ownedDraft.userId])).rows[0].selected, false, "Re-seed must not select a course the learner cleared");
-  await db.query('UPDATE enrollments SET selected=true WHERE "userId"=$1', [ownedDraft.userId]);
+  assert((await db.query('SELECT selected FROM enrollments WHERE "userId"=$1', [ownedDraft.userId])).rows.every(row => !row.selected), "Re-seed must not select a course the learner cleared");
+  await db.query('UPDATE enrollments SET selected=true WHERE id=$1', [selectedEnrollment.id]);
   assert.equal((await db.query("SELECT count(*) FROM (SELECT \"groupId\" FROM group_memberships GROUP BY \"groupId\" HAVING count(*) FILTER (WHERE role='owner') <> 1) q")).rows[0].count, "0");
   console.log("Fresh DB: migrations + full seed + repeat seed passed; ordinary user data and edited cards preserved.");
 
@@ -173,9 +175,20 @@ try {
     assert.equal(settings.appLanguage, "en");
   }
   const { an, linh, minh } = accounts;
+  const showcaseHome = await call(accounts.showcase, "GET", "/api/home");
+  assert.equal(showcaseHome.progress.completedLessons, 9);
+  assert(showcaseHome.streak >= 7, "Showcase must retain seven consecutive UTC learning days after reseeding");
+  const showcaseEnrollments = (await call(accounts.showcase, "GET", "/api/enrollments")).enrollments;
+  assert.equal(showcaseEnrollments.length, 3);
+  assert.equal(showcaseEnrollments.filter(row => row.selected).length, 1);
+  const showcaseReviews = (await call(accounts.showcase, "GET", "/api/practice/review-items?includeScheduled=true")).items;
+  assert(showcaseReviews.length >= 30);
+  assert(showcaseReviews.some(row => row.recall?.rememberedStreak === 3), "Showcase needs a mastered-recall state from persisted outcomes");
+  assert(showcaseReviews.some(row => row.recall?.lastCorrect === false), "Showcase needs a missed-recall state");
+  assert(showcaseReviews.some(row => row.recall?.attempts === 0), "Showcase needs an unreviewed state");
   const staleContent = await call(accounts.new, "POST", `/api/stories/${changedStory.id}/comprehension`, { contentVersion: changedStory.contentVersion, questionIndex: 0, optionIndex: 0, paragraphIndex: 0 }, 409);
   assert.equal(staleContent.error.code, "CONTENT_VERSION_MISMATCH");
-  const home = await call(an, "GET", "/api/home"); assert.equal(home.progress.completedLessons, 12); assert.equal(home.wallet.gems, 85);
+  const home = await call(an, "GET", "/api/home"); assert.equal(home.progress.completedLessons, 24); assert.equal(home.wallet.gems, 85);
   const unaccentedCafeSearch = await call(null, "GET", "/api/lessons/search?query=cafe");
   assert(unaccentedCafeSearch.lessons.some((lesson) => lesson.title === "Ordering at a café"), "Unaccented search should match accented lesson titles");
   assert.equal((await db.query(`SELECT count(*) FROM reward_redemptions rr JOIN rewards r ON r.id=rr."rewardId" WHERE rr.status IN ('pending','cancelled') AND r.fulfillment <> 'deferred'`)).rows[0].count, "0");
@@ -312,7 +325,7 @@ try {
       assert(history.answers.filter(item => item.answer?.kind === "speaking").every(item => item.assessmentSource === "self_assessment"));
     }
   }
-  assert.equal((await call(accounts.new, "GET", "/api/home")).progress.completedLessons, 12);
+  assert.equal((await call(accounts.new, "GET", "/api/home")).progress.completedLessons, 24);
   const verifyPracticeRestart = await checkPracticeCollections({ call, db });
   const verifyWritingRestart = await checkWritingTools({ call, db });
   await checkAssignedBackend({ call, accounts, db, restart: async () => {

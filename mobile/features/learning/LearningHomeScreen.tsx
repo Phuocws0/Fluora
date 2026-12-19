@@ -122,7 +122,7 @@ function LearningHomeContent() {
         <ContentState title="Content is unavailable" message={error} actionLabel="Try again" onAction={() => void loadData()} />
       ) : courseDetail ? (
         <>
-          {selectedPath ? <SecondaryAction label={`Your path: ${selectedPath.title}`} onPress={() => router.push({ pathname: "/learning-paths/[pathId]", params: { pathId: selectedPath.id } } as unknown as Href)} /> : null}
+          {selectedPath ? <SecondaryAction label={`Your path: ${selectedPath.title}`} onPress={() => router.push({ pathname: "/course/[courseId]/units", params: { courseId: courseDetail.id } })} /> : null}
           <Pressable accessibilityRole="button" accessibilityLabel={`Open ${courseDetail.title}`} onPress={openCourse} style={styles.courseCard}>
             <View style={styles.courseCopy}>
               <Text style={styles.courseEyebrow}>{courseComplete ? `COURSE COMPLETE · ${courseDetail.level}` : currentUnit ? `UNIT ${String(currentUnit.order).padStart(2, "0")} · ${courseDetail.level}` : `${courseDetail.language} · ${courseDetail.level}`}</Text>

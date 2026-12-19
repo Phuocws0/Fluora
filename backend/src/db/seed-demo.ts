@@ -1,5 +1,6 @@
 import { WRITING_SAMPLE, TOOL_CONTENT_VERSION } from "../features/practice/tool-content.js";
 import { seedCommunityRelease } from "./seed-community-release.js";
+import { seedShowcasePractice } from "./seed-showcase.js";
 import { REFERENCE_VOCABULARY } from "../features/practice/reference-vocabulary.js";
 import { createHash } from "node:crypto";
 import type { Prisma } from "../generated/prisma/client.js";
@@ -15,7 +16,7 @@ export const DEMO_USERS = [
   { key: "linh", email: "demo.linh@fluora.local", name: "Linh (demo)", level: "A1", completions: 0 },
   { key: "minh", email: "demo.minh@fluora.local", name: "Minh (demo)", level: "A1", completions: 2 },
   { key: "an", email: "demo.an@fluora.local", name: "An (demo)", level: "B1", completions: Infinity },
-  { key: "showcase", email: "demo.showcase@fluora.local", name: "Showcase (demo)", level: "A2", completions: 5 },
+  { key: "showcase", email: "demo.showcase@fluora.local", name: "Showcase (demo)", level: "A2", completions: 9 },
   { key: "private", email: "demo.private@fluora.local", name: "Private learner (demo)", level: "B1", completions: 1 },
   { key: "new", email: "demo.new@fluora.local", name: "New learner (demo)", level: "A1", completions: 0 },
 ] as const;
@@ -293,6 +294,7 @@ export async function seedFullDemo() {
   const sessionId = demoId("showcase:dictation");
   await prisma.practiceSession.upsert({ where: { id: sessionId }, create: { id: sessionId, userId: showcase.id, toolId: "listening", contentVersion: TOOL_CONTENT_VERSION, input: { mode: "dictation", text: "I usually take the train to work." }, result: { source: "curated_comparison", correct: true, score: 100, expected: "I usually take the train to work." } }, update: {} });
   await seedCommunityRelease(users, demoId, DEMO_PASSWORD, answerFor);
+  await seedShowcasePractice(showcase.id, demoId);
   for (const user of users.filter(u => u.key !== "new")) await listAchievements(user.id);
   console.log("Full local demo fixtures ready: six presenter accounts and a 30-member weekly League cohort, learning/review/planner, groups/rooms/polls, wallet, profile/support and Tutor history. Existing non-demo users are untouched.");
 }

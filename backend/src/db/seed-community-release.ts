@@ -18,7 +18,11 @@ export async function seedCommunityRelease(users: DemoPerson[], idFor: (key: str
   const lessons = await prisma.lesson.findMany({ orderBy: [{ unit: { course: { order: "asc" } } }, { unit: { order: "asc" } }, { order: "asc" }], include: { exercises: { include: { options: true } } } });
   // Two actual completed lessons supply the previous-season result and weekly email.
   for (const [i,lesson] of lessons.slice(0,2).entries()) await prisma.lessonCompletion.updateMany({ where: { userId: showcase.id, lessonId: lesson.id }, data: { completedAt: new Date(previousStart.getTime()+(i+1)*86400000) } });
-  for (const [i,lesson] of lessons.slice(2,5).entries()) await prisma.lessonCompletion.updateMany({ where: { userId: showcase.id, lessonId: lesson.id }, data: { completedAt: new Date(Math.min(now.getTime(),week.startsAt.getTime()+i*1000)) } });
+  // Seven distinct recent UTC days give the dedicated presentation account a
+  // real derived streak, while the first two lessons retain last-season history.
+  const today = currentDay(now).startsAt;
+  const timeInDay = Math.max(0, now.getTime() - today.getTime() - 120000);
+  for (const [i,lesson] of lessons.slice(2,9).entries()) await prisma.lessonCompletion.updateMany({ where: { userId: showcase.id, lessonId: lesson.id }, data: { completedAt: new Date(today.getTime() - (6-i)*86400000 + timeInDay) } });
   // Adoption of this dedicated fixture only: seed the first season before any membership exists.
   // Never reinitialize an account that has already participated in a season.
   if (!await prisma.leagueMembership.count({ where: { userId: showcase.id } })) {
@@ -26,12 +30,19 @@ export async function seedCommunityRelease(users: DemoPerson[], idFor: (key: str
     const old = await prisma.leagueCohort.upsert({ where: { periodStart_tierKey_sequence: { periodStart: previousStart, tierKey: "seedling", sequence: 1000 } }, create: { periodStart: previousStart, tierKey: "seedling", sequence: 1000 }, update: {} });
     await prisma.leagueMembership.create({ data: { userId: showcase.id, cohortId: old.id, periodStart: previousStart } });
   }
-  for (const lesson of lessons.slice(0,5)) {
+  for (const lesson of lessons.slice(0,9)) {
     const completion = await prisma.lessonCompletion.findUniqueOrThrow({ where: { userId_lessonId: { userId: showcase.id,lessonId: lesson.id } } });
     await prisma.userAnswer.updateMany({ where: { userId: showcase.id, id: { in: lesson.exercises.map(ex => idFor(`showcase:answer:${ex.id}`)) } }, data: { createdAt: new Date(completion.completedAt.getTime()-1000) } });
   }
   const ctx = await leagueContext(showcase.id,now);
   const hash = await hashPassword(password);
+  const weekly = await prisma.lessonCompletion.aggregate({ where: { userId: showcase.id, completedAt: { gte: week.startsAt, lte: now } }, _sum: { xpEarned: true } });
+  const showcaseXp = weekly._sum.xpEarned ?? 0;
+  const lessonXp = lessons.map(lesson => 10 + lesson.exercises.length * 2);
+  let strongerCount = 0, strongerXp = 0;
+  while (strongerCount < lessons.length && strongerXp <= showcaseXp) strongerXp += lessonXp[strongerCount++]!;
+  let weakerCount = 0, weakerXp = 0;
+  while (weakerCount < 2 && weakerXp + (lessonXp[weakerCount] ?? Infinity) < showcaseXp) weakerXp += lessonXp[weakerCount++]!;
 
   // Showcase +29 period-scoped synthetic learners =30, even after tier rollover.
   for (let i=0; i<29; i++) {
@@ -46,7 +57,8 @@ export async function seedCommunityRelease(users: DemoPerson[], idFor: (key: str
         await tx.leagueMembership.create({ data: { userId: peer.id, cohortId: ctx.cohort.id, periodStart: week.startsAt } });
       }
     });
-    for (const [j,lesson] of lessons.slice(0,i<8 ? 4 : i%2+1).entries()) {
+    const completedCount = i < 8 ? strongerCount : Math.min(weakerCount, i%2+1);
+    for (const [j,lesson] of lessons.slice(0,completedCount).entries()) {
       const completedAt = new Date(Math.max(week.startsAt.getTime(),now.getTime()-(i*120+j)*1000));
       for (const exercise of lesson.exercises) {
         const id = idFor(`cohort:${peer.id}:answer:${exercise.id}`);
