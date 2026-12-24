@@ -27,7 +27,11 @@ export async function hashPassword(password: string): Promise<string> {
 }
 
 export async function verifyPassword(password: string, storedHash: string): Promise<boolean> {
-  const [algorithm, rawN, rawR, rawP, rawSalt, rawKey] = storedHash.split("$");
+  if (typeof storedHash !== "string" || storedHash.length === 0) return false;
+  const parts = storedHash.split("$");
+  if (parts.length !== 6) return false;
+
+  const [algorithm, rawN, rawR, rawP, rawSalt, rawKey] = parts;
   const N = Number(rawN);
   const r = Number(rawR);
   const p = Number(rawP);
@@ -35,11 +39,12 @@ export async function verifyPassword(password: string, storedHash: string): Prom
   if (algorithm !== "scrypt" || !rawSalt || !rawKey || ![N, r, p].every(Number.isSafeInteger)) return false;
   if (N < 2 || N > 2 ** 20 || r < 1 || r > 32 || p < 1 || p > 16) return false;
 
+  const salt = Buffer.from(rawSalt, "base64url");
   const expected = Buffer.from(rawKey, "base64url");
-  if (expected.length === 0) return false;
+  if (salt.length === 0 || expected.length === 0) return false;
 
-  const actual = await deriveKey(password, Buffer.from(rawSalt, "base64url"), expected.length, { N, r, p });
-  return timingSafeEqual(actual, expected);
+  const actual = await deriveKey(password, salt, expected.length, { N, r, p });
+  return actual.length === expected.length && timingSafeEqual(actual, expected);
 }
 
 let dummyHash: Promise<string> | undefined;
